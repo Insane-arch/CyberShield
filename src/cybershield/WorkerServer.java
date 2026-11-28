@@ -14,7 +14,7 @@ import java.net.Socket;
 public class WorkerServer {
 
     public static void main(String[] args) throws IOException {
-        System.out.println("CyberShield - Worker Server");
+        System.out.println("CyberShield - Multi-Task Worker Server");
         System.out.println("Muhammad Hamza Naseer - 247121");
         System.out.println("Sultan Majeed - 247187");
 
@@ -32,34 +32,58 @@ public class WorkerServer {
 
                 connection.setSoTimeout(10000);
 
-                int taskId = input.readInt();
-                int size = input.readInt();
-                int steps = input.readInt();
-                int scenario = input.readInt();
+                // The first integer declares the number of tasks.
+                int taskCount = input.readInt();
 
-                if (taskId < 1 || size < 3 || steps < 0
-                        || scenario < NetworkFactory.NO_DEFENCE
-                        || scenario > NetworkFactory.PROTECTION) {
-
-                    throw new IOException("Invalid task parameters.");
+                if (taskCount < 1 || taskCount > 100) {
+                    throw new IOException(
+                            "Task count must be between 1 and 100.");
                 }
 
-                System.out.println("Received task: " + taskId);
+                System.out.println("Tasks expected: " + taskCount);
 
-                Network network =
-                        NetworkFactory.createChainScenario(size, scenario);
+                for (int index = 0; index < taskCount; index++) {
+                    int taskId = input.readInt();
+                    int size = input.readInt();
+                    int steps = input.readInt();
+                    int scenario = input.readInt();
 
-                ScenarioTask task = new ScenarioTask(network, steps);
-                task.run();
+                    // Require consecutive IDs within this batch.
+                    if (taskId != index + 1
+                            || size < 3 || size > 1000
+                            || steps < 0 || steps > 1000
+                            || scenario < NetworkFactory.NO_DEFENCE
+                            || scenario > NetworkFactory.PROTECTION) {
 
-                int result = task.getCompromisedCount();
+                        throw new IOException(
+                                "Invalid parameters for task " + taskId);
+                    }
 
-                output.writeInt(taskId);
-                output.writeInt(result);
-                output.flush();
+                    System.out.println(
+                            "Received task " + taskId
+                            + ": computers=" + size
+                            + ", steps=" + steps
+                            + ", scenario=" + scenario);
 
-                System.out.println(
-                        "Result sent: " + result + " compromised.");
+                    Network network =
+                            NetworkFactory.createChainScenario(
+                                    size, scenario);
+
+                    ScenarioTask task = new ScenarioTask(network, steps);
+                    task.run();
+
+                    int result = task.getCompromisedCount();
+
+                    output.writeInt(taskId);
+                    output.writeInt(result);
+                    output.flush();
+
+                    System.out.println(
+                            "Sent task " + taskId
+                            + " result: " + result + " compromised.");
+                }
+
+                System.out.println("All declared tasks processed.");
             }
         }
 
