@@ -138,3 +138,10 @@ Source counts may change as the project grows.
 
 - [MPJ setup](mpj-setup.md)
 - [Configurable collective simulation](mpj-configuration.md)
+## Successful Build Screenshot
+
+![Core Java and MPJ compilation completing successfully](screenshots/mpj-build-success.png)
+
+Figure 1: The build script compiles the core and MPJ Java sources,
+reports BUILD PASS, and exits with code 0. This confirms successful
+compilation; simulation execution is checked separately.
