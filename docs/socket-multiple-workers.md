@@ -206,3 +206,19 @@ Figure 1: The coordinator reports matching local and worker totals
 of 100, 1, and 50 for workers on ports 5001, 5002, and 5003.
 The run uses separate Java processes on one computer. This output
 verifies final totals; it does not measure speedup or execution overlap.
+
+## Missing Worker Verification
+
+The coordinator was run with workers available on ports 5001 and
+5002, while no worker was listening on port 5003.
+
+Observed results:
+
+- The connection to port 5003 failed with ConnectException.
+- The coordinator reported IllegalStateException.
+- No successful comparison message was printed.
+- PowerShell reported exit code 1 through $LASTEXITCODE.
+
+This confirms that an unavailable worker prevents the coordinator
+from reporting a successful overall comparison. Automatic retry
+and reassignment are not implemented.
