@@ -201,3 +201,12 @@ Figure 2: With eight computers and zero propagation steps,
 all three scenarios return one compromised computer.
 The gathered totals match local and expected values, confirming
 that the initial compromise is preserved.
+
+## Invalid-Size Execution Screenshot
+
+![MPJ collective simulation rejecting a network size below the allowed minimum](screenshots/mpj-configuration-invalid-size.png)
+
+Figure 3: A two-computer configuration is rejected because the
+minimum supported size is three. Rank 0 broadcasts the rejection
+decision, all ranks skip simulation work, and execution returns
+to the PowerShell prompt.
