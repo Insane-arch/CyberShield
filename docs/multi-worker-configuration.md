@@ -133,3 +133,11 @@ dynamic scheduling, or MPI. No speedup claim is made by this check.
 
 - [Concurrent socket workers](socket-multiple-workers.md)
 - [Worker and single-coordinator configuration](socket-configuration.md)
+## Custom Endpoint Screenshot
+
+![Three workers returning matching results through custom endpoints](screenshots/socket-custom-worker-endpoints.png)
+
+Figure 1: The coordinator uses supplied endpoints on ports 5101,
+5102, and 5103. Worker totals of 100, 1, and 50 match local
+execution, and the coordinator exits with code 0.
+All endpoints in this run are on the same computer.
