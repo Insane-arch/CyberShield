@@ -222,3 +222,11 @@ Observed results:
 This confirms that an unavailable worker prevents the coordinator
 from reporting a successful overall comparison. Automatic retry
 and reassignment are not implemented.
+
+## Missing Worker Screenshot
+
+![Coordinator reporting an unavailable worker and exit code 1](screenshots/socket-missing-worker-failure.png)
+
+Figure 2: Connection to port 5003 is refused. The coordinator reports
+the failed request, stops without claiming success, and exits with
+code 1.
