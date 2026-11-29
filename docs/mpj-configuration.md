@@ -185,3 +185,10 @@ computer states or intermediate simulation steps.
 
 - [Collective communication workflow](mpj-collective-simulation.md)
 - [MPJ setup](mpj-setup.md)
+## Eight-Computer Execution Screenshot
+
+![Configurable MPJ simulation with eight computers and seven steps](screenshots/mpj-configuration-eight-computers.png)
+
+Figure 1: With eight computers and seven steps, the protection
+target is Computer 5. Gathered totals of 8, 1, and 4 match
+the local simulations and expected values for all three scenarios.
