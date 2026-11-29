@@ -200,3 +200,12 @@ Execution mode: local multicore; no speedup measured.
 Figure 1: Each of three ranks receives four tasks. All 12 gathered
 results match local simulations and expected totals. This verifies
 equal task allocation in local multicore mode without measuring speedup.
+
+## Five-Rank Batch Screenshot
+
+![Twelve CyberShield tasks distributed unevenly across five MPJ ranks](screenshots/mpj-batch-five-ranks.png)
+
+Figure 2: Five ranks receive 3, 3, 2, 2, and 2 tasks respectively.
+All 12 gathered results match local simulations and expected totals.
+This verifies uneven task allocation using Scatterv and Gatherv
+in local multicore mode.
