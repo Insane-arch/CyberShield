@@ -168,3 +168,11 @@ or intermediate simulation steps.
 
 - [MPJ setup](mpj-setup.md)
 - [Two-rank task exchange](mpj-point-to-point.md)
+## Multi-Rank Execution Screenshot
+
+![Three MPJ worker ranks returning verified CyberShield results](screenshots/mpj-multi-rank-simulation.png)
+
+Figure 1: Worker ranks 1, 2, and 3 return compromised totals
+of 100, 1, and 50. Rank 0 confirms that all results match
+local simulations and expected totals. Execution uses local
+multicore mode; no speedup is measured.
