@@ -159,3 +159,11 @@ Read timeouts do not limit simulation computation time.
 Figure 1: The coordinator connects to 127.0.0.1:5001 and verifies
 that worker totals of 100, 1, and 50 match the local results.
 This execution uses two Java processes on the same computer.
+
+## Invalid Port Execution Evidence
+
+![Worker and coordinator rejecting invalid ports](screenshots/socket-invalid-port-validation.png)
+
+Figure 2: The worker rejects port 0, and the coordinator rejects
+the nonnumeric port abc. Both display the valid port range and
+return without starting socket communication.
