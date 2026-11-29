@@ -193,3 +193,10 @@ Execution mode: local multicore; no speedup measured.
 - [MPJ setup](mpj-setup.md)
 - [Collective simulation](mpj-collective-simulation.md)
 - [Java and MPJ build script](mpj-build-script.md)
+## Three-Rank Batch Screenshot
+
+![Twelve CyberShield simulation tasks distributed across three MPJ ranks](screenshots/mpj-batch-three-ranks.png)
+
+Figure 1: Each of three ranks receives four tasks. All 12 gathered
+results match local simulations and expected totals. This verifies
+equal task allocation in local multicore mode without measuring speedup.
