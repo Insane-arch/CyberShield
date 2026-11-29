@@ -92,3 +92,11 @@ javac -d out src\cybershield\*.java
 
 Figure 1: The worker receives three tasks, returns compromised totals
 of 100, 1, and 50, and exits after processing all declared tasks.
+
+## Coordinator Execution Screenshot
+
+![Coordinator comparing local and worker totals for three tasks](screenshots/socket-multiple-tasks-coordinator.png)
+
+Figure 2: The coordinator confirms that worker totals of 100, 1,
+and 50 match local executions for all three scenarios over one
+TCP connection.
