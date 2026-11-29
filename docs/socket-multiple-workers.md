@@ -198,3 +198,11 @@ Sockets and streams are closed using try-with-resources.
 - The test uses one physical computer.
 - No speedup or efficiency measurements are collected.
 - Communication uses TCP sockets, not MPI.
+## Coordinator Execution Evidence
+
+![Coordinator collecting results from three socket workers](screenshots/socket-multiple-workers-coordinator.png)
+
+Figure 1: The coordinator reports matching local and worker totals
+of 100, 1, and 50 for workers on ports 5001, 5002, and 5003.
+The run uses separate Java processes on one computer. This output
+verifies final totals; it does not measure speedup or execution overlap.
