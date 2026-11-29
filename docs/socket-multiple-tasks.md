@@ -86,3 +86,9 @@ Run these commands in PowerShell from the project directory:
 ```powershell
 New-Item -ItemType Directory -Force -Path out | Out-Null
 javac -d out src\cybershield\*.java
+## Worker Execution Screenshot
+
+![Worker processing three simulation tasks over one TCP connection](screenshots/socket-multiple-tasks-worker.png)
+
+Figure 1: The worker receives three tasks, returns compromised totals
+of 100, 1, and 50, and exits after processing all declared tasks.
