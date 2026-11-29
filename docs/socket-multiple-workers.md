@@ -230,3 +230,22 @@ and reassignment are not implemented.
 Figure 2: Connection to port 5003 is refused. The coordinator reports
 the failed request, stops without claiming success, and exits with
 code 1.
+
+## Manual Recovery Verification
+
+After the missing-worker check, all three workers were restarted
+on ports 5001, 5002, and 5003. The coordinator was then run again.
+
+Observed results:
+
+| Scenario | Local total | Worker total | Match |
+|---|---:|---:|---|
+| No defence | 100 | 100 | YES |
+| Isolate Computer 1 | 1 | 1 | YES |
+| Protect Computer 51 | 50 | 50 | YES |
+
+The coordinator printed its successful completion message.
+PowerShell reported exit code 0 through $LASTEXITCODE.
+
+This verifies recovery through manually restarting the workers
+and rerunning the coordinator. Automatic retry is not implemented.
