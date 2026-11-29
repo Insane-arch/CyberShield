@@ -141,3 +141,11 @@ Figure 1: The coordinator uses supplied endpoints on ports 5101,
 5102, and 5103. Worker totals of 100, 1, and 50 match local
 execution, and the coordinator exits with code 0.
 All endpoints in this run are on the same computer.
+
+## Duplicate Endpoint Screenshot
+
+![Coordinator rejecting repeated worker endpoints with exit code 2](screenshots/socket-duplicate-endpoint-validation.png)
+
+Figure 2: Workers 1 and 2 are assigned the same endpoint,
+127.0.0.1:5101. The coordinator rejects this configuration
+before dispatching tasks and exits with code 2.
