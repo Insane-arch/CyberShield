@@ -152,3 +152,10 @@ discovery, retries, authentication, encryption, or MPI.
 The coordinator retains its five-second connection timeout.
 Both programs retain ten-second socket read timeouts.
 Read timeouts do not limit simulation computation time.
+## Custom Port Execution Evidence
+
+![Coordinator verifying three tasks through port 5001](screenshots/socket-custom-port-coordinator.png)
+
+Figure 1: The coordinator connects to 127.0.0.1:5001 and verifies
+that worker totals of 100, 1, and 50 match the local results.
+This execution uses two Java processes on the same computer.
