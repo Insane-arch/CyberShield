@@ -13,16 +13,71 @@ import java.net.Socket;
 
 public class WorkerServer {
 
+    private static void printUsage() {
+        System.out.println(
+                "Usage: java -cp out cybershield.WorkerServer"
+                + " [bind-address] [port]");
+        System.out.println("Defaults: 127.0.0.1 5000");
+    }
+
     public static void main(String[] args) throws IOException {
+        String bindAddress = "127.0.0.1";
+        int port = 5000;
+
+        if (args.length == 1 && "--help".equals(args[0])) {
+            printUsage();
+            return;
+        }
+
+        if (args.length > 2) {
+            printUsage();
+            return;
+        }
+
+        if (args.length >= 1) {
+            bindAddress = args[0].trim();
+
+            if (bindAddress.isEmpty()) {
+                System.out.println("Bind address cannot be empty.");
+                return;
+            }
+        }
+
+        if (args.length == 2) {
+            try {
+                port = Integer.parseInt(args[1]);
+            } catch (NumberFormatException exception) {
+                System.out.println(
+                        "Port must be an integer between 1 and 65535.");
+                return;
+            }
+
+            if (port < 1 || port > 65535) {
+                System.out.println(
+                        "Port must be an integer between 1 and 65535.");
+                return;
+            }
+        }
+
+        InetSocketAddress endpoint =
+                new InetSocketAddress(bindAddress, port);
+
+        if (endpoint.isUnresolved()) {
+            System.out.println(
+                    "Cannot resolve bind address: " + bindAddress);
+            return;
+        }
+
         System.out.println("CyberShield - Multi-Task Worker Server");
         System.out.println("Muhammad Hamza Naseer - 247121");
         System.out.println("Sultan Majeed - 247187");
 
         try (ServerSocket server = new ServerSocket()) {
-            server.bind(new InetSocketAddress("127.0.0.1", 5000));
+            server.bind(endpoint);
 
             System.out.println(
-                    "\nWaiting for coordinator on 127.0.0.1:5000");
+                    "\nWaiting for coordinator on "
+                    + bindAddress + ":" + server.getLocalPort());
 
             try (Socket connection = server.accept();
                     DataInputStream input = new DataInputStream(
@@ -69,7 +124,8 @@ public class WorkerServer {
                             NetworkFactory.createChainScenario(
                                     size, scenario);
 
-                    ScenarioTask task = new ScenarioTask(network, steps);
+                    ScenarioTask task =
+                            new ScenarioTask(network, steps);
                     task.run();
 
                     int result = task.getCompromisedCount();

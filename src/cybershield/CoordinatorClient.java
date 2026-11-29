@@ -12,7 +12,61 @@ import java.net.Socket;
 
 public class CoordinatorClient {
 
+    private static void printUsage() {
+        System.out.println(
+                "Usage: java -cp out cybershield.CoordinatorClient"
+                + " [worker-host] [port]");
+        System.out.println("Defaults: 127.0.0.1 5000");
+    }
+
     public static void main(String[] args) throws IOException {
+        String workerHost = "127.0.0.1";
+        int port = 5000;
+
+        if (args.length == 1 && "--help".equals(args[0])) {
+            printUsage();
+            return;
+        }
+
+        if (args.length > 2) {
+            printUsage();
+            return;
+        }
+
+        if (args.length >= 1) {
+            workerHost = args[0].trim();
+
+            if (workerHost.isEmpty()) {
+                System.out.println("Worker host cannot be empty.");
+                return;
+            }
+        }
+
+        if (args.length == 2) {
+            try {
+                port = Integer.parseInt(args[1]);
+            } catch (NumberFormatException exception) {
+                System.out.println(
+                        "Port must be an integer between 1 and 65535.");
+                return;
+            }
+
+            if (port < 1 || port > 65535) {
+                System.out.println(
+                        "Port must be an integer between 1 and 65535.");
+                return;
+            }
+        }
+
+        InetSocketAddress endpoint =
+                new InetSocketAddress(workerHost, port);
+
+        if (endpoint.isUnresolved()) {
+            System.out.println(
+                    "Cannot resolve worker host: " + workerHost);
+            return;
+        }
+
         int size = 100;
         int steps = 99;
 
@@ -36,7 +90,9 @@ public class CoordinatorClient {
         System.out.println("Muhammad Hamza Naseer - 247121");
         System.out.println("Sultan Majeed - 247187");
 
-        System.out.println("\nComputers: " + size);
+        System.out.println(
+                "\nWorker endpoint: " + workerHost + ":" + port);
+        System.out.println("Computers: " + size);
         System.out.println("Steps: " + steps);
         System.out.println("Tasks: " + scenarios.length);
 
@@ -46,7 +102,8 @@ public class CoordinatorClient {
                     NetworkFactory.createChainScenario(
                             size, scenarios[index]);
 
-            ScenarioTask localTask = new ScenarioTask(network, steps);
+            ScenarioTask localTask =
+                    new ScenarioTask(network, steps);
             localTask.run();
 
             localResults[index] = localTask.getCompromisedCount();
@@ -58,8 +115,7 @@ public class CoordinatorClient {
         }
 
         try (Socket connection = new Socket()) {
-            connection.connect(
-                    new InetSocketAddress("127.0.0.1", 5000), 5000);
+            connection.connect(endpoint, 5000);
             connection.setSoTimeout(10000);
 
             try (DataInputStream input = new DataInputStream(
@@ -91,7 +147,8 @@ public class CoordinatorClient {
 
                     if (workerResult < 0 || workerResult > size) {
                         throw new IOException(
-                                "Invalid compromised count for task " + taskId);
+                                "Invalid compromised count for task "
+                                + taskId);
                     }
 
                     workerResults[index] = workerResult;
@@ -123,7 +180,8 @@ public class CoordinatorClient {
 
         if (!allMatch) {
             throw new AssertionError(
-                    "One or more worker results differ from local execution.");
+                    "One or more worker results differ"
+                    + " from local execution.");
         }
 
         System.out.println(
