@@ -13,13 +13,92 @@ import java.net.Socket;
 // Implementation: Sultan Majeed
 public class MultiWorkerCoordinator {
 
+    private static void printUsage() {
+        System.out.println(
+                "Usage: java -cp out cybershield.MultiWorkerCoordinator"
+                + " [host1 port1 host2 port2 host3 port3]");
+        System.out.println(
+                "Defaults: 127.0.0.1 5001"
+                + " 127.0.0.1 5002 127.0.0.1 5003");
+    }
+
+    private static InetSocketAddress[] parseEndpoints(String[] args) {
+        if (args.length != 0 && args.length != 6) {
+            throw new IllegalArgumentException(
+                    "Supply either no arguments or three host-port pairs.");
+        }
+
+        InetSocketAddress[] endpoints = new InetSocketAddress[3];
+
+        for (int index = 0; index < endpoints.length; index++) {
+            String host = args.length == 0
+                    ? "127.0.0.1"
+                    : args[index * 2].trim();
+
+            if (host.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Worker " + (index + 1) + " host cannot be empty.");
+            }
+
+            int port = 5001 + index;
+
+            if (args.length == 6) {
+                try {
+                    port = Integer.parseInt(args[index * 2 + 1]);
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException(
+                            "Worker " + (index + 1)
+                            + " port must be an integer between 1 and 65535.");
+                }
+            }
+
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException(
+                        "Worker " + (index + 1)
+                        + " port must be an integer between 1 and 65535.");
+            }
+
+            InetSocketAddress endpoint =
+                    new InetSocketAddress(host, port);
+
+            if (endpoint.isUnresolved()) {
+                throw new IllegalArgumentException(
+                        "Cannot resolve worker host: " + host);
+            }
+
+            // Each worker accepts only one connection per execution.
+            for (int previous = 0; previous < index; previous++) {
+                if (endpoint.equals(endpoints[previous])) {
+                    throw new IllegalArgumentException(
+                            "Each worker must have a distinct endpoint.");
+                }
+            }
+
+            endpoints[index] = endpoint;
+        }
+
+        return endpoints;
+    }
+
+    private static String endpointLabel(InetSocketAddress endpoint) {
+        String host = endpoint.getHostString();
+
+        // Brackets make IPv6 addresses easier to distinguish from ports.
+        if (host.contains(":") && !host.startsWith("[")) {
+            host = "[" + host + "]";
+        }
+
+        return host + ":" + endpoint.getPort();
+    }
+
     private static int executeRemote(
-            String host, int port, int size, int steps, int scenario)
-            throws IOException {
+            InetSocketAddress endpoint,
+            int size,
+            int steps,
+            int scenario) throws IOException {
 
         try (Socket connection = new Socket()) {
-            connection.connect(
-                    new InetSocketAddress(host, port), 5000);
+            connection.connect(endpoint, 5000);
             connection.setSoTimeout(10000);
 
             try (DataInputStream input = new DataInputStream(
@@ -27,10 +106,8 @@ public class MultiWorkerCoordinator {
                     DataOutputStream output = new DataOutputStream(
                         connection.getOutputStream())) {
 
-                // Each worker receives one independent batch.
+                // One independent task batch per worker connection.
                 output.writeInt(1);
-
-                // Task IDs start at 1 within each connection.
                 output.writeInt(1);
                 output.writeInt(size);
                 output.writeInt(steps);
@@ -58,18 +135,24 @@ public class MultiWorkerCoordinator {
     public static void main(String[] args)
             throws InterruptedException {
 
-        if (args.length != 0) {
-            System.out.println(
-                    "Usage: java -cp out"
-                    + " cybershield.MultiWorkerCoordinator");
+        if (args.length == 1 && "--help".equals(args[0])) {
+            printUsage();
             return;
         }
 
-        String host = "127.0.0.1";
+        final InetSocketAddress[] endpoints;
+
+        try {
+            endpoints = parseEndpoints(args);
+        } catch (IllegalArgumentException exception) {
+            System.err.println("Configuration error: " + exception.getMessage());
+            printUsage();
+            System.exit(2);
+            return;
+        }
+
         int size = 100;
         int steps = 99;
-
-        int[] ports = {5001, 5002, 5003};
 
         int[] scenarios = {
             NetworkFactory.NO_DEFENCE,
@@ -94,10 +177,16 @@ public class MultiWorkerCoordinator {
         System.out.println("Muhammad Hamza Naseer - 247121");
         System.out.println("Sultan Majeed - 247187");
 
-        System.out.println("\nWorker host: " + host);
-        System.out.println("Worker processes: " + ports.length);
+        System.out.println("\nWorker endpoints: " + endpoints.length);
         System.out.println("Computers per task: " + size);
         System.out.println("Steps per task: " + steps);
+
+        for (int index = 0; index < endpoints.length; index++) {
+            System.out.println(
+                    "Worker " + (index + 1) + ": "
+                    + endpointLabel(endpoints[index])
+                    + " -> " + names[index]);
+        }
 
         // Calculate independent local references before dispatch.
         for (int index = 0; index < scenarios.length; index++) {
@@ -123,24 +212,22 @@ public class MultiWorkerCoordinator {
             requests[index] = new Thread(() -> {
                 try {
                     remoteResults[taskIndex] = executeRemote(
-                            host,
-                            ports[taskIndex],
+                            endpoints[taskIndex],
                             size,
                             steps,
                             scenarios[taskIndex]);
                 } catch (Exception exception) {
                     failures[taskIndex] = exception;
                 }
-            }, "WorkerRequest-" + ports[index]);
+            }, "WorkerRequest-" + (index + 1));
 
             requests[index].setUncaughtExceptionHandler(
                     (thread, failure) -> failures[taskIndex] = failure);
         }
 
         System.out.println(
-                "\nDispatching tasks to three worker processes...");
+                "\nDispatching tasks to three worker endpoints...");
 
-        // Start every request before waiting for results.
         int started = 0;
         boolean interrupted = false;
 
@@ -150,7 +237,7 @@ public class MultiWorkerCoordinator {
                 started++;
             }
         } finally {
-            // Wait for every started request, even if main is interrupted.
+            // Finish joining every started request even after interruption.
             for (int index = 0; index < started; index++) {
                 boolean joined = false;
 
@@ -174,7 +261,6 @@ public class MultiWorkerCoordinator {
                     "Coordinator interrupted while waiting for workers.");
         }
 
-        // Read result and failure slots only after joining all threads.
         boolean anyFailure = false;
 
         for (int index = 0; index < failures.length; index++) {
@@ -182,7 +268,7 @@ public class MultiWorkerCoordinator {
                 anyFailure = true;
 
                 System.err.println(
-                        "Worker on port " + ports[index]
+                        "Worker at " + endpointLabel(endpoints[index])
                         + " failed: " + failures[index]);
             }
         }
@@ -194,8 +280,8 @@ public class MultiWorkerCoordinator {
         }
 
         System.out.printf(
-                "%n%-22s %6s %10s %10s %8s%n",
-                "Scenario", "Port", "Local", "Worker", "Match");
+                "%n%-22s %-24s %8s %8s %7s%n",
+                "Scenario", "Endpoint", "Local", "Worker", "Match");
 
         boolean allMatch = true;
 
@@ -204,9 +290,9 @@ public class MultiWorkerCoordinator {
                     localResults[index] == remoteResults[index];
 
             System.out.printf(
-                    "%-22s %6d %10d %10d %8s%n",
+                    "%-22s %-24s %8d %8d %7s%n",
                     names[index],
-                    ports[index],
+                    endpointLabel(endpoints[index]),
                     localResults[index],
                     remoteResults[index],
                     matches ? "YES" : "NO");
@@ -225,7 +311,5 @@ public class MultiWorkerCoordinator {
                 "\nAll 3 worker totals match local execution.");
         System.out.println(
                 "Three independent connections were dispatched concurrently.");
-        System.out.println(
-                "This run uses separate processes on one computer.");
     }
 }
