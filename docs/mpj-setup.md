@@ -142,3 +142,10 @@ tasks, exchange task results, or measure performance.
 
 Cluster-mode execution requires separate configuration and has
 not been verified.
+## Rank Demonstration Screenshot
+
+![MPJ Express running four Java ranks in multicore mode](screenshots/mpj-four-rank-demo.png)
+
+Figure 1: MPJ Express 0.44 runs RankDemo with four ranks.
+Each rank reports its identifier and communicator size.
+This execution uses local multicore mode on one computer.
