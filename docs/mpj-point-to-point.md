@@ -148,3 +148,10 @@ simulation and the expected total.
 ## Related Documentation
 
 - [MPJ setup and rank demonstration](mpj-setup.md)
+## Point-to-Point Execution Screenshot
+
+![MPJ worker result matching the local CyberShield simulation](screenshots/mpj-point-to-point-simulation.png)
+
+Figure 1: Rank 0 receives task 1's result from rank 1.
+The worker and local simulations both report 50 compromised
+computers, matching the expected total in local multicore mode.
