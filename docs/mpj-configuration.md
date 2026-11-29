@@ -192,3 +192,12 @@ computer states or intermediate simulation steps.
 Figure 1: With eight computers and seven steps, the protection
 target is Computer 5. Gathered totals of 8, 1, and 4 match
 the local simulations and expected values for all three scenarios.
+
+## Zero-Step Execution Screenshot
+
+![MPJ simulation preserving the initial compromise with zero steps](screenshots/mpj-configuration-zero-steps.png)
+
+Figure 2: With eight computers and zero propagation steps,
+all three scenarios return one compromised computer.
+The gathered totals match local and expected values, confirming
+that the initial compromise is preserved.
