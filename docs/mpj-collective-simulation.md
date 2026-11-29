@@ -193,3 +193,11 @@ every intermediate simulation step.
 - [MPJ setup](mpj-setup.md)
 - [Point-to-point simulation](mpj-point-to-point.md)
 - [Multi-rank point-to-point simulation](mpj-multi-rank.md)
+## Collective Simulation Screenshot
+
+![CyberShield simulation using MPJ broadcast scatter and gather](screenshots/mpj-collective-simulation.png)
+
+Figure 1: Three ranks execute separate defence scenarios using
+broadcast configuration, scattered assignments, and gathered results.
+All gathered totals match local and expected values: 100, 1, and 50.
+The demonstration uses local multicore mode without performance timing.
