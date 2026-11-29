@@ -249,3 +249,10 @@ PowerShell reported exit code 0 through $LASTEXITCODE.
 
 This verifies recovery through manually restarting the workers
 and rerunning the coordinator. Automatic retry is not implemented.
+
+## Manual Recovery Screenshot
+
+![Successful coordinator rerun after restarting all three workers](screenshots/socket-manual-recovery.png)
+
+Figure 3: After manually restarting all workers, the coordinator
+reports three matching results and exits with code 0.
