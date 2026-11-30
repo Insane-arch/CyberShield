@@ -21,6 +21,7 @@ import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 import javax.swing.table.DefaultTableModel;
 
 public class CyberShieldGUI extends JFrame {
@@ -37,8 +38,9 @@ public class CyberShieldGUI extends JFrame {
 
     private final JButton initializeButton =
             new JButton("Initialize network");
-
     private final JButton stepButton = new JButton("Next step");
+    private final JButton runButton = new JButton("Run");
+    private final JButton pauseButton = new JButton("Pause");
     private final JButton resetButton = new JButton("Reset");
 
     private final JLabel summaryLabel =
@@ -58,14 +60,28 @@ public class CyberShieldGUI extends JFrame {
                 }
             };
 
+    private final Timer runTimer;
+
     private Network network;
     private SequentialSimulator simulator;
     private boolean busy;
+    private boolean running;
+    private boolean pauseRequested;
+    private boolean stable;
     private int currentStep;
     private String activeDescription = "";
 
     public CyberShieldGUI() {
         super("CyberShield - Network Attack Containment Simulator");
+
+        // Schedule only one next step at a time.
+        // Ignore a timer event if automatic execution has been paused.
+        runTimer = new Timer(400, event -> {
+            if (running) {
+                advanceStep();
+            }
+        });
+        runTimer.setRepeats(false);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1000, 620);
@@ -77,6 +93,7 @@ public class CyberShieldGUI extends JFrame {
         setContentPane(root);
 
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
+
         JLabel title = new JLabel("CyberShield");
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 26f));
 
@@ -101,6 +118,8 @@ public class CyberShieldGUI extends JFrame {
 
         actions.add(initializeButton);
         actions.add(stepButton);
+        actions.add(runButton);
+        actions.add(pauseButton);
         actions.add(resetButton);
 
         JPanel controls = new JPanel(new GridLayout(0, 1));
@@ -110,6 +129,7 @@ public class CyberShieldGUI extends JFrame {
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.add(heading, BorderLayout.NORTH);
         top.add(controls, BorderLayout.CENTER);
+
         root.add(top, BorderLayout.NORTH);
 
         JTable table = new JTable(tableModel);
@@ -120,18 +140,42 @@ public class CyberShieldGUI extends JFrame {
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setBorder(
                 BorderFactory.createTitledBorder("Computer states"));
+
         root.add(scrollPane, BorderLayout.CENTER);
 
         JPanel footer = new JPanel(new GridLayout(0, 1, 0, 6));
         footer.add(summaryLabel);
         footer.add(statusLabel);
+
         root.add(footer, BorderLayout.SOUTH);
 
         initializeButton.addActionListener(event -> initializeNetwork());
-        stepButton.addActionListener(event -> advanceStep());
+
+        stepButton.addActionListener(event -> {
+            if (!running) {
+                advanceStep();
+            }
+        });
+
+        runButton.addActionListener(event -> startRunning());
+        pauseButton.addActionListener(event -> pauseRunning());
         resetButton.addActionListener(event -> resetNetwork());
 
-        setBusy(false);
+        refreshControls();
+    }
+
+    private void refreshControls() {
+        boolean idle = !busy && !running;
+
+        topologyBox.setEnabled(idle);
+        defenceBox.setEnabled(idle);
+        sizeSpinner.setEnabled(idle);
+        initializeButton.setEnabled(idle);
+
+        stepButton.setEnabled(idle && simulator != null && !stable);
+        runButton.setEnabled(idle && simulator != null && !stable);
+        pauseButton.setEnabled(running);
+        resetButton.setEnabled(idle && network != null);
     }
 
     private Network createNetwork(
@@ -149,26 +193,8 @@ public class CyberShieldGUI extends JFrame {
         }
     }
 
-    private void setBusy(boolean value) {
-        busy = value;
-        topologyBox.setEnabled(!value);
-        defenceBox.setEnabled(!value);
-        sizeSpinner.setEnabled(!value);
-        initializeButton.setEnabled(!value);
-        stepButton.setEnabled(!value && simulator != null);
-        resetButton.setEnabled(!value && network != null);
-    }
-
-    private void showError(String title, Throwable failure) {
-        JOptionPane.showMessageDialog(
-                this,
-                String.valueOf(failure),
-                title,
-                JOptionPane.ERROR_MESSAGE);
-    }
-
     private void initializeNetwork() {
-        if (busy) {
+        if (busy || running) {
             return;
         }
 
@@ -176,8 +202,10 @@ public class CyberShieldGUI extends JFrame {
             sizeSpinner.commitEdit();
         } catch (java.text.ParseException exception) {
             JOptionPane.showMessageDialog(
-                    this, "Enter a whole number from 3 to 1000.",
-                    "Invalid computer count", JOptionPane.WARNING_MESSAGE);
+                    this,
+                    "Enter a whole number from 3 to 1000.",
+                    "Invalid computer count",
+                    JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -185,8 +213,10 @@ public class CyberShieldGUI extends JFrame {
 
         if (size < 3 || size > 1000) {
             JOptionPane.showMessageDialog(
-                    this, "Computer count must be between 3 and 1000.",
-                    "Invalid computer count", JOptionPane.WARNING_MESSAGE);
+                    this,
+                    "Computer count must be between 3 and 1000.",
+                    "Invalid computer count",
+                    JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -204,7 +234,9 @@ public class CyberShieldGUI extends JFrame {
                 scenario = NetworkFactory.NO_DEFENCE;
         }
 
-        setBusy(true);
+        runTimer.stop();
+        busy = true;
+        refreshControls();
         statusLabel.setText("Initializing network...");
 
         new SwingWorker<Network, Void>() {
@@ -216,10 +248,11 @@ public class CyberShieldGUI extends JFrame {
             @Override
             protected void done() {
                 try {
-                    Network createdNetwork = get();
-                    network = createdNetwork;
+                    network = get();
                     simulator = new SequentialSimulator(network);
                     currentStep = 0;
+                    stable = false;
+                    pauseRequested = false;
 
                     String defence = "No defence";
 
@@ -231,6 +264,7 @@ public class CyberShieldGUI extends JFrame {
 
                     activeDescription = topology + " | " + defence;
                     displayNetwork();
+
                     statusLabel.setText(
                             activeDescription + " | Step 0 | Ready");
                 } catch (InterruptedException exception) {
@@ -240,22 +274,56 @@ public class CyberShieldGUI extends JFrame {
                     statusLabel.setText("Initialization failed.");
                     showError("Initialization error", exception.getCause());
                 } finally {
-                    setBusy(false);
+                    busy = false;
+                    refreshControls();
                 }
             }
         }.execute();
     }
 
+    private void startRunning() {
+        if (busy || running || simulator == null || stable) {
+            return;
+        }
+
+        running = true;
+        pauseRequested = false;
+        refreshControls();
+        advanceStep();
+    }
+
+    private void pauseRunning() {
+        if (!running) {
+            return;
+        }
+
+        running = false;
+        runTimer.stop();
+        pauseRequested = busy;
+
+        statusLabel.setText(
+                activeDescription
+                + " | Step " + currentStep
+                + (busy
+                        ? " | Pausing after current step..."
+                        : " | Paused"));
+
+        refreshControls();
+    }
+
     private void advanceStep() {
-        if (busy || simulator == null) {
+        if (busy || simulator == null || stable) {
             return;
         }
 
         final SequentialSimulator activeSimulator = simulator;
 
-        setBusy(true);
+        busy = true;
+        refreshControls();
+
         statusLabel.setText(
-                activeDescription + " | Computing step " + (currentStep + 1));
+                activeDescription
+                + " | Computing step " + (currentStep + 1));
 
         new SwingWorker<Integer, Void>() {
             @Override
@@ -267,31 +335,67 @@ public class CyberShieldGUI extends JFrame {
             protected void done() {
                 try {
                     int newlyCompromised = get();
+
                     currentStep++;
+                    stable = newlyCompromised == 0;
                     displayNetwork();
+
+                    if (stable) {
+                        running = false;
+                        runTimer.stop();
+                    }
+
+                    String state;
+
+                    if (stable) {
+                        state = "Stopped: no further spread";
+                    } else if (pauseRequested) {
+                        state = "Paused";
+                    } else if (running) {
+                        state = "Running";
+                    } else {
+                        state = "Ready";
+                    }
 
                     statusLabel.setText(
                             activeDescription
                             + " | Step " + currentStep
                             + " | Newly compromised: " + newlyCompromised
-                            + (newlyCompromised == 0
-                                    ? " | No further spread with current settings"
-                                    : ""));
+                            + " | " + state);
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    simulator = null;
-                    statusLabel.setText(
+                    failStep(
                             "Step interrupted. Initialize a fresh network.");
                 } catch (ExecutionException exception) {
-                    simulator = null;
-                    statusLabel.setText(
+                    failStep(
                             "Step failed. Initialize a fresh network.");
                     showError("Simulation error", exception.getCause());
                 } finally {
-                    setBusy(false);
+                    busy = false;
+                    pauseRequested = false;
+                    refreshControls();
+
+                    if (running && simulator != null && !stable) {
+                        runTimer.restart();
+                    }
                 }
             }
         }.execute();
+    }
+
+    private void failStep(String message) {
+        running = false;
+        runTimer.stop();
+        simulator = null;
+        statusLabel.setText(message);
+    }
+
+    private void showError(String title, Throwable failure) {
+        JOptionPane.showMessageDialog(
+                this,
+                String.valueOf(failure),
+                title,
+                JOptionPane.ERROR_MESSAGE);
     }
 
     private void displayNetwork() {
@@ -316,23 +420,29 @@ public class CyberShieldGUI extends JFrame {
         summaryLabel.setText(
                 "Computers: " + network.getSize()
                 + "    |    Compromised: " + compromised
-                + "    |    Healthy: " + (network.getSize() - compromised));
+                + "    |    Healthy: "
+                + (network.getSize() - compromised));
     }
 
     private void resetNetwork() {
-        if (busy) {
+        if (busy || running) {
             return;
         }
 
+        runTimer.stop();
         network = null;
         simulator = null;
         currentStep = 0;
+        stable = false;
+        pauseRequested = false;
         activeDescription = "";
+
         tableModel.setRowCount(0);
         summaryLabel.setText("No network initialized.");
         statusLabel.setText(
                 "Choose a configuration, then initialize the network.");
-        setBusy(false);
+
+        refreshControls();
     }
 
     public static void main(String[] args) {
