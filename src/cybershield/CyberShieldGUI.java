@@ -3,9 +3,13 @@ package cybershield;
 // Project members:
 // Muhammad Hamza Naseer - 247121
 // Sultan Majeed - 247187
+//
+// GUI implementation: Muhammad Hamza Naseer
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
@@ -17,6 +21,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -45,9 +50,11 @@ public class CyberShieldGUI extends JFrame {
 
     private final JLabel summaryLabel =
             new JLabel("No network initialized.");
-
     private final JLabel statusLabel =
             new JLabel("Choose a configuration, then initialize the network.");
+
+    private final NetworkDiagramPanel diagramPanel =
+            new NetworkDiagramPanel();
 
     private final DefaultTableModel tableModel =
             new DefaultTableModel(
@@ -70,12 +77,12 @@ public class CyberShieldGUI extends JFrame {
     private boolean stable;
     private int currentStep;
     private String activeDescription = "";
+    private String activeTopology = "";
 
     public CyberShieldGUI() {
         super("CyberShield - Network Attack Containment Simulator");
 
-        // Schedule only one next step at a time.
-        // Ignore a timer event if automatic execution has been paused.
+        // A queued timer event must not start a step after Pause.
         runTimer = new Timer(400, event -> {
             if (running) {
                 advanceStep();
@@ -84,8 +91,8 @@ public class CyberShieldGUI extends JFrame {
         runTimer.setRepeats(false);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1000, 620);
-        setMinimumSize(new java.awt.Dimension(850, 450));
+        setSize(1280, 820);
+        setMinimumSize(new Dimension(950, 600));
         setLocationRelativeTo(null);
 
         JPanel root = new JPanel(new BorderLayout(12, 12));
@@ -95,7 +102,7 @@ public class CyberShieldGUI extends JFrame {
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
 
         JLabel title = new JLabel("CyberShield");
-        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 26f));
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 26f));
 
         heading.add(title);
         heading.add(new JLabel("Network Attack Containment Simulator"));
@@ -129,7 +136,6 @@ public class CyberShieldGUI extends JFrame {
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.add(heading, BorderLayout.NORTH);
         top.add(controls, BorderLayout.CENTER);
-
         root.add(top, BorderLayout.NORTH);
 
         JTable table = new JTable(tableModel);
@@ -137,16 +143,31 @@ public class CyberShieldGUI extends JFrame {
         table.setFillsViewportHeight(true);
         table.getTableHeader().setReorderingAllowed(false);
 
-        JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setBorder(
+        JScrollPane tableScroll = new JScrollPane(table);
+        tableScroll.setBorder(
                 BorderFactory.createTitledBorder("Computer states"));
+        tableScroll.setMinimumSize(new Dimension(300, 200));
 
-        root.add(scrollPane, BorderLayout.CENTER);
+        JScrollPane diagramScroll = new JScrollPane(diagramPanel);
+        diagramScroll.setBorder(
+                BorderFactory.createTitledBorder("Network diagram"));
+        diagramScroll.setMinimumSize(new Dimension(300, 200));
+        diagramScroll.getVerticalScrollBar().setUnitIncrement(20);
+        diagramScroll.getHorizontalScrollBar().setUnitIncrement(20);
+
+        JSplitPane splitPane = new JSplitPane(
+                JSplitPane.HORIZONTAL_SPLIT,
+                tableScroll,
+                diagramScroll);
+
+        splitPane.setResizeWeight(0.36);
+        splitPane.setDividerLocation(420);
+        splitPane.setContinuousLayout(true);
+        root.add(splitPane, BorderLayout.CENTER);
 
         JPanel footer = new JPanel(new GridLayout(0, 1, 0, 6));
         footer.add(summaryLabel);
         footer.add(statusLabel);
-
         root.add(footer, BorderLayout.SOUTH);
 
         initializeButton.addActionListener(event -> initializeNetwork());
@@ -253,6 +274,7 @@ public class CyberShieldGUI extends JFrame {
                     currentStep = 0;
                     stable = false;
                     pauseRequested = false;
+                    activeTopology = topology;
 
                     String defence = "No defence";
 
@@ -417,6 +439,10 @@ public class CyberShieldGUI extends JFrame {
             });
         }
 
+        // Called on the event thread after background work completes.
+        // The diagram copies this completed state for later repaints.
+        diagramPanel.showNetwork(network, activeTopology);
+
         summaryLabel.setText(
                 "Computers: " + network.getSize()
                 + "    |    Compromised: " + compromised
@@ -436,8 +462,11 @@ public class CyberShieldGUI extends JFrame {
         stable = false;
         pauseRequested = false;
         activeDescription = "";
+        activeTopology = "";
 
         tableModel.setRowCount(0);
+        diagramPanel.clearNetwork();
+
         summaryLabel.setText("No network initialized.");
         statusLabel.setText(
                 "Choose a configuration, then initialize the network.");
