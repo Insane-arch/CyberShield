@@ -13,11 +13,13 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import javax.swing.JPanel;
+import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 
-public class NetworkDiagramPanel extends JPanel {
+public class NetworkDiagramPanel extends JPanel implements Scrollable {
     private static final int MAX_VISIBLE_COMPUTERS = 40;
 
     private static final Color HEALTHY = new Color(27, 115, 75);
@@ -35,12 +37,12 @@ public class NetworkDiagramPanel extends JPanel {
 
     public NetworkDiagramPanel() {
         setBackground(Color.WHITE);
-        setPreferredSize(new Dimension(760, 660));
+        setPreferredSize(new Dimension(760, 560));
     }
 
     /*
-     * Call on the Swing event thread after simulation work finishes.
-     * Copy states instead of retaining the mutable Network object.
+     * Copy a completed simulation state on the Swing event thread.
+     * Painting never reads the mutable Network directly.
      */
     public void showNetwork(Network network, String topology) {
         requireEventThread();
@@ -53,7 +55,6 @@ public class NetworkDiagramPanel extends JPanel {
         this.topology = topology;
         computerCount = network.getSize();
 
-        // Large networks remain available in the full state table.
         if (computerCount > MAX_VISIBLE_COMPUTERS) {
             clearSnapshot();
             repaint();
@@ -109,6 +110,34 @@ public class NetworkDiagramPanel extends JPanel {
         }
     }
 
+    // Fit the JScrollPane viewport instead of requiring scrolling.
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return true;
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(
+            Rectangle visibleRect, int orientation, int direction) {
+        return 20;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(
+            Rectangle visibleRect, int orientation, int direction) {
+        return 100;
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -124,32 +153,39 @@ public class NetworkDiagramPanel extends JPanel {
 
             if (computerCount == 0) {
                 canvas.drawString(
-                        "Initialize a network to display its connections.",
-                        20, 35);
+                        "Initialize a network to view connections.",
+                        16, 30);
                 return;
             }
 
             canvas.drawString(
                     topology + " | Computers: " + computerCount,
-                    20, 25);
+                    16, 24);
 
             if (computerCount > MAX_VISIBLE_COMPUTERS) {
                 canvas.drawString(
-                        "Diagram available for up to "
+                        "Diagram limit: "
                         + MAX_VISIBLE_COMPUTERS + " computers.",
-                        20, 60);
-
+                        16, 55);
                 canvas.drawString(
-                        "Use the computer-state table for this network.",
-                        20, 85);
+                        "Use the table for this larger network.",
+                        16, 78);
                 return;
             }
 
             drawLegend(canvas);
 
+            if (getWidth() < 280 || getHeight() < 240) {
+                canvas.setColor(TEXT);
+                canvas.drawString(
+                        "Enlarge the panel to view the diagram.",
+                        16, 135);
+                return;
+            }
+
             Point[] positions = createPositions();
 
-            // Draw actual connections first, behind the computers.
+            // Connections are drawn behind the nodes.
             for (int first = 0; first < computerCount; first++) {
                 for (int second = first + 1;
                         second < computerCount; second++) {
@@ -158,12 +194,9 @@ public class NetworkDiagramPanel extends JPanel {
                         continue;
                     }
 
-                    boolean blockedByIsolation =
-                            isolated[first] || isolated[second];
-
                     canvas.setColor(CONNECTION);
 
-                    if (blockedByIsolation) {
+                    if (isolated[first] || isolated[second]) {
                         canvas.setStroke(new BasicStroke(
                                 1.5f,
                                 BasicStroke.CAP_BUTT,
@@ -195,67 +228,74 @@ public class NetworkDiagramPanel extends JPanel {
 
     private void drawLegend(Graphics2D canvas) {
         canvas.setColor(HEALTHY);
-        canvas.fillOval(20, 42, 12, 12);
+        canvas.fillOval(16, 39, 12, 12);
         canvas.setColor(TEXT);
-        canvas.drawString("Healthy", 40, 53);
+        canvas.drawString("Healthy", 36, 50);
 
         canvas.setColor(COMPROMISED);
-        canvas.fillOval(130, 42, 12, 12);
+        canvas.fillOval(120, 39, 12, 12);
         canvas.setColor(TEXT);
-        canvas.drawString("Compromised", 150, 53);
+        canvas.drawString("Compromised", 140, 50);
 
         canvas.drawString(
-                "P = protected | I = isolated", 20, 78);
-
+                "P = protected | I = isolated", 16, 73);
         canvas.drawString(
-                "Dashed links: blocked by isolation", 20, 100);
+                "Dashed links: blocked by isolation", 16, 96);
     }
 
     private Point[] createPositions() {
         Point[] positions = new Point[computerCount];
 
-        int width = Math.max(getWidth(), 760);
-        int height = Math.max(getHeight(), 660);
+        // Reserve space above for the legend and below for node labels.
+        double left = 35;
+        double right = getWidth() - 35;
+        double top = 140;
+        double bottom = getHeight() - 50;
+
+        double availableWidth = right - left;
+        double availableHeight = bottom - top;
 
         if ("Chain".equals(topology)) {
-            int columns = Math.min(8, computerCount);
-            int rows = (computerCount + columns - 1) / columns;
+            int columns = Math.min(
+                    computerCount,
+                    Math.min(8, Math.max(2, (getWidth() - 40) / 75)));
 
-            double spacingX = (width - 100.0)
-                    / Math.max(1, columns - 1);
-            double spacingY = (height - 220.0)
-                    / Math.max(1, rows - 1);
+            int rows = (computerCount + columns - 1) / columns;
 
             for (int index = 0; index < computerCount; index++) {
                 int row = index / columns;
                 int column = index % columns;
 
-                // Alternate direction to keep consecutive nodes close.
                 if (row % 2 == 1) {
                     column = columns - 1 - column;
                 }
 
-                positions[index] = new Point(
-                        (int) (50 + column * spacingX),
-                        rows == 1
-                                ? height / 2
-                                : (int) (160 + row * spacingY));
+                double x = left
+                        + column * availableWidth / (columns - 1);
+
+                double y = rows == 1
+                        ? (top + bottom) / 2
+                        : top + row * availableHeight / (rows - 1);
+
+                positions[index] =
+                        new Point((int) x, (int) y);
             }
 
             return positions;
         }
 
-        int centerX = width / 2;
-        int centerY = 120 + (height - 120) / 2;
-        double radiusX = (width - 100) / 2.0;
-        double radiusY = (height - 240) / 2.0;
+        double centerX = (left + right) / 2;
+        double centerY = (top + bottom) / 2;
+        double radiusX = availableWidth / 2;
+        double radiusY = availableHeight / 2;
 
         boolean star = "Star".equals(topology);
         int firstOuter = star ? 1 : 0;
         int outerCount = computerCount - firstOuter;
 
         if (star) {
-            positions[0] = new Point(centerX, centerY);
+            positions[0] =
+                    new Point((int) centerX, (int) centerY);
         }
 
         for (int index = firstOuter;
@@ -266,8 +306,8 @@ public class NetworkDiagramPanel extends JPanel {
                     * (index - firstOuter) / outerCount;
 
             positions[index] = new Point(
-                    centerX + (int) (radiusX * Math.cos(angle)),
-                    centerY + (int) (radiusY * Math.sin(angle)));
+                    (int) (centerX + radiusX * Math.cos(angle)),
+                    (int) (centerY + radiusY * Math.sin(angle)));
         }
 
         return positions;
@@ -276,7 +316,7 @@ public class NetworkDiagramPanel extends JPanel {
     private void drawComputer(
             Graphics2D canvas, Point position, int index) {
 
-        int radius = computerCount > 20 ? 13 : 18;
+        int radius = computerCount > 20 ? 12 : 18;
 
         canvas.setColor(
                 compromised[index] ? COMPROMISED : HEALTHY);
@@ -314,7 +354,9 @@ public class NetworkDiagramPanel extends JPanel {
         if (!flags.isEmpty()) {
             canvas.setColor(TEXT);
             drawCentered(
-                    canvas, flags, position.x,
+                    canvas,
+                    flags,
+                    position.x,
                     position.y + radius + 15);
         }
     }
