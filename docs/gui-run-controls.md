@@ -131,3 +131,14 @@ java -cp out cybershield.CyberShieldGUI
 Figure 1: The seven-computer chain is paused at step 5. Computers 1 through
 6 are compromised, while Computer 7 remains healthy. Run is available
 to resume execution, and Pause is disabled.
+
+## Completed Execution Screenshot
+
+![CyberShield automatically stopped at step 7](screenshots/gui-run-completed.png)
+
+Figure 2: All seven computers are compromised. Step 7 produces zero newly
+compromised computers, so automatic execution stops. Next step, Run,
+and Pause are disabled, while Initialize network and Reset remain available.
+
+The final computer became compromised at step 6. Step 7 confirms that
+no further spread occurs.
