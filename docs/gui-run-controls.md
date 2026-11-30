@@ -124,3 +124,10 @@ Run these commands from the repository root:
 New-Item -ItemType Directory -Force -Path out | Out-Null
 javac -d out src\cybershield\*.java
 java -cp out cybershield.CyberShieldGUI
+## Paused Execution Screenshot
+
+![CyberShield paused at step 5](screenshots/gui-run-paused.png)
+
+Figure 1: The seven-computer chain is paused at step 5. Computers 1 through
+6 are compromised, while Computer 7 remains healthy. Run is available
+to resume execution, and Pause is disabled.
