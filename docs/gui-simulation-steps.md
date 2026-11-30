@@ -144,3 +144,11 @@ They are not established by the protection screenshot alone.
 ## Related Documentation
 
 - [GUI initialization](gui-initialization.md)
+## Single-Step Protection Screenshot
+
+![GUI showing propagation blocked by protected Computer 4 at Step 3](screenshots/gui-step-protection.png)
+
+Figure 1: In a seven-computer chain, Computers 1 through 3 are
+compromised while protected Computer 4 remains healthy.
+At Step 3, no new computers become compromised. The summary
+shows three compromised and four healthy computers.
