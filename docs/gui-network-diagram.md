@@ -108,3 +108,12 @@ Figure 1: Computers 1 through 3 are compromised. Computer 4 is protected
 and remains healthy, blocking spread to Computers 5 through 7.
 The table and diagram agree: three compromised and four healthy.
 Step 3 produces zero new compromises and stops the simulation.
+
+## Ring Isolation Screenshot
+
+![Ring network with Computer 1 isolated](screenshots/gui-ring-isolation.png)
+
+Figure 2: Computer 1 remains compromised but is isolated, indicated by
+the I label. Its connections to Computers 2 and 7 are dashed because
+isolation blocks communication. The other six computers remain healthy.
+Step 1 produces zero new compromises and stops the simulation.
