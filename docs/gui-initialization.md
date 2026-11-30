@@ -112,3 +112,10 @@ completed by the implementer.
 - Socket, MPJ, and CUDA execution are not connected to this interface.
 - Ring and Star are available choices but were not covered by
   the GUI checks recorded on this page.
+## Initialized Network Screenshot
+
+![CyberShield GUI displaying a seven-computer chain at step zero](screenshots/gui-chain-initialization.png)
+
+Figure 1: The GUI initializes a seven-computer chain without defence.
+Computer 1 is compromised, Computers 2 through 7 are healthy, and
+the summary shows one compromised and six healthy computers at Step 0.
