@@ -100,3 +100,11 @@ results in a chain and a ring.
 - The GUI currently uses sequential simulation.
 - Animation is for demonstration, not performance measurement.
 - These screenshots do not verify the star layout or every window size.
+## Chain Protection Screenshot
+
+![Chain network with Computer 4 protected](screenshots/gui-chain-protection.png)
+
+Figure 1: Computers 1 through 3 are compromised. Computer 4 is protected
+and remains healthy, blocking spread to Computers 5 through 7.
+The table and diagram agree: three compromised and four healthy.
+Step 3 produces zero new compromises and stops the simulation.
