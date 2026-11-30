@@ -117,3 +117,16 @@ Figure 2: Computer 1 remains compromised but is isolated, indicated by
 the I label. Its connections to Computers 2 and 7 are dashed because
 isolation blocks communication. The other six computers remain healthy.
 Step 1 produces zero new compromises and stops the simulation.
+
+## Ring Protection Screenshot
+
+![Ring network with Computer 4 protected](screenshots/gui-ring-protection.png)
+
+Figure 3: Computer 4 remains healthy and carries the P label.
+The other six computers become compromised through the two paths
+from Computer 1. Step 4 produces zero new compromises and stops
+the simulation.
+
+Unlike the chain example, protecting Computer 4 does not prevent
+the attack from reaching Computers 5, 6, and 7 through the other
+side of the ring.
