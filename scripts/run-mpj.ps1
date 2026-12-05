@@ -11,7 +11,8 @@ param(
         "PointToPointDemo",
         "MultiRankSimulation",
         "CollectiveSimulation",
-        "BatchSimulation"
+        "BatchSimulation",
+        "BatchSpeedupBenchmark"
     )]
     [string]$Program = "RankDemo",
 
@@ -109,8 +110,11 @@ try {
 
     if ($Program -ne "RankDemo") {
         foreach ($coreClass in @(
-            "ComputerNode", "Network", "NetworkFactory",
-            "SequentialSimulator", "ScenarioTask"
+            "ComputerNode",
+            "Network",
+            "NetworkFactory",
+            "SequentialSimulator",
+            "ScenarioTask"
         )) {
             $coreFile = Join-Path $coreOutput `
                 "cybershield\$coreClass.class"
@@ -118,6 +122,15 @@ try {
             if (!(Test-Path -LiteralPath $coreFile -PathType Leaf)) {
                 throw "Missing $coreClass.class. Run scripts/build-mpj.ps1 first."
             }
+        }
+    }
+
+    if ($Program -eq "BatchSpeedupBenchmark") {
+        $exporterClass = Join-Path $mpjOutput `
+            "cybershieldmpi\BatchBenchmarkCsvExporter.class"
+
+        if (!(Test-Path -LiteralPath $exporterClass -PathType Leaf)) {
+            throw "CSV exporter class missing. Run scripts/build-mpj.ps1 first."
         }
     }
 
@@ -143,10 +156,16 @@ try {
     Write-Host "Ranks: $Ranks"
     Write-Host "Execution mode: local multicore"
     Write-Host "Application arguments: $($ProgramArguments -join ' ')"
+
+    if ($Program -eq "BatchSpeedupBenchmark") {
+        Write-Host "Benchmark CSV folder: $(Join-Path $coreOutput 'benchmarks')"
+        Write-Host "Check both result verification and CSV EXPORT PASS."
+    }
+
     Write-Host ""
 
-    # Use a predictable working directory and restore it afterwards.
     Push-Location $projectRoot
+
     try {
         & $javaCommand.Source @javaArguments
         $runExitCode = $LASTEXITCODE
