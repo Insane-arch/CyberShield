@@ -25,7 +25,7 @@ bias. Each task receives a fresh network in every run.
 | Simulation tasks | 12 |
 | Computers per task | 500 |
 | Steps per task | 499 |
-| MPJ ranks | 3 |
+| MPJ ranks in recorded run | 3 |
 | Tasks per rank | 4 |
 | Warm-up pairs | 3 |
 | Measured pairs | 6 |
@@ -82,6 +82,7 @@ Both modes exclude:
 - Verification and verification-status broadcasts.
 - Console printing.
 - JVM startup and MPI initialization.
+- CSV export in the current version.
 
 Elapsed time is measured on rank 0 using System.nanoTime().
 
@@ -89,6 +90,9 @@ During the sequential baseline, rank 0 executes all twelve tasks while
 the remaining ranks wait.
 
 ## Recorded Measurements
+
+These measurements preserve the original three-rank benchmark run,
+before CSV export was added.
 
 | Run | First mode | Sequential (ms) | MPJ (ms) |
 | --- | --- | ---: | ---: |
@@ -143,28 +147,56 @@ $env:MPJ_HOME = "D:\Tools\mpj-v0_44"
 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-mpj.ps1
 
-java -jar "$env:MPJ_HOME\lib\starter.jar" -np 3 -dev multicore -cp "out\mpi;out" cybershieldmpi.BatchSpeedupBenchmark
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-mpj.ps1 -Program BatchSpeedupBenchmark -Ranks 3
 
 $LASTEXITCODE
 ```
 
 The MPJ installation path is specific to this development computer.
 
-Use the direct Java command for this benchmark. The current
-run-mpj.ps1 allowed-program list does not yet include it.
+The launcher checks that the benchmark and CSV exporter classes exist.
+
+Direct execution remains supported:
+
+```powershell
+java -jar "$env:MPJ_HOME\lib\starter.jar" -np 3 -dev multicore -cp "out\mpi;out" cybershieldmpi.BatchSpeedupBenchmark
+```
+
+## CSV Export
+
+The current version exports six measured pairs after every result
+check passes.
+
+Rank 0 saves a uniquely named CSV under out/benchmarks.
+Export occurs outside the timed intervals.
+
+Check for CSV EXPORT PASS and inspect the saved file.
+Exit code 0 alone does not confirm successful export.
+
+See [CSV Export Documentation](mpj-benchmark-csv.md).
+
+## Additional Results
+
+- [Rank Scaling Results](mpj-rank-scaling.md) compares one, three,
+  and five ranks.
+- [Launcher Documentation](mpj-launcher.md) records a later successful
+  benchmark launch with 2.48x speedup.
+
+These are separate sessions and do not replace the measurements above.
 
 ## Limitations
 
-- This run uses local multicore mode on one computer.
+- Execution uses local multicore mode on one computer.
 - It does not measure communication between separate laptops.
 - Other MPJ ranks wait during the sequential baseline; runtime activity
   may affect its timing.
 - Results depend on workload, rank count, JVM behaviour, and system load.
 - One session with six measured pairs is not a guarantee of future speedup.
-- Only the three-rank benchmark result is recorded here.
+- The measurement table above records only the original three-rank run.
 - Fatal JVM failures and communication failures are not recovered.
-- Exit code 0 alone is insufficient: the verification message must
-  also be checked.
+- Exit code 0 alone is insufficient: verification and export messages
+  must also be checked.
+
 ## Three-Rank Benchmark Screenshot
 
 ![MPJ batch benchmark with three local ranks](screenshots/mpj-batch-benchmark-three-ranks.png)
