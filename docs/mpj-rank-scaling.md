@@ -119,3 +119,11 @@ java -jar "$env:MPJ_HOME\lib\starter.jar" -np 5 -dev multicore -cp "out\mpi;out"
 - No multi-computer performance was measured.
 - Final totals and task IDs were verified, not every intermediate state.
 - The measurements do not establish statistical significance.
+## One-Rank Execution Screenshot
+
+![MPJ batch benchmark using one local rank](screenshots/mpj-batch-benchmark-one-rank.png)
+
+Figure 1: One rank executes all twelve tasks. All result checks pass.
+Sequential execution averages 345.143 ms and MPJ execution averages
+349.109 ms, giving 0.99x speedup and 98.86% efficiency.
+The process exits with code 0.
