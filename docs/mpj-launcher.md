@@ -159,3 +159,11 @@ This demonstrates MPI-style communication through MPJ's Java API.
 It does not establish execution across multiple computers.
 
 No speedup was measured by these launcher checks.
+## Successful Batch Launch Screenshot
+
+![Five-rank batch executed through the MPJ launcher](screenshots/mpj-launcher-batch-success.png)
+
+Figure 1: The launcher starts twelve simulation tasks across five local
+MPJ ranks. All gathered results match local and expected totals.
+The launcher returns exit code 0. This check verifies execution and
+result correctness; it does not measure speedup.
