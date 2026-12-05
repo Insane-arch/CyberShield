@@ -3,7 +3,11 @@ package cybershieldmpi;
 import cybershield.Network;
 import cybershield.NetworkFactory;
 import cybershield.ScenarioTask;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Locale;
+import java.util.UUID;
 import mpi.MPI;
 
 // Project members:
@@ -50,15 +54,12 @@ public class BatchSpeedupBenchmark {
         return task.getCompromisedCount();
     }
 
-    /*
-     * Return a failure marker for ordinary simulation exceptions so that
-     * all ranks can still reach the result collection and verification.
-     * Fatal JVM failures or communication failures are not recovered here.
-     */
     private static int runTaskSafely(int taskId) {
         try {
             return runTask(taskId);
         } catch (RuntimeException exception) {
+            // Preserve participation in collectives after an ordinary
+            // simulation failure. Verification will reject this marker.
             return -1;
         }
     }
@@ -89,6 +90,105 @@ public class BatchSpeedupBenchmark {
             }
         }
         return true;
+    }
+
+    private static double average(double[] values) {
+        double total = 0;
+        for (double value : values) {
+            total += value;
+        }
+        return total / values.length;
+    }
+
+    private static void printSummary(
+            int ranks, double[] sequential, double[] parallel) {
+
+        double sequentialAverage = average(sequential);
+        double parallelAverage = average(parallel);
+        double speedup = sequentialAverage / parallelAverage;
+        double efficiency = speedup / ranks * 100.0;
+
+        System.out.println(
+                "\nAll 12 task totals passed verification "
+                + "in every warm-up and measured mode.");
+
+        System.out.printf(
+                Locale.ROOT,
+                "Average sequential batch time: %.3f ms%n",
+                sequentialAverage);
+
+        System.out.printf(
+                Locale.ROOT,
+                "Average MPJ batch time:        %.3f ms%n",
+                parallelAverage);
+
+        System.out.printf(
+                Locale.ROOT, "Speedup: %.2fx%n", speedup);
+
+        System.out.printf(
+                Locale.ROOT, "Efficiency: %.2f%%%n", efficiency);
+
+        System.out.println(
+                "\nBoth timings include fresh network construction, "
+                + "simulation and result collection.");
+        System.out.println(
+                "MPJ timing also includes Scatterv, Gatherv "
+                + "and completion synchronization.");
+        System.out.println(
+                "Initial synchronization, buffer preparation, "
+                + "verification and printing are excluded.");
+        System.out.println(
+                "JVM startup, MPI initialization and CSV export are excluded.");
+        System.out.println(
+                "Rank 0 participates in the parallel simulation.");
+        System.out.println(
+                "Baseline runs inside MPJ while other ranks wait; "
+                + "runtime activity may affect timing.");
+        System.out.println(
+                "Execution mode: local multicore, not multiple computers.");
+        System.out.println(
+                "Efficiency is speedup divided by ranks, "
+                + "not CPU utilization.");
+    }
+
+    private static void exportMeasurements(
+            int ranks,
+            double[] sequential,
+            double[] parallel,
+            boolean[] mpjFirst) {
+
+        String filename = "mpj-batch-ranks-" + ranks
+                + "-" + UUID.randomUUID() + ".csv";
+
+        Path destination = Paths.get("out", "benchmarks", filename);
+
+        try {
+            Path saved = BatchBenchmarkCsvExporter.export(
+                    destination,
+                    ranks,
+                    TASK_COUNT,
+                    COMPUTERS,
+                    STEPS,
+                    WARMUPS,
+                    sequential,
+                    parallel,
+                    mpjFirst);
+
+            System.out.println("\nCSV EXPORT PASS");
+            System.out.println("CSV file: " + saved);
+            System.out.println("Measurement rows: " + sequential.length);
+            System.out.println(
+                    "CSV ratios are per run; the console summary "
+                    + "uses the ratio of average times.");
+        } catch (IOException | IllegalArgumentException
+                | SecurityException exception) {
+
+            System.err.println("\nCSV EXPORT FAILED: "
+                    + exception.getMessage());
+            System.err.println(
+                    "Benchmark results above remain available, "
+                    + "but a complete CSV was not confirmed.");
+        }
     }
 
     public static void main(String[] args) throws Exception {
@@ -166,14 +266,14 @@ public class BatchSpeedupBenchmark {
                 System.out.println("\nWarming up both modes...");
             }
 
-            double sequentialSum = 0;
-            double parallelSum = 0;
+            double[] sequentialTimes = new double[MEASURED];
+            double[] parallelTimes = new double[MEASURED];
+            boolean[] recordedOrder = new boolean[MEASURED];
 
             for (int round = 0; round < WARMUPS + MEASURED; round++) {
                 boolean measured = round >= WARMUPS;
                 int measuredIndex = round - WARMUPS;
 
-                // Start the measured sequence with MPJ first.
                 boolean parallelFirst = measured
                         ? measuredIndex % 2 == 0
                         : round % 2 == 0;
@@ -192,7 +292,6 @@ public class BatchSpeedupBenchmark {
                     boolean parallelMode =
                             position == 0 ? parallelFirst : !parallelFirst;
 
-                    // Prepare communication/result buffers outside timing.
                     int[] sequentialResults = new int[TASK_COUNT];
                     int[] localTaskIds = new int[taskCounts[rank]];
                     int[] localResults = new int[taskCounts[rank] * 2];
@@ -201,7 +300,6 @@ public class BatchSpeedupBenchmark {
                     MPI.COMM_WORLD.Barrier();
 
                     long start = rank == 0 ? System.nanoTime() : 0;
-                    long elapsed;
 
                     if (parallelMode) {
                         MPI.COMM_WORLD.Scatterv(
@@ -223,14 +321,11 @@ public class BatchSpeedupBenchmark {
                                 gatheredResults, 0,
                                 resultCounts, resultOffsets, MPI.INT, 0);
 
-                        // Include completion synchronization in MPJ timing.
                         MPI.COMM_WORLD.Barrier();
 
-                        elapsed = rank == 0
-                                ? System.nanoTime() - start : 0;
-
                         if (rank == 0) {
-                            parallelMillis = elapsed / 1_000_000.0;
+                            parallelMillis =
+                                    (System.nanoTime() - start) / 1_000_000.0;
                         }
                     } else {
                         if (rank == 0) {
@@ -241,16 +336,14 @@ public class BatchSpeedupBenchmark {
                                         runTaskSafely(taskId);
                             }
 
-                            elapsed = System.nanoTime() - start;
-                            sequentialMillis = elapsed / 1_000_000.0;
+                            sequentialMillis =
+                                    (System.nanoTime() - start) / 1_000_000.0;
                         }
 
-                        // Other ranks wait while rank 0 runs the baseline.
-                        // This barrier is outside sequential timing.
+                        // Outside sequential timing.
                         MPI.COMM_WORLD.Barrier();
                     }
 
-                    // Verify after timing and share the outcome with all ranks.
                     int[] passed = new int[1];
 
                     if (rank == 0) {
@@ -267,15 +360,16 @@ public class BatchSpeedupBenchmark {
                         if (rank == 0) {
                             System.err.println(
                                     "BENCHMARK FAILED: no performance "
-                                    + "summary will be reported.");
+                                    + "summary or CSV will be produced.");
                         }
                         return;
                     }
                 }
 
                 if (rank == 0 && measured) {
-                    sequentialSum += sequentialMillis;
-                    parallelSum += parallelMillis;
+                    sequentialTimes[measuredIndex] = sequentialMillis;
+                    parallelTimes[measuredIndex] = parallelMillis;
+                    recordedOrder[measuredIndex] = parallelFirst;
 
                     System.out.printf(
                             Locale.ROOT,
@@ -288,52 +382,11 @@ public class BatchSpeedupBenchmark {
             }
 
             if (rank == 0) {
-                double sequentialAverage = sequentialSum / MEASURED;
-                double parallelAverage = parallelSum / MEASURED;
-                double speedup = sequentialAverage / parallelAverage;
-                double efficiency = speedup / ranks * 100.0;
+                printSummary(ranks, sequentialTimes, parallelTimes);
 
-                System.out.println(
-                        "\nAll 12 task totals passed verification "
-                        + "in every warm-up and measured mode.");
-
-                System.out.printf(
-                        Locale.ROOT,
-                        "Average sequential batch time: %.3f ms%n",
-                        sequentialAverage);
-
-                System.out.printf(
-                        Locale.ROOT,
-                        "Average MPJ batch time:        %.3f ms%n",
-                        parallelAverage);
-
-                System.out.printf(
-                        Locale.ROOT, "Speedup: %.2fx%n", speedup);
-
-                System.out.printf(
-                        Locale.ROOT, "Efficiency: %.2f%%%n", efficiency);
-
-                System.out.println(
-                        "\nBoth timings include fresh network construction, "
-                        + "simulation and result collection.");
-                System.out.println(
-                        "MPJ timing also includes Scatterv, Gatherv "
-                        + "and completion synchronization.");
-                System.out.println(
-                        "Initial synchronization, buffer preparation, "
-                        + "verification and printing are excluded.");
-                System.out.println(
-                        "JVM startup and MPI initialization are excluded.");
-                System.out.println(
-                        "Rank 0 participates in the parallel simulation.");
-                System.out.println(
-                        "Baseline runs inside MPJ while other ranks wait; "
-                        + "runtime activity may affect timing.");
-                System.out.println(
-                        "Execution mode: local multicore, not multiple computers.");
-                System.out.println(
-                        "Efficiency is speedup divided by ranks, "
-                        + "not CPU utilization.");
+                // Export only after every measurement has passed verification.
+                exportMeasurements(
+                        ranks, sequentialTimes, parallelTimes, recordedOrder);
             }
         } finally {
             MPI.Finalize();
