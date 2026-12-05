@@ -129,3 +129,11 @@ boundaries, including communication overhead.
 
 The later comparison should repeat the sequential measurements alongside
 MPJ measurements rather than rely only on this earlier average.
+## Execution Screenshot
+
+![Sequential batch benchmark results](screenshots/sequential-batch-benchmark.png)
+
+Figure 1: Twelve simulation tasks execute consecutively per batch.
+All task totals pass verification in every warm-up and measured run.
+The six measured batches average 430.997 ms, and the process exits
+with code 0.
