@@ -148,3 +148,10 @@ Not independently exercised in this check:
 Generated files remain under out/benchmarks.
 Selected evidence files can be copied into docs/results and committed
 without adding the entire generated output directory.
+## Preserved Results File
+
+[Download the verified three-rank CSV](results/mpj-batch-three-ranks-export.csv)
+
+This file preserves the six measurement pairs listed above.
+Its SHA-256 hash was compared with the generated source file to
+confirm that the copy is identical.
