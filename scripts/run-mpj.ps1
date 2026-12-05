@@ -1,0 +1,169 @@
+# CyberShield - MPJ Launcher
+# Project members:
+# Muhammad Hamza Naseer - 247121
+# Sultan Majeed - 247187
+#
+# Implementation: Sultan Majeed
+
+param(
+    [ValidateSet(
+        "RankDemo",
+        "PointToPointDemo",
+        "MultiRankSimulation",
+        "CollectiveSimulation",
+        "BatchSimulation"
+    )]
+    [string]$Program = "RankDemo",
+
+    [ValidateRange(1, 12)]
+    [int]$Ranks = 4,
+
+    [string[]]$ProgramArguments = @()
+)
+
+$ErrorActionPreference = "Stop"
+
+try {
+    $projectRoot = Split-Path -Parent $PSScriptRoot
+
+    Write-Host "CyberShield - MPJ Launcher"
+    Write-Host "Muhammad Hamza Naseer - 247121"
+    Write-Host "Sultan Majeed - 247187"
+    Write-Host ""
+
+    $javaCommand = Get-Command java -CommandType Application `
+        -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+
+    if ($null -eq $javaCommand) {
+        throw "Java was not found. Add your JDK bin folder to PATH."
+    }
+
+    if ([string]::IsNullOrWhiteSpace($env:MPJ_HOME)) {
+        throw "MPJ_HOME is not set in this terminal."
+    }
+
+    $starterJar = Join-Path $env:MPJ_HOME "lib\starter.jar"
+    $mpjJar = Join-Path $env:MPJ_HOME "lib\mpj.jar"
+
+    if (!(Test-Path -LiteralPath $starterJar -PathType Leaf)) {
+        throw "MPJ starter.jar was not found: $starterJar"
+    }
+
+    if (!(Test-Path -LiteralPath $mpjJar -PathType Leaf)) {
+        throw "MPJ mpj.jar was not found: $mpjJar"
+    }
+
+    $requiredRanks = @{
+        PointToPointDemo = 2
+        MultiRankSimulation = 4
+        CollectiveSimulation = 3
+    }
+
+    if ($requiredRanks.ContainsKey($Program)) {
+        $required = $requiredRanks[$Program]
+
+        if ($Ranks -ne $required) {
+            throw "$Program requires exactly $required ranks."
+        }
+    }
+
+    if ($Program -eq "CollectiveSimulation") {
+        if ($ProgramArguments.Count -notin @(0, 2)) {
+            throw "CollectiveSimulation accepts no arguments or two: computers steps."
+        }
+
+        if ($ProgramArguments.Count -eq 2) {
+            $computerCount = 0
+            $stepCount = 0
+
+            if (![int]::TryParse(
+                    $ProgramArguments[0], [ref]$computerCount)) {
+                throw "Computer count must be a whole number."
+            }
+
+            if (![int]::TryParse(
+                    $ProgramArguments[1], [ref]$stepCount)) {
+                throw "Step count must be a whole number."
+            }
+
+            if ($computerCount -lt 3 -or $computerCount -gt 1000) {
+                throw "Computer count must be between 3 and 1000."
+            }
+
+            if ($stepCount -lt 0 -or $stepCount -gt 1000) {
+                throw "Step count must be between 0 and 1000."
+            }
+        }
+    } elseif ($ProgramArguments.Count -gt 0) {
+        throw "$Program does not accept application arguments in this launcher."
+    }
+
+    $coreOutput = Join-Path $projectRoot "out"
+    $mpjOutput = Join-Path $coreOutput "mpi"
+    $classFile = Join-Path $mpjOutput "cybershieldmpi\$Program.class"
+
+    if (!(Test-Path -LiteralPath $classFile -PathType Leaf)) {
+        throw "Compiled demo missing. Run scripts/build-mpj.ps1 first."
+    }
+
+    if ($Program -ne "RankDemo") {
+        foreach ($coreClass in @(
+            "ComputerNode", "Network", "NetworkFactory",
+            "SequentialSimulator", "ScenarioTask"
+        )) {
+            $coreFile = Join-Path $coreOutput `
+                "cybershield\$coreClass.class"
+
+            if (!(Test-Path -LiteralPath $coreFile -PathType Leaf)) {
+                throw "Missing $coreClass.class. Run scripts/build-mpj.ps1 first."
+            }
+        }
+    }
+
+    $classpath = $mpjOutput `
+        + [System.IO.Path]::PathSeparator `
+        + $coreOutput
+
+    $javaArguments = @(
+        "-jar",
+        $starterJar,
+        "-np",
+        [string]$Ranks,
+        "-dev",
+        "multicore",
+        "-cp",
+        $classpath,
+        "cybershieldmpi.$Program"
+    )
+
+    $javaArguments += $ProgramArguments
+
+    Write-Host "Program: $Program"
+    Write-Host "Ranks: $Ranks"
+    Write-Host "Execution mode: local multicore"
+    Write-Host "Application arguments: $($ProgramArguments -join ' ')"
+    Write-Host ""
+
+    # Use a predictable working directory and restore it afterwards.
+    Push-Location $projectRoot
+    try {
+        & $javaCommand.Source @javaArguments
+        $runExitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+
+    if ($runExitCode -ne 0) {
+        Write-Host "MPJ launcher returned exit code $runExitCode."
+        exit $runExitCode
+    }
+
+    Write-Host ""
+    Write-Host "MPJ launcher exited with code 0."
+    Write-Host "Check the application's output for simulation verification."
+    exit 0
+} catch {
+    Write-Host "LAUNCH FAILED: $($_.Exception.Message)"
+    exit 1
+}
