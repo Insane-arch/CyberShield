@@ -167,3 +167,11 @@ Figure 1: The launcher starts twelve simulation tasks across five local
 MPJ ranks. All gathered results match local and expected totals.
 The launcher returns exit code 0. This check verifies execution and
 result correctness; it does not measure speedup.
+
+## Invalid Rank Count Screenshot
+
+![MPJ launcher rejects three ranks for PointToPointDemo](screenshots/mpj-launcher-invalid-ranks.png)
+
+Figure 2: PointToPointDemo requires exactly two ranks. The launcher
+rejects a request for three ranks before starting MPJ and returns
+exit code 1.
