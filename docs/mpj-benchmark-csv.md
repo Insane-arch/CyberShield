@@ -155,3 +155,11 @@ without adding the entire generated output directory.
 This file preserves the six measurement pairs listed above.
 Its SHA-256 hash was compared with the generated source file to
 confirm that the copy is identical.
+
+## CSV Inspection Screenshot
+
+![Inspection of the preserved MPJ benchmark CSV](screenshots/mpj-benchmark-csv-inspection.png)
+
+Figure 1: PowerShell imports the preserved three-rank benchmark CSV
+and displays six measurement rows. Each row includes execution order,
+sequential time, MPJ time, and per-run speedup.
