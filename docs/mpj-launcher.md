@@ -222,3 +222,12 @@ result correctness; it does not measure speedup.
 Figure 2: PointToPointDemo requires exactly two ranks. The launcher
 rejects a request for three ranks before starting MPJ and returns
 exit code 1.
+## Benchmark Launch and CSV Export Screenshot
+
+![Benchmark execution and CSV export through the MPJ launcher](screenshots/mpj-launcher-benchmark-csv.png)
+
+Figure 3: The launcher executes the benchmark with three local MPJ
+ranks. All task totals pass verification. Sequential execution averages
+328.981 ms and MPJ execution averages 132.613 ms, giving 2.48x speedup
+and 82.69% efficiency. CSV EXPORT PASS reports six measurement rows,
+and the launcher reports exit code 0.
