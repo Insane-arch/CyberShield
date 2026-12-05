@@ -165,3 +165,12 @@ run-mpj.ps1 allowed-program list does not yet include it.
 - Fatal JVM failures and communication failures are not recovered.
 - Exit code 0 alone is insufficient: the verification message must
   also be checked.
+## Three-Rank Benchmark Screenshot
+
+![MPJ batch benchmark with three local ranks](screenshots/mpj-batch-benchmark-three-ranks.png)
+
+Figure 1: All twelve task totals pass verification in every warm-up
+and measured mode. Sequential execution averages 357.517 ms, while
+three-rank MPJ execution averages 155.041 ms. The measured speedup
+is 2.31x, with 76.86% efficiency. Execution uses local multicore mode
+on one computer.
