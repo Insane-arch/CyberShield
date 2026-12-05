@@ -127,3 +127,13 @@ Figure 1: One rank executes all twelve tasks. All result checks pass.
 Sequential execution averages 345.143 ms and MPJ execution averages
 349.109 ms, giving 0.99x speedup and 98.86% efficiency.
 The process exits with code 0.
+
+## Five-Rank Execution Screenshot
+
+![MPJ batch benchmark using five local ranks](screenshots/mpj-batch-benchmark-five-ranks.png)
+
+Figure 2: Twelve tasks are allocated across five ranks as 3, 3, 2, 2,
+and 2 tasks. All result checks pass. Sequential execution averages
+339.933 ms and MPJ execution averages 98.360 ms, giving 3.46x speedup
+and 69.12% efficiency. The process exits with code 0.
+This run uses local multicore execution on one computer.
