@@ -1,5 +1,5 @@
 
-#include <cuda_runtime.h>
+#include "CudaUtils.h"
 #include "CpuSimulation.h"
 
 #include <cstdio>
@@ -14,23 +14,13 @@
 // Muhammad Hamza Naseer - 247121
 // Sultan Majeed - 247187
 
+using cybershield::cuda::checkCuda;
+using cybershield::cuda::calculateBlocks;
+using cybershield::cuda::isPowerOfTwo;
+
 constexpr int DEFAULT_BLOCK_SIZE = 128;
 constexpr int MIN_BLOCK_SIZE = 32;
 constexpr int MAX_BLOCK_SIZE = 1024;
-
-// Check CUDA runtime operations.
-void checkCuda(cudaError_t result, const char* operation) {
-    if (result != cudaSuccess) {
-        std::fprintf(
-            stderr,
-            "%s failed: %s\n",
-            operation,
-            cudaGetErrorString(result)
-        );
-
-        std::exit(EXIT_FAILURE);
-    }
-}
 
 // Parse and validate numeric arguments.
 int parseNumber(
@@ -68,12 +58,7 @@ int parseNumber(
     return value;
 }
 
-// Calculate the required number of GPU blocks.
-int calculateBlocks(int computers, int threadsPerBlock) {
-    return (computers + threadsPerBlock - 1) / threadsPerBlock;
-}
-
-// GPU kernel: one thread processes one simulated computer.
+// One GPU thread processes one simulated computer.
 __global__ void spreadOneStep(
     const int* current,
     int* next,
@@ -83,14 +68,12 @@ __global__ void spreadOneStep(
 ) {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
 
-    // Prevent out-of-bounds memory access.
     if (index >= count) {
         return;
     }
 
     next[index] = current[index];
 
-    // Preserve compromised states and defence conditions.
     if (current[index] != 0 ||
         isolated[index] != 0 ||
         protectedNodes[index] != 0) {
@@ -99,14 +82,14 @@ __global__ void spreadOneStep(
 
     bool receivesAttack = false;
 
-    // Check the left neighbour.
+    // Check left neighbour.
     if (index > 0 &&
         current[index - 1] != 0 &&
         isolated[index - 1] == 0) {
         receivesAttack = true;
     }
 
-    // Check the right neighbour.
+    // Check right neighbour.
     if (index + 1 < count &&
         current[index + 1] != 0 &&
         isolated[index + 1] == 0) {
@@ -128,8 +111,8 @@ void validateBlockSize(
         );
     }
 
-    // CyberShield supports power-of-two configurations.
-    if ((threadsPerBlock & (threadsPerBlock - 1)) != 0) {
+    // Use shared power-of-two validation.
+    if (!isPowerOfTwo(threadsPerBlock)) {
         throw std::invalid_argument(
             "Threads per block must be a power of two."
         );
@@ -151,7 +134,7 @@ void validateBlockSize(
     }
 }
 
-// Calculate independent expected states for a chain network.
+// Calculate independent expected states.
 std::vector<int> expectedStates(
     int count,
     int steps,
@@ -213,7 +196,6 @@ bool runScenario(
     std::vector<int> protectedNodes(count, 0);
     std::vector<int> gpuResult(count, 0);
 
-    // Computer 1 is initially compromised.
     initial[0] = 1;
 
     if (isolatedComputer > 0) {
@@ -224,7 +206,6 @@ bool runScenario(
         protectedNodes[protectedComputer - 1] = 1;
     }
 
-    // Independent expected result.
     std::vector<int> expected = expectedStates(
         count,
         steps,
@@ -232,7 +213,6 @@ bool runScenario(
         protectedComputer
     );
 
-    // Sequential CPU reference simulation.
     std::vector<int> cpuResult = simulateCpu(
         initial,
         isolated,
@@ -245,7 +225,7 @@ bool runScenario(
     int* deviceIsolated = nullptr;
     int* deviceProtected = nullptr;
 
-    // Allocate GPU memory.
+    // Allocate device memory using shared error handling.
     checkCuda(
         cudaMalloc(
             reinterpret_cast<void**>(&deviceCurrent),
@@ -278,7 +258,7 @@ bool runScenario(
         "Allocate protection flags"
     );
 
-    // Transfer simulation data to GPU.
+    // Transfer input data to the GPU.
     checkCuda(
         cudaMemcpy(
             deviceCurrent,
@@ -309,12 +289,13 @@ bool runScenario(
         "Copy protection flags"
     );
 
+    // Use shared GPU block calculation.
     int blocks = calculateBlocks(
         count,
         threadsPerBlock
     );
 
-    // Execute synchronous simulation steps.
+    // Execute synchronous propagation steps.
     for (int step = 0; step < steps; ++step) {
 
         spreadOneStep<<<blocks, threadsPerBlock>>>(
@@ -335,13 +316,13 @@ bool runScenario(
             "Complete propagation step"
         );
 
-        // Swap buffers after completing each step.
+        // Swap current and next buffers.
         int* temporary = deviceCurrent;
         deviceCurrent = deviceNext;
         deviceNext = temporary;
     }
 
-    // Retrieve final simulation states.
+    // Retrieve final GPU simulation states.
     checkCuda(
         cudaMemcpy(
             gpuResult.data(),
@@ -352,7 +333,7 @@ bool runScenario(
         "Copy final states"
     );
 
-    // Release GPU memory.
+    // Release allocated GPU resources.
     checkCuda(
         cudaFree(deviceCurrent),
         "Free current states"
@@ -373,7 +354,6 @@ bool runScenario(
         "Free protection flags"
     );
 
-    // Compare complete CPU and GPU state arrays.
     bool match = cpuResult == gpuResult;
 
     bool expectedMatch =
@@ -401,8 +381,9 @@ bool runScenario(
         expectedMatch ? "PASS" : "FAIL"
     );
 
-    // Report individual state mismatches.
+    // Report individual computer state mismatches.
     for (int i = 0; i < count; ++i) {
+
         if (cpuResult[i] != expected[i] ||
             gpuResult[i] != expected[i]) {
 
@@ -428,7 +409,7 @@ int main(int argc, char* argv[]) {
     std::printf("Sultan Majeed - 247187\n\n");
 
     try {
-        // Validate command-line arguments.
+
         if (argc > 4) {
             throw std::invalid_argument(
                 "Usage: CudaContainment.exe "
@@ -453,7 +434,6 @@ int main(int argc, char* argv[]) {
             )
             : DEFAULT_BLOCK_SIZE;
 
-        // Read the active CUDA device.
         int device = 0;
 
         cudaDeviceProp properties{};
@@ -473,7 +453,7 @@ int main(int argc, char* argv[]) {
             properties
         );
 
-        // Preserve Java/CUDA defence alignment.
+        // Match Java NetworkFactory's defence target.
         int middle = count / 2 + 1;
 
         int blocks = calculateBlocks(
@@ -484,16 +464,15 @@ int main(int argc, char* argv[]) {
         int launchedThreads = blocks * threadsPerBlock;
         int unusedThreads = launchedThreads - count;
 
-        // Display GPU execution configuration.
         std::printf("GPU: %s\n", properties.name);
-        std::printf("Computers: %d\n", count);
-        std::printf("Simulation steps: %d\n", steps);
 
         std::printf(
-            "Threads per block: %d\n",
-            threadsPerBlock
+            "Shared utility header: CudaUtils.h\n"
         );
 
+        std::printf("Computers: %d\n", count);
+        std::printf("Simulation steps: %d\n", steps);
+        std::printf("Threads per block: %d\n", threadsPerBlock);
         std::printf("GPU blocks: %d\n", blocks);
 
         std::printf(
@@ -534,7 +513,6 @@ int main(int argc, char* argv[]) {
             "Expected"
         );
 
-        // Scenario 1: no defence.
         bool baseline = runScenario(
             "No defence",
             0,
@@ -544,7 +522,6 @@ int main(int argc, char* argv[]) {
             threadsPerBlock
         );
 
-        // Scenario 2: isolate the initially compromised computer.
         bool source = runScenario(
             "Isolate Computer 1",
             1,
@@ -554,7 +531,6 @@ int main(int argc, char* argv[]) {
             threadsPerBlock
         );
 
-        // Scenario 3: isolate the middle computer.
         bool middleIsolation = runScenario(
             "Isolate Computer " + std::to_string(middle),
             middle,
@@ -564,7 +540,6 @@ int main(int argc, char* argv[]) {
             threadsPerBlock
         );
 
-        // Scenario 4: protect the middle computer.
         bool protection = runScenario(
             "Protect Computer " + std::to_string(middle),
             0,
