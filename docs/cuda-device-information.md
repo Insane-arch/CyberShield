@@ -73,7 +73,7 @@ Execute the previously compiled utility using:
 ## GPU Memory Snapshot
 
 The following memory values were recorded during
-the verification run.
+the initial verification run.
 
 | Memory Parameter | Observed Value |
 |---|---:|
@@ -165,6 +165,33 @@ separately by the CUDA containment implementation.
 | Exit Code | 0 |
 
 The automated build and execution completed successfully.
+
+## Screenshot Evidence
+
+### GPU Memory Specifications
+
+![CUDA GPU memory specifications](screenshots/cuda-device-memory-specifications.png)
+
+**Figure 1:** CUDA Runtime API retrieves GPU identification,
+compute capability, memory capacity and cache specifications.
+
+### GPU Parallel Execution Capabilities
+
+![CUDA parallel execution capabilities](screenshots/cuda-device-parallel-capabilities.png)
+
+**Figure 2:** GPU parallel execution limits and supported
+CUDA capabilities are successfully retrieved.
+
+The RTX 3060 supports all six CyberShield block
+configurations at the hardware level.
+
+### Automated Build Verification
+
+![CUDA device information build verification](screenshots/cuda-device-info-build-verification.png)
+
+**Figure 3:** All four automated build verification
+stages complete successfully with zero failures
+and exit code 0.
 
 ## Relevance to Parallel and Distributed Computing
 
