@@ -47,13 +47,13 @@ Every run compares four scenarios:
 Computer 1 starts compromised in every scenario.
 
 The CUDA program selects the middle defence target using integer
-division: `(computers + 1) / 2`.
+division: `computers / 2 + 1`.
 
-For even-sized chains, this selects the lower middle computer.
-For 100 computers, the target is Computer 50.
+For even-sized chains, this selects the upper middle computer.
+For 100 computers, the target is Computer 51.
 
-The existing Java chain factory uses `size / 2 + 1`, which selects
-Computer 51 for a size of 100. These targets must be aligned before
+The Java chain factory also uses `size / 2 + 1`, which selects
+Computer 51 for a size of 100. Both implementations now select the same target for
 direct Java/CUDA scenario comparisons.
 
 ## Correctness Verification
@@ -68,10 +68,12 @@ With zero steps, the initial state must remain unchanged.
 | Steps | Computers | No defence | Isolate source | Isolate middle | Protect middle |
 |---:|---:|---:|---:|---:|---:|
 | 0 | 8 | 1 | 1 | 1 | 1 |
-| 99 | 100 | 100 | 1 | 49 | 49 |
+| 99 | 100 | 100 | 1 | 50 | 50 |
 | 128 | 129 | 129 | 1 | 64 | 64 |
 
 ## Screenshot Evidence
+
+The screenshots below record the earlier lower-middle implementation.
 
 ### Zero Steps
 

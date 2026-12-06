@@ -23,7 +23,7 @@ $cases = @(
     @{
         Name = "100 computers"
         Arguments = @("99", "100")
-        Totals = @(100, 1, 49, 49)
+        Totals = @(100, 1, 50, 50)
     },
     @{
         Name = "Below block boundary"
@@ -33,7 +33,7 @@ $cases = @(
     @{
         Name = "Exact block boundary"
         Arguments = @("127", "128")
-        Totals = @(128, 1, 63, 63)
+        Totals = @(128, 1, 64, 64)
     },
     @{
         Name = "Above block boundary"

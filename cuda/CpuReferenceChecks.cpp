@@ -75,12 +75,12 @@ int main() {
             {1, 0, 0, 0, 0, 0, 0, 0});
 
         bool middle = checkScenario(
-            "Isolate Computer 4", 4, 0,
-            {1, 1, 1, 0, 0, 0, 0, 0});
+            "Isolate Computer 5", 5, 0,
+            {1, 1, 1, 1, 0, 0, 0, 0});
 
         bool protection = checkScenario(
-            "Protect Computer 4", 0, 4,
-            {1, 1, 1, 0, 0, 0, 0, 0});
+            "Protect Computer 5", 0, 5,
+            {1, 1, 1, 1, 0, 0, 0, 0});
 
         bool passed = baseline && source && middle && protection;
 

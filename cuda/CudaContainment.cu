@@ -259,8 +259,8 @@ int main(int argc, char* argv[]) {
         int count = argc == 3
             ? parseNumber(argv[2], 3, 10000, "Computers") : 8;
 
-        // Lower middle for even sizes, preserving Computer 4 for size 8.
-        int middle = (count + 1) / 2;
+        // Upper middle for even sizes, matching Java NetworkFactory.
+        int middle = count / 2 + 1;
 
         std::printf("Computers: %d\n", count);
         std::printf("Simulation steps: %d\n", steps);
