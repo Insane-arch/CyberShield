@@ -252,6 +252,39 @@ overall regression build to fail.
 The generated log is a local build artifact
 and is not intended for version control.
 
+## Screenshot Evidence
+
+### Automatic Compiler Detection
+
+![Automatic CUDA compiler detection](screenshots/cuda-portable-compiler-detection.png)
+
+**Figure 1:** Automatic Visual Studio installation
+detection and successful initialization of the
+Microsoft C++ and CUDA compiler environments.
+
+### Integrated Regression Verification
+
+![Integrated CUDA regression verification](screenshots/cuda-portable-regression-verification.png)
+
+**Figure 2:** All nine build stages and 81 automated
+regression checks complete successfully with zero
+failures and overall exit code 0.
+
+### GPU Information Build
+
+![Portable CUDA device information build](screenshots/cuda-portable-device-info-build.png)
+
+**Figure 3:** The GPU information utility successfully
+inherits the automatically configured compiler
+environment and completes all four build stages.
+
+### Invalid Architecture Rejection
+
+![Invalid CUDA architecture rejection](screenshots/cuda-portable-invalid-architecture.png)
+
+**Figure 4:** The unsupported sm_999 compilation
+architecture is correctly rejected with exit code 1.
+
 ## Benefits
 
 - Automatic Visual Studio installation detection.
