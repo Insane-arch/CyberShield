@@ -2,6 +2,7 @@
 #include "CudaUtils.h"
 #include "CpuSimulation.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -18,9 +19,31 @@ using cybershield::cuda::checkCuda;
 using cybershield::cuda::calculateBlocks;
 using cybershield::cuda::isPowerOfTwo;
 
+using Clock = std::chrono::steady_clock;
+
 constexpr int DEFAULT_BLOCK_SIZE = 128;
 constexpr int MIN_BLOCK_SIZE = 32;
 constexpr int MAX_BLOCK_SIZE = 1024;
+
+// Store performance measurements for each scenario.
+struct ScenarioTiming {
+
+    std::string name;
+
+    double cpuMilliseconds = 0.0;
+    double gpuPropagationMilliseconds = 0.0;
+    double gpuTotalMilliseconds = 0.0;
+};
+
+// Convert elapsed host time to milliseconds.
+double elapsedMilliseconds(
+    Clock::time_point start,
+    Clock::time_point finish
+) {
+    return std::chrono::duration<double, std::milli>(
+        finish - start
+    ).count();
+}
 
 // Parse and validate numeric arguments.
 int parseNumber(
@@ -111,7 +134,6 @@ void validateBlockSize(
         );
     }
 
-    // Use shared power-of-two validation.
     if (!isPowerOfTwo(threadsPerBlock)) {
         throw std::invalid_argument(
             "Threads per block must be a power of two."
@@ -170,14 +192,15 @@ std::vector<int> expectedStates(
     return expected;
 }
 
-// Execute and verify a CPU/GPU simulation scenario.
+// Execute, measure and verify a simulation scenario.
 bool runScenario(
     const std::string& name,
     int isolatedComputer,
     int protectedComputer,
     int count,
     int steps,
-    int threadsPerBlock
+    int threadsPerBlock,
+    ScenarioTiming& timing
 ) {
     if (isolatedComputer < 0 ||
         isolatedComputer > count ||
@@ -187,6 +210,8 @@ bool runScenario(
             "Invalid defence computer ID."
         );
     }
+
+    timing.name = name;
 
     size_t bytes =
         static_cast<size_t>(count) * sizeof(int);
@@ -213,6 +238,9 @@ bool runScenario(
         protectedComputer
     );
 
+    // Measure CPU simulation execution.
+    auto cpuStart = Clock::now();
+
     std::vector<int> cpuResult = simulateCpu(
         initial,
         isolated,
@@ -220,12 +248,35 @@ bool runScenario(
         steps
     );
 
+    auto cpuFinish = Clock::now();
+
+    timing.cpuMilliseconds = elapsedMilliseconds(
+        cpuStart,
+        cpuFinish
+    );
+
+    // Prepare GPU pointers and timing events.
     int* deviceCurrent = nullptr;
     int* deviceNext = nullptr;
     int* deviceIsolated = nullptr;
     int* deviceProtected = nullptr;
 
-    // Allocate device memory using shared error handling.
+    cudaEvent_t propagationStart{};
+    cudaEvent_t propagationFinish{};
+
+    checkCuda(
+        cudaEventCreate(&propagationStart),
+        "Create propagation start event"
+    );
+
+    checkCuda(
+        cudaEventCreate(&propagationFinish),
+        "Create propagation finish event"
+    );
+
+    // Begin end-to-end GPU measurement.
+    auto gpuStart = Clock::now();
+
     checkCuda(
         cudaMalloc(
             reinterpret_cast<void**>(&deviceCurrent),
@@ -289,11 +340,19 @@ bool runScenario(
         "Copy protection flags"
     );
 
-    // Use shared GPU block calculation.
     int blocks = calculateBlocks(
         count,
         threadsPerBlock
     );
+
+    // Measure the GPU propagation interval.
+    if (steps > 0) {
+
+        checkCuda(
+            cudaEventRecord(propagationStart),
+            "Record propagation start"
+        );
+    }
 
     // Execute synchronous propagation steps.
     for (int step = 0; step < steps; ++step) {
@@ -316,10 +375,42 @@ bool runScenario(
             "Complete propagation step"
         );
 
-        // Swap current and next buffers.
+        // Swap current and next state buffers.
         int* temporary = deviceCurrent;
+
         deviceCurrent = deviceNext;
         deviceNext = temporary;
+    }
+
+    if (steps > 0) {
+
+        checkCuda(
+            cudaEventRecord(propagationFinish),
+            "Record propagation finish"
+        );
+
+        checkCuda(
+            cudaEventSynchronize(propagationFinish),
+            "Synchronize propagation timing"
+        );
+
+        float propagationTime = 0.0f;
+
+        checkCuda(
+            cudaEventElapsedTime(
+                &propagationTime,
+                propagationStart,
+                propagationFinish
+            ),
+            "Calculate GPU propagation time"
+        );
+
+        timing.gpuPropagationMilliseconds =
+            static_cast<double>(propagationTime);
+
+    } else {
+
+        timing.gpuPropagationMilliseconds = 0.0;
     }
 
     // Retrieve final GPU simulation states.
@@ -333,7 +424,7 @@ bool runScenario(
         "Copy final states"
     );
 
-    // Release allocated GPU resources.
+    // Release allocated GPU memory.
     checkCuda(
         cudaFree(deviceCurrent),
         "Free current states"
@@ -354,6 +445,26 @@ bool runScenario(
         "Free protection flags"
     );
 
+    // Complete end-to-end GPU measurement.
+    auto gpuFinish = Clock::now();
+
+    timing.gpuTotalMilliseconds = elapsedMilliseconds(
+        gpuStart,
+        gpuFinish
+    );
+
+    // Release timing events.
+    checkCuda(
+        cudaEventDestroy(propagationStart),
+        "Destroy propagation start event"
+    );
+
+    checkCuda(
+        cudaEventDestroy(propagationFinish),
+        "Destroy propagation finish event"
+    );
+
+    // Compare complete CPU and GPU state arrays.
     bool match = cpuResult == gpuResult;
 
     bool expectedMatch =
@@ -381,7 +492,7 @@ bool runScenario(
         expectedMatch ? "PASS" : "FAIL"
     );
 
-    // Report individual computer state mismatches.
+    // Report individual state mismatches.
     for (int i = 0; i < count; ++i) {
 
         if (cpuResult[i] != expected[i] ||
@@ -400,6 +511,119 @@ bool runScenario(
     }
 
     return match && expectedMatch;
+}
+
+// Display execution timings and speedup.
+void printPerformance(
+    const std::vector<ScenarioTiming>& timings
+) {
+    std::printf("\n");
+    std::printf("=== CPU/GPU PERFORMANCE MEASUREMENTS ===\n");
+    std::printf("All execution times are in milliseconds.\n\n");
+
+    std::printf(
+        "%-26s %12s %14s %14s %10s\n",
+        "Scenario",
+        "CPU",
+        "GPU Spread",
+        "GPU Total",
+        "Speedup"
+    );
+
+    double totalCpu = 0.0;
+    double totalGpuPropagation = 0.0;
+    double totalGpu = 0.0;
+
+    for (const ScenarioTiming& timing : timings) {
+
+        totalCpu += timing.cpuMilliseconds;
+
+        totalGpuPropagation +=
+            timing.gpuPropagationMilliseconds;
+
+        totalGpu += timing.gpuTotalMilliseconds;
+
+        std::printf(
+            "%-26s %12.6f %14.6f %14.6f",
+            timing.name.c_str(),
+            timing.cpuMilliseconds,
+            timing.gpuPropagationMilliseconds,
+            timing.gpuTotalMilliseconds
+        );
+
+        if (timing.gpuTotalMilliseconds > 0.0) {
+
+            double speedup =
+                timing.cpuMilliseconds /
+                timing.gpuTotalMilliseconds;
+
+            std::printf(
+                " %9.4fx\n",
+                speedup
+            );
+
+        } else {
+
+            std::printf(" %10s\n", "N/A");
+        }
+    }
+
+    std::printf(
+        "------------------------------------------------"
+        "--------------------------------\n"
+    );
+
+    std::printf(
+        "%-26s %12.6f %14.6f %14.6f",
+        "Combined total",
+        totalCpu,
+        totalGpuPropagation,
+        totalGpu
+    );
+
+    if (totalGpu > 0.0) {
+
+        double overallSpeedup = totalCpu / totalGpu;
+
+        std::printf(
+            " %9.4fx\n",
+            overallSpeedup
+        );
+
+    } else {
+
+        std::printf(" %10s\n", "N/A");
+    }
+
+    std::printf("\n=== TIMING METHODOLOGY ===\n");
+
+    std::printf(
+        "CPU: sequential simulation wall-clock time.\n"
+    );
+
+    std::printf(
+        "GPU Spread: CUDA event interval across propagation steps.\n"
+    );
+
+    std::printf(
+        "GPU Total: allocation, transfers, propagation and release.\n"
+    );
+
+    std::printf(
+        "Speedup: CPU time divided by GPU total time.\n"
+    );
+
+    std::printf(
+        "Speedup above 1.0x indicates faster GPU execution.\n"
+    );
+
+    std::printf(
+        "Speedup below 1.0x indicates faster CPU execution.\n"
+    );
+
+    std::printf(
+        "Measurements are single-run observations.\n"
+    );
 }
 
 int main(int argc, char* argv[]) {
@@ -453,7 +677,6 @@ int main(int argc, char* argv[]) {
             properties
         );
 
-        // Match Java NetworkFactory's defence target.
         int middle = count / 2 + 1;
 
         int blocks = calculateBlocks(
@@ -513,13 +736,16 @@ int main(int argc, char* argv[]) {
             "Expected"
         );
 
+        std::vector<ScenarioTiming> timings(4);
+
         bool baseline = runScenario(
             "No defence",
             0,
             0,
             count,
             steps,
-            threadsPerBlock
+            threadsPerBlock,
+            timings[0]
         );
 
         bool source = runScenario(
@@ -528,7 +754,8 @@ int main(int argc, char* argv[]) {
             0,
             count,
             steps,
-            threadsPerBlock
+            threadsPerBlock,
+            timings[1]
         );
 
         bool middleIsolation = runScenario(
@@ -537,7 +764,8 @@ int main(int argc, char* argv[]) {
             0,
             count,
             steps,
-            threadsPerBlock
+            threadsPerBlock,
+            timings[2]
         );
 
         bool protection = runScenario(
@@ -546,7 +774,8 @@ int main(int argc, char* argv[]) {
             middle,
             count,
             steps,
-            threadsPerBlock
+            threadsPerBlock,
+            timings[3]
         );
 
         bool passed =
@@ -554,6 +783,12 @@ int main(int argc, char* argv[]) {
             source &&
             middleIsolation &&
             protection;
+
+        // Display performance only for verified results.
+        if (passed) {
+
+            printPerformance(timings);
+        }
 
         std::printf(
             "\n%s\n",
