@@ -333,6 +333,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-persistent-
 - Test suite exit code: 0
 - Overall result: ALL TESTS PASSED
 
+## Screenshot Evidence
+
+![Automated persistent worker session and failure recovery tests](screenshots/socket-persistent-worker-automated-tests.png)
+
+*Figure 1: Automated persistent worker testing demonstrating
+session configuration validation, consecutive simulation
+execution, failed session recovery, single-session
+compatibility and the final automated test summary.*
+
 ## Regression Testing
 
 Both previously implemented timeout test suites
@@ -398,6 +407,11 @@ bounded coordinator retries and distributed recovery.
   yet been measured.
 - Recovery does not guarantee completion of tasks from
   the previously failed session.
+- The process ID assertion checks the retained process
+  object rather than independently inspecting the operating
+  system's socket ownership. Consecutive successful requests
+  and worker session summaries provide the primary evidence
+  of persistent execution.
 
 ## Related Implementation Commit
 
