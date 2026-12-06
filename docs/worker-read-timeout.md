@@ -225,6 +225,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-worker-time
 
 Overall result: ALL TESTS PASSED.
 
+## Screenshot Evidence
+
+![Automated worker timeout and backward compatibility test results](screenshots/socket-worker-timeout-automated-tests.png)
+
+*Figure 1: Automated PowerShell test suite covering timeout
+configuration validation, unresponsive coordinator handling,
+backward compatibility and the final test summary.*
+
 ## Timeout Measurement
 
 | Parameter | Value |
@@ -238,6 +246,10 @@ process termination and measurement overhead.
 
 This is an observed execution measurement rather than
 a guarantee of exact timeout precision.
+
+The screenshot was collected during a subsequent execution
+of the test suite. Its measured duration may differ from
+the original recorded measurement.
 
 ## Exit Code Convention
 
