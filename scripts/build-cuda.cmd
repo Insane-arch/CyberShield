@@ -7,13 +7,13 @@ echo Muhammad Hamza Naseer - 247121
 echo Sultan Majeed - 247187
 echo.
 
-rem Locate the project using this script's directory.
+rem Locate the project root.
 pushd "%~dp0.." || exit /b 1
 
-rem Default architecture for the RTX 3060.
+rem Default compilation architecture.
 set "CUDA_ARCH=sm_86"
 
-rem Accept an optional CUDA architecture argument.
+rem Accept an optional architecture argument.
 if not "%~1"=="" set "CUDA_ARCH=%~1"
 
 if not "%~2"=="" (
@@ -22,34 +22,38 @@ if not "%~2"=="" (
     goto :failed
 )
 
-rem Configure the Visual Studio compiler environment.
-set "CYBERSHIELD_VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat"
-
-if not exist "%CYBERSHIELD_VCVARS%" (
-    echo ERROR: C++ environment setup script was not found.
-    echo Expected: %CYBERSHIELD_VCVARS%
+rem Verify reusable environment setup script.
+if not exist scripts\setup-cuda-env.cmd (
+    echo ERROR: CUDA environment setup script is missing.
     goto :failed
 )
 
-call "%CYBERSHIELD_VCVARS%" x64 -vcvars_ver=14.44
+rem Automatically detect and initialize compiler tools.
+call scripts\setup-cuda-env.cmd
 
 if errorlevel 1 goto :failed
 
-rem Verify the C++ compiler.
+rem Verify compiler environment inheritance.
+echo.
+echo === COMPILER ENVIRONMENT VERIFICATION ===
+
 where cl >nul 2>&1
 
 if errorlevel 1 (
-    echo ERROR: C++ compiler is unavailable.
+    echo ERROR: C++ compiler environment was not inherited.
     goto :failed
 )
 
-rem Verify the CUDA compiler.
+echo C++ compiler environment: PASS
+
 where nvcc >nul 2>&1
 
 if errorlevel 1 (
-    echo ERROR: CUDA compiler is unavailable in PATH.
+    echo ERROR: CUDA compiler environment was not inherited.
     goto :failed
 )
+
+echo CUDA compiler environment: PASS
 
 rem Validate the selected CUDA architecture.
 echo.
@@ -68,7 +72,6 @@ if errorlevel 1 (
 
 echo Architecture validation: PASS
 echo Selected CUDA architecture: %CUDA_ARCH%
-echo.
 
 rem Verify required regression test scripts.
 if not exist scripts\check-cuda-steps.ps1 (
@@ -86,7 +89,7 @@ if not exist scripts\check-cuda-blocks.ps1 (
     goto :failed
 )
 
-rem Create the output directory.
+rem Prepare output directory.
 if not exist out mkdir out
 
 if not exist out goto :failed
@@ -138,6 +141,8 @@ echo.
 echo ================================================
 echo             VERIFICATION SUMMARY
 echo ================================================
+echo Compiler setup:       AUTOMATIC
+echo Environment inheritance: PASS
 echo CUDA architecture:    %CUDA_ARCH%
 echo CPU reference:        4 scenario checks passed
 echo CUDA step counts:    11 command-line checks passed
