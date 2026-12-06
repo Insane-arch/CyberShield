@@ -260,6 +260,40 @@ executions.
 The dedicated utility tests are not yet integrated
 into the main CUDA build script.
 
+## Screenshot Evidence
+
+### Shared Header Smoke Test
+
+![CUDA shared utility smoke test](screenshots/cuda-utils-smoke-test.png)
+
+**Figure 1:** Successful GPU computation using the
+shared CUDA utility header, with correct numerical
+results and exit code 0.
+
+### Containment Integration Verification
+
+![CUDA containment shared utility verification](screenshots/cuda-utils-containment-verification.png)
+
+**Figure 2:** The containment simulation successfully
+uses the shared utility header while preserving
+CPU and GPU state consistency across all four
+defence scenarios.
+
+### Automated Utility Checks
+
+![CUDA automated utility checks](screenshots/cuda-utils-automated-checks.png)
+
+**Figure 3:** All 39 dedicated utility function checks
+pass, including block calculation, power-of-two
+validation and memory conversion tests.
+
+### Fatal Error-Handling Verification
+
+![CUDA fatal error handling verification](screenshots/cuda-utils-error-handling.png)
+
+**Figure 4:** The intentional CUDA error is correctly
+reported and terminates execution with exit code 1.
+
 ## Benefits
 
 - Reduced source code duplication.
