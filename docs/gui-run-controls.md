@@ -142,3 +142,11 @@ and Pause are disabled, while Initialize network and Reset remain available.
 
 The final computer became compromised at step 6. Step 7 confirms that
 no further spread occurs.
+
+## Pooled Execution - 40 Computer Chain
+
+![Pooled execution for a 40-computer chain](screenshots/gui-pooled-chain-40.png)
+
+Figure: CyberShield GUI showing reusable worker pool execution
+with a 40-computer chain network topology.
+
