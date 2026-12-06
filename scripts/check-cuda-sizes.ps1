@@ -12,8 +12,12 @@ if (-not (Test-Path $executable)) {
     throw "Build CudaContainment.exe before running these checks."
 }
 
-# Totals are listed in the program's scenario order:
-# no defence, isolated source, isolated middle, protected middle.
+# Expected scenario order:
+# 1. No defence
+# 2. Isolate source
+# 3. Isolate middle
+# 4. Protect middle
+
 $cases = @(
     @{
         Name = "Minimum size"
@@ -62,15 +66,18 @@ $cases = @(
     },
     @{
         Name = "Too many arguments"
-        Arguments = @("7", "8", "extra")
+        Arguments = @("7", "8", "128", "extra")
         Totals = $null
     }
 )
 
 $failed = 0
+$passedCount = 0
 
 foreach ($case in $cases) {
+
     $caseArguments = $case.Arguments
+
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
 
@@ -82,15 +89,20 @@ foreach ($case in $cases) {
         $ErrorActionPreference = $previousPreference
     }
 
-    $outputText = ($output | ForEach-Object { "$_" }) -join "`n"
+    $outputText = (
+        $output | ForEach-Object { "$_" }
+    ) -join "`n"
 
     if ($null -eq $case.Totals) {
+
         $passed = (
             $exitCode -ne 0 -and
             $outputText.Contains("Error:")
         )
+
     }
     else {
+
         $passed = (
             $exitCode -eq 0 -and
             $outputText.Contains(
@@ -99,41 +111,76 @@ foreach ($case in $cases) {
         )
 
         $rowPattern = '(?m)^(?:No defence|Isolate Computer \d+|Protect Computer \d+)\s+(\d+)\s+(\d+)\s+YES\s+PASS\s*$'
-        $rows = [regex]::Matches($outputText, $rowPattern)
+
+        $rows = [regex]::Matches(
+            $outputText,
+            $rowPattern
+        )
 
         if ($rows.Count -ne 4) {
+
             $passed = $false
+
         }
         else {
+
             for ($index = 0; $index -lt 4; $index++) {
+
                 $cpuTotal = [int]$rows[$index].Groups[1].Value
+
                 $gpuTotal = [int]$rows[$index].Groups[2].Value
+
                 $expectedTotal = $case.Totals[$index]
 
                 if ($cpuTotal -ne $expectedTotal -or
                     $gpuTotal -ne $expectedTotal) {
+
                     $passed = $false
+
                 }
             }
         }
     }
 
     if ($passed) {
-        Write-Host ("PASS  {0}" -f $case.Name)
+
+        $passedCount++
+
+        Write-Host (
+            "PASS  {0}" -f $case.Name
+        ) -ForegroundColor Green
+
     }
     else {
+
         $failed++
-        Write-Host ("FAIL  {0} (exit code: {1})" -f $case.Name, $exitCode)
+
+        Write-Host (
+            "FAIL  {0} (exit code: {1})" -f
+            $case.Name,
+            $exitCode
+        ) -ForegroundColor Red
+
         Write-Host $outputText
     }
 }
 
 Write-Host ""
+Write-Host "=== NETWORK SIZE CHECK SUMMARY ==="
+Write-Host "Total checks: $($cases.Count)"
+Write-Host "Passed: $passedCount"
+Write-Host "Failed: $failed"
 
 if ($failed -gt 0) {
-    Write-Host "$failed network size check(s) failed."
+
+    Write-Host "$failed network size check(s) failed." `
+        -ForegroundColor Red
+
     exit 1
 }
 
-Write-Host "All $($cases.Count) CUDA network size checks passed."
+Write-Host ""
+Write-Host "All $($cases.Count) CUDA network size checks passed." `
+    -ForegroundColor Green
+
 exit 0
