@@ -28,12 +28,11 @@ if not exist scripts\setup-cuda-env.cmd (
     goto :failed
 )
 
-rem Automatically detect and initialize compiler tools.
+rem Automatically initialize compiler tools.
 call scripts\setup-cuda-env.cmd
 
 if errorlevel 1 goto :failed
 
-rem Verify compiler environment inheritance.
 echo.
 echo === COMPILER ENVIRONMENT VERIFICATION ===
 
@@ -55,7 +54,7 @@ if errorlevel 1 (
 
 echo CUDA compiler environment: PASS
 
-rem Validate the selected CUDA architecture.
+rem Validate selected compilation architecture.
 echo.
 echo === CUDA ARCHITECTURE CONFIGURATION ===
 echo Requested architecture: %CUDA_ARCH%
@@ -73,7 +72,17 @@ if errorlevel 1 (
 echo Architecture validation: PASS
 echo Selected CUDA architecture: %CUDA_ARCH%
 
-rem Verify required regression test scripts.
+rem Verify required source files and regression scripts.
+if not exist cuda\CudaUtils.h (
+    echo ERROR: Shared CUDA utility header is missing.
+    goto :failed
+)
+
+if not exist cuda\CudaUtilsChecks.cu (
+    echo ERROR: CUDA utility test source is missing.
+    goto :failed
+)
+
 if not exist scripts\check-cuda-steps.ps1 (
     echo ERROR: Step-count check script is missing.
     goto :failed
@@ -95,14 +104,14 @@ if not exist out mkdir out
 if not exist out goto :failed
 
 echo.
-echo [1/6] Building CPU reference checks...
+echo [1/9] Building CPU reference checks...
 
 cl /nologo /EHsc /std:c++17 cuda\CpuReferenceChecks.cpp /Fo:out\CpuReferenceChecks.obj /Fe:out\CpuReferenceChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/6] Building CUDA containment...
+echo [2/9] Building CUDA containment...
 echo Compilation target: %CUDA_ARCH%
 
 nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaContainment.cu -o out\CudaContainment.exe
@@ -110,32 +119,76 @@ nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaContainment.cu -o out\CudaContainment
 if errorlevel 1 goto :failed
 
 echo.
-echo [3/6] Running CPU reference checks...
+echo [3/9] Building CUDA utility checks...
+
+nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaUtilsChecks.cu -o out\CudaUtilsChecks.exe
+
+if errorlevel 1 goto :failed
+
+echo.
+echo [4/9] Running CPU reference checks...
 
 out\CpuReferenceChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [4/6] Running CUDA step-count checks...
+echo [5/9] Running CUDA step-count checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-steps.ps1
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [5/6] Running CUDA network-size checks...
+echo [6/9] Running CUDA network-size checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-sizes.ps1
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [6/6] Running CUDA block-size checks...
+echo [7/9] Running CUDA block-size checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-blocks.ps1
 
 if errorlevel 1 goto :failed
+
+echo.
+echo [8/9] Running CUDA utility function checks...
+
+out\CudaUtilsChecks.exe
+
+if errorlevel 1 goto :failed
+
+echo.
+echo [9/9] Verifying fatal CUDA error handling...
+echo Expected exit code: 1
+echo The following intentional CUDA error is expected.
+echo.
+
+out\CudaUtilsChecks.exe --test-error > out\cuda-error-handler-test.log 2>&1
+
+set "CUDA_ERROR_TEST_EXIT=%ERRORLEVEL%"
+
+type out\cuda-error-handler-test.log
+
+echo.
+echo Actual exit code: %CUDA_ERROR_TEST_EXIT%
+
+if not "%CUDA_ERROR_TEST_EXIT%"=="1" (
+    echo ERROR: Fatal error handler returned an unexpected exit code.
+    goto :failed
+)
+
+rem Verify that the expected error message was produced.
+findstr /l /c:"ERROR: Intentional error-handler test failed:" out\cuda-error-handler-test.log >nul
+
+if errorlevel 1 (
+    echo ERROR: Expected CUDA error message was not found.
+    goto :failed
+)
+
+echo Fatal CUDA error-handling verification: PASS
 
 echo.
 echo ================================================
@@ -144,14 +197,18 @@ echo ================================================
 echo Compiler setup:       AUTOMATIC
 echo Environment inheritance: PASS
 echo CUDA architecture:    %CUDA_ARCH%
-echo CPU reference:        4 scenario checks passed
-echo CUDA step counts:    11 command-line checks passed
-echo CUDA network sizes:  10 command-line checks passed
-echo CUDA block sizes:    16 command-line checks passed
 echo ------------------------------------------------
-echo Total checks:        41
-echo Passed:              41
-echo Failed:               0
+echo CPU reference:         4 scenario checks passed
+echo CUDA step counts:     11 command-line checks passed
+echo CUDA network sizes:   10 command-line checks passed
+echo CUDA block sizes:     16 command-line checks passed
+echo CUDA utility checks:  39 function checks passed
+echo Fatal error handling:  1 error-handling check passed
+echo ------------------------------------------------
+echo Total build stages:    9
+echo Total checks:         81
+echo Passed:               81
+echo Failed:                0
 echo ================================================
 echo.
 echo BUILD AND VERIFICATION PASSED
