@@ -10,7 +10,19 @@ echo.
 rem Locate the project using this script's directory.
 pushd "%~dp0.." || exit /b 1
 
-rem Configure the Visual Studio C++ compiler environment.
+rem Default architecture for the RTX 3060.
+set "CUDA_ARCH=sm_86"
+
+rem Accept an optional CUDA architecture argument.
+if not "%~1"=="" set "CUDA_ARCH=%~1"
+
+if not "%~2"=="" (
+    echo ERROR: Too many arguments.
+    echo Usage: build-cuda.cmd [architecture]
+    goto :failed
+)
+
+rem Configure the Visual Studio compiler environment.
 set "CYBERSHIELD_VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat"
 
 if not exist "%CYBERSHIELD_VCVARS%" (
@@ -39,7 +51,26 @@ if errorlevel 1 (
     goto :failed
 )
 
-rem Verify all required regression test scripts.
+rem Validate the selected CUDA architecture.
+echo.
+echo === CUDA ARCHITECTURE CONFIGURATION ===
+echo Requested architecture: %CUDA_ARCH%
+
+nvcc --list-gpu-code | findstr /x /l /c:"%CUDA_ARCH%" >nul
+
+if errorlevel 1 (
+    echo ERROR: Unsupported CUDA architecture: %CUDA_ARCH%
+    echo.
+    echo Supported architectures:
+    nvcc --list-gpu-code
+    goto :failed
+)
+
+echo Architecture validation: PASS
+echo Selected CUDA architecture: %CUDA_ARCH%
+echo.
+
+rem Verify required regression test scripts.
 if not exist scripts\check-cuda-steps.ps1 (
     echo ERROR: Step-count check script is missing.
     goto :failed
@@ -69,8 +100,9 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [2/6] Building CUDA containment...
+echo Compilation target: %CUDA_ARCH%
 
-nvcc -std=c++17 cuda\CudaContainment.cu -o out\CudaContainment.exe
+nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaContainment.cu -o out\CudaContainment.exe
 
 if errorlevel 1 goto :failed
 
@@ -106,6 +138,7 @@ echo.
 echo ================================================
 echo             VERIFICATION SUMMARY
 echo ================================================
+echo CUDA architecture:    %CUDA_ARCH%
 echo CPU reference:        4 scenario checks passed
 echo CUDA step counts:    11 command-line checks passed
 echo CUDA network sizes:  10 command-line checks passed
