@@ -12,39 +12,46 @@ echo.
 rem Locate the project root.
 pushd "%~dp0.." || exit /b 1
 
-rem Configure Visual Studio environment.
-set "CYBERSHIELD_VCVARS=C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat"
-
-if not exist "%CYBERSHIELD_VCVARS%" (
-    echo ERROR: Visual Studio environment script not found.
+rem Verify reusable compiler setup script.
+if not exist scripts\setup-cuda-env.cmd (
+    echo ERROR: CUDA environment setup script is missing.
     goto :failed
 )
 
-echo [1/4] Initializing C++ compiler...
+echo [1/4] Automatically detecting compiler environment...
 
-call "%CYBERSHIELD_VCVARS%" x64 -vcvars_ver=14.44
+call scripts\setup-cuda-env.cmd
 
 if errorlevel 1 goto :failed
 
+rem Verify compiler environment inheritance.
 where cl >nul 2>&1
 
 if errorlevel 1 (
-    echo ERROR: C++ compiler is unavailable.
+    echo ERROR: C++ compiler environment was not inherited.
     goto :failed
 )
 
 where nvcc >nul 2>&1
 
 if errorlevel 1 (
-    echo ERROR: CUDA compiler is unavailable.
+    echo ERROR: CUDA compiler environment was not inherited.
     goto :failed
 )
+
+echo.
+echo Compiler environment inheritance: PASS
 
 echo.
 echo [2/4] Preparing build environment...
 
 if not exist cuda\CudaDeviceInfo.cu (
     echo ERROR: CUDA device information source is missing.
+    goto :failed
+)
+
+if not exist cuda\CudaUtils.h (
+    echo ERROR: Shared CUDA utility header is missing.
     goto :failed
 )
 
@@ -78,6 +85,8 @@ echo.
 echo ================================================
 echo             BUILD SUMMARY
 echo ================================================
+echo Compiler setup:             AUTOMATIC
+echo Environment inheritance:    PASS
 echo C++ compiler initialization: PASS
 echo CUDA compiler availability: PASS
 echo Source compilation:         PASS
