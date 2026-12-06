@@ -264,6 +264,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-coordinator
 - Test suite exit code: 0
 - Overall result: ALL TESTS PASSED
 
+## Screenshot Evidence
+
+![Automated coordinator timeout and failure validation](screenshots/socket-coordinator-timeout-automated-tests.png)
+
+*Figure 1: Automated coordinator timeout test suite demonstrating
+configuration validation, successful custom timeout execution,
+default timeout compatibility and unresponsive worker detection.*
+
+The screenshot was collected during a subsequent execution of
+the automated test suite. Timing measurements may differ from
+the original verified execution.
+
 ## Failure Duration Measurement
 
 | Parameter | Value |
