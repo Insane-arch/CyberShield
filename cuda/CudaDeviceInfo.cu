@@ -1,5 +1,6 @@
 
-#include <cuda_runtime.h>
+#include "CudaUtils.h"
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -7,29 +8,14 @@
 // Muhammad Hamza Naseer - 247121
 // Sultan Majeed - 247187
 
-void checkCuda(cudaError_t result, const char* operation) {
-    if (result != cudaSuccess) {
-        std::fprintf(
-            stderr,
-            "ERROR: %s failed: %s\n",
-            operation,
-            cudaGetErrorString(result)
-        );
-
-        std::exit(EXIT_FAILURE);
-    }
-}
-
-double toMegabytes(size_t bytes) {
-    return static_cast<double>(bytes) / (1024.0 * 1024.0);
-}
-
-double toGigabytes(size_t bytes) {
-    return static_cast<double>(bytes) /
-           (1024.0 * 1024.0 * 1024.0);
-}
+using cybershield::cuda::checkCuda;
+using cybershield::cuda::toKibibytes;
+using cybershield::cuda::toMebibytes;
+using cybershield::cuda::toGibibytes;
+using cybershield::cuda::isPowerOfTwo;
 
 void printVersion(const char* label, int version) {
+
     int major = version / 1000;
     int minor = (version % 1000) / 10;
 
@@ -96,19 +82,19 @@ void printDeviceInformation(int device) {
     std::printf(
         "%-35s %.2f GiB\n",
         "Total global memory:",
-        toGigabytes(properties.totalGlobalMem)
+        toGibibytes(properties.totalGlobalMem)
     );
 
     std::printf(
         "%-35s %.2f MiB\n",
         "Available memory:",
-        toMegabytes(freeMemory)
+        toMebibytes(freeMemory)
     );
 
     std::printf(
         "%-35s %.2f MiB\n",
         "Used memory:",
-        toMegabytes(usedMemory)
+        toMebibytes(usedMemory)
     );
 
     std::printf(
@@ -120,13 +106,13 @@ void printDeviceInformation(int device) {
     std::printf(
         "%-35s %.2f KiB\n",
         "Shared memory per block:",
-        properties.sharedMemPerBlock / 1024.0
+        toKibibytes(properties.sharedMemPerBlock)
     );
 
     std::printf(
         "%-35s %.2f KiB\n",
         "Constant memory:",
-        properties.totalConstMem / 1024.0
+        toKibibytes(properties.totalConstMem)
     );
 
     std::printf(
@@ -138,7 +124,7 @@ void printDeviceInformation(int device) {
     std::printf(
         "%-35s %.2f MiB\n",
         "L2 cache:",
-        toMegabytes(properties.l2CacheSize)
+        toMebibytes(properties.l2CacheSize)
     );
 
     std::printf("\n=== PARALLEL EXECUTION LIMITS ===\n");
@@ -232,7 +218,9 @@ void printDeviceInformation(int device) {
         properties.integrated ? "YES" : "NO"
     );
 
-    std::printf("\n=== CYBERSHIELD BLOCK CONFIGURATIONS ===\n");
+    std::printf(
+        "\n=== CYBERSHIELD BLOCK CONFIGURATIONS ===\n"
+    );
 
     const int blockSizes[] = {
         32, 64, 128, 256, 512, 1024
@@ -241,6 +229,7 @@ void printDeviceInformation(int device) {
     for (int blockSize : blockSizes) {
 
         bool supported =
+            isPowerOfTwo(blockSize) &&
             blockSize <= properties.maxThreadsPerBlock &&
             blockSize <= properties.maxThreadsDim[0];
 
@@ -257,6 +246,8 @@ int main() {
     std::printf("CyberShield - CUDA Device Information\n");
     std::printf("Muhammad Hamza Naseer - 247121\n");
     std::printf("Sultan Majeed - 247187\n\n");
+
+    std::printf("Shared utility header: CudaUtils.h\n\n");
 
     int deviceCount = 0;
     int runtimeVersion = 0;
@@ -304,6 +295,7 @@ int main() {
     );
 
     for (int device = 0; device < deviceCount; ++device) {
+
         printDeviceInformation(device);
     }
 
