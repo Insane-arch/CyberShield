@@ -154,6 +154,37 @@ sm_80 or sm_86.
 Explicit compilation architecture selection
 provides better control over GPU compatibility.
 
+## Screenshot Evidence
+
+### GPU Compute Capability
+
+![RTX 3060 GPU compute capability](screenshots/cuda-gpu-compute-capability.png)
+
+**Figure 1:** GPU hardware verification confirms
+compute capability 8.6 on the RTX 3060 Laptop GPU.
+
+### Alternative Compilation Architecture
+
+![CUDA sm_80 verification](screenshots/cuda-architecture-sm80.png)
+
+**Figure 2:** Compilation targeting sm_80
+successfully completes all 41 regression checks.
+
+### Invalid Architecture Validation
+
+![Invalid CUDA architecture rejection](screenshots/cuda-architecture-invalid.png)
+
+**Figure 3:** The unsupported sm_999 architecture
+is correctly rejected with exit code 1.
+
+### Default Compilation Architecture
+
+![CUDA sm_86 verification](screenshots/cuda-architecture-sm86.png)
+
+**Figure 4:** The default sm_86 compilation target
+successfully completes all 41 regression checks
+on the RTX 3060 Laptop GPU.
+
 ## Benefits
 
 - Configurable GPU compilation targets.
