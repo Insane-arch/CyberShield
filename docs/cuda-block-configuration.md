@@ -110,6 +110,31 @@ All 24 CPU/GPU scenario comparisons passed.
 The CUDA build completed successfully without
 breaking the existing regression tests.
 
+## Screenshot Evidence
+
+### 32 Threads per Block
+
+![CUDA execution with 32 threads per block](screenshots/cuda-block-size-32.png)
+
+**Figure 1:** Five GPU blocks containing 160 configured
+threads process 129 simulated computers. All four
+CPU/GPU scenario comparisons pass.
+
+### 1024 Threads per Block
+
+![CUDA execution with 1024 threads per block](screenshots/cuda-block-size-1024.png)
+
+**Figure 2:** One GPU block containing 1024 configured
+threads processes 129 simulated computers. The remaining
+895 threads return safely without accessing simulation arrays.
+
+### Regression Verification
+
+![CUDA block configuration regression verification](screenshots/cuda-block-size-regression.png)
+
+**Figure 3:** Successful CUDA compilation and execution
+of all 25 existing regression checks.
+
 ## Limitations
 
 The verified results establish simulation correctness
