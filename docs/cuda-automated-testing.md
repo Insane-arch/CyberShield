@@ -140,6 +140,25 @@ Build exit code: 0.
 | Development Environment | Visual Studio 2026 |
 | Platform | Windows x64 |
 
+## Screenshot Evidence
+
+### Automated Block Size Tests
+
+![Automated CUDA block size tests](screenshots/cuda-automated-block-tests.png)
+
+**Figure 1:** All 16 automated block-size checks pass,
+including eight valid configurations and eight
+invalid-input validation cases.
+
+### Complete Build Verification
+
+![Complete automated CUDA build verification](screenshots/cuda-automated-build-verification.png)
+
+**Figure 2:** The integrated CUDA build script
+successfully compiles the implementation and
+completes all 41 automated regression checks
+with zero failures.
+
 ## Benefits
 
 - Repeatable regression verification.
