@@ -72,7 +72,7 @@ if errorlevel 1 (
 echo Architecture validation: PASS
 echo Selected CUDA architecture: %CUDA_ARCH%
 
-rem Verify required source files and regression scripts.
+rem Verify required source files.
 if not exist cuda\CudaUtils.h (
     echo ERROR: Shared CUDA utility header is missing.
     goto :failed
@@ -83,6 +83,7 @@ if not exist cuda\CudaUtilsChecks.cu (
     goto :failed
 )
 
+rem Verify required regression test scripts.
 if not exist scripts\check-cuda-steps.ps1 (
     echo ERROR: Step-count check script is missing.
     goto :failed
@@ -98,20 +99,25 @@ if not exist scripts\check-cuda-blocks.ps1 (
     goto :failed
 )
 
+if not exist scripts\check-cuda-timing.ps1 (
+    echo ERROR: CUDA timing check script is missing.
+    goto :failed
+)
+
 rem Prepare output directory.
 if not exist out mkdir out
 
 if not exist out goto :failed
 
 echo.
-echo [1/9] Building CPU reference checks...
+echo [1/10] Building CPU reference checks...
 
 cl /nologo /EHsc /std:c++17 cuda\CpuReferenceChecks.cpp /Fo:out\CpuReferenceChecks.obj /Fe:out\CpuReferenceChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/9] Building CUDA containment...
+echo [2/10] Building CUDA containment...
 echo Compilation target: %CUDA_ARCH%
 
 nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaContainment.cu -o out\CudaContainment.exe
@@ -119,49 +125,49 @@ nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaContainment.cu -o out\CudaContainment
 if errorlevel 1 goto :failed
 
 echo.
-echo [3/9] Building CUDA utility checks...
+echo [3/10] Building CUDA utility checks...
 
 nvcc -std=c++17 -arch=%CUDA_ARCH% cuda\CudaUtilsChecks.cu -o out\CudaUtilsChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [4/9] Running CPU reference checks...
+echo [4/10] Running CPU reference checks...
 
 out\CpuReferenceChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [5/9] Running CUDA step-count checks...
+echo [5/10] Running CUDA step-count checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-steps.ps1
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [6/9] Running CUDA network-size checks...
+echo [6/10] Running CUDA network-size checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-sizes.ps1
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [7/9] Running CUDA block-size checks...
+echo [7/10] Running CUDA block-size checks...
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-blocks.ps1
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [8/9] Running CUDA utility function checks...
+echo [8/10] Running CUDA utility function checks...
 
 out\CudaUtilsChecks.exe
 
 if errorlevel 1 goto :failed
 
 echo.
-echo [9/9] Verifying fatal CUDA error handling...
+echo [9/10] Verifying fatal CUDA error handling...
 echo Expected exit code: 1
 echo The following intentional CUDA error is expected.
 echo.
@@ -180,7 +186,7 @@ if not "%CUDA_ERROR_TEST_EXIT%"=="1" (
     goto :failed
 )
 
-rem Verify that the expected error message was produced.
+rem Verify expected error message.
 findstr /l /c:"ERROR: Intentional error-handler test failed:" out\cuda-error-handler-test.log >nul
 
 if errorlevel 1 (
@@ -189,6 +195,13 @@ if errorlevel 1 (
 )
 
 echo Fatal CUDA error-handling verification: PASS
+
+echo.
+echo [10/10] Running CUDA timing validation checks...
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-cuda-timing.ps1
+
+if errorlevel 1 goto :failed
 
 echo.
 echo ================================================
@@ -204,10 +217,11 @@ echo CUDA network sizes:   10 command-line checks passed
 echo CUDA block sizes:     16 command-line checks passed
 echo CUDA utility checks:  39 function checks passed
 echo Fatal error handling:  1 error-handling check passed
+echo CUDA timing checks:    7 configuration checks passed
 echo ------------------------------------------------
-echo Total build stages:    9
-echo Total checks:         81
-echo Passed:               81
+echo Total build stages:   10
+echo Total checks:         88
+echo Passed:               88
 echo Failed:                0
 echo ================================================
 echo.
