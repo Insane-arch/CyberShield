@@ -820,6 +820,71 @@ xychart-beta
     bar [25, 41, 81, 88, 99, 110, 134]
 ```
 
+## Screenshot Evidence
+
+The following screenshots document the preserved
+benchmark results, comparative performance,
+structured CSV data and regression verification.
+
+### Original CUDA Performance Baseline
+
+![Original CUDA baseline](screenshots/cuda-optimization-baseline.png)
+
+**Figure 1:** Preserved pre-optimization benchmark
+results for 100, 500 and 1000 computers, including
+baseline artifacts and executable SHA-256.
+
+### Optimized CUDA Benchmark
+
+![Optimized CUDA benchmark](screenshots/cuda-optimization-benchmark.png)
+
+**Figure 2:** Recorded optimized median execution
+times and preserved experimental artifacts.
+
+The benchmark configuration matches the original
+baseline experiment.
+
+### Baseline Versus Optimized Performance
+
+![CUDA optimization performance comparison](screenshots/cuda-optimization-performance-comparison.png)
+
+**Figure 3:** Automated comparison of baseline and
+optimized GPU propagation times, total execution
+times and CPU/GPU speedup.
+
+All three recorded configurations demonstrated
+lower observed median GPU execution times.
+
+### Structured Performance Comparison CSV
+
+![CUDA optimization comparison CSV](screenshots/cuda-optimization-comparison-csv.png)
+
+**Figure 4:** Imported performance comparison CSV
+containing three configuration records and
+24 columns.
+
+Displayed measurements include time saved,
+percentage reduction, acceleration factor,
+performance status and correctness.
+
+### Dedicated Propagation Validation
+
+![Optimized CUDA propagation checks](screenshots/cuda-optimization-propagation-checks.png)
+
+**Figure 5:** Automated verification of buffer
+swapping, ordered propagation, GPU block
+boundaries, defence boundaries, maximum workloads
+and repeated execution consistency.
+
+### Integrated CUDA Regression Verification
+
+![CUDA optimization regression checks](screenshots/cuda-optimization-regression-checks.png)
+
+**Figure 6:** Integrated CUDA build and regression
+verification following synchronization optimization.
+
+The integrated build suite contains 88 checks.
+
 ## GUI Integration Applications
 
 The structured performance comparison CSV will
@@ -894,6 +959,9 @@ but does not verify hardware equivalence.
 
 Dedicated automated tests for the performance
 comparison script remain pending.
+
+Generated benchmark artifacts remain in the
+local output directory.
 
 Java GUI integration remains pending.
 
