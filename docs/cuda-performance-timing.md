@@ -128,8 +128,6 @@ GPU speedup is calculated using:
 Speedup = CPU Execution Time / GPU Total Execution Time
 ```
 
-Interpretation:
-
 | Speedup | Meaning |
 |---|---|
 | Greater than 1 | GPU execution is faster |
@@ -382,6 +380,54 @@ with overall exit code 0.
 | Block Size Integration | 41 |
 | Utility Integration | 81 |
 | Timing Validation Integration | 88 |
+
+## Screenshot Evidence
+
+The screenshots were collected during separate
+verification executions on December 7, 2026.
+
+Execution times may differ from the initial
+measurements recorded on December 6.
+
+### Small Network Performance
+
+![CUDA timing with 100 computers](screenshots/cuda-timing-network-100.png)
+
+**Figure 1:** CPU and GPU performance measurements
+for 100 computers, 99 simulation steps and
+128 threads per block.
+
+### Medium Network Performance
+
+![CUDA timing with 500 computers](screenshots/cuda-timing-network-500.png)
+
+**Figure 2:** CPU and GPU performance comparison
+for 500 computers and 499 simulation steps,
+using four GPU blocks.
+
+### Large Network Performance
+
+![CUDA timing with 1000 computers](screenshots/cuda-timing-network-1000.png)
+
+**Figure 3:** CPU and GPU execution timing
+for 1000 computers and 999 simulation steps,
+using eight GPU blocks.
+
+### Zero-Step Boundary Verification
+
+![CUDA zero-step timing verification](screenshots/cuda-timing-zero-step.png)
+
+**Figure 4:** Zero-step simulation verification
+demonstrating zero GPU propagation time while
+GPU allocation and transfer overhead remains.
+
+### Integrated Regression Verification
+
+![CUDA integrated timing regression verification](screenshots/cuda-timing-regression-verification.png)
+
+**Figure 5:** Integrated regression verification
+including all seven timing configuration checks
+and the complete 88-check regression suite.
 
 ## Benefits
 
