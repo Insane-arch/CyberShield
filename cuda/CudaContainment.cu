@@ -354,7 +354,14 @@ bool runScenario(
         );
     }
 
-    // Execute synchronous propagation steps.
+    // Queue propagation kernels in the default CUDA stream.
+    //
+    // Kernels submitted to the same stream execute in order.
+    // Every kernel completes before the next dependent kernel
+    // begins accessing the updated state buffers.
+    //
+    // Host-side synchronization after every propagation step
+    // is unnecessary and introduces repeated waiting overhead.
     for (int step = 0; step < steps; ++step) {
 
         spreadOneStep<<<blocks, threadsPerBlock>>>(
@@ -365,17 +372,18 @@ bool runScenario(
             count
         );
 
+        // Detect kernel launch errors without blocking
+        // the host until the kernel finishes.
         checkCuda(
             cudaGetLastError(),
             "Launch propagation kernel"
         );
 
-        checkCuda(
-            cudaDeviceSynchronize(),
-            "Complete propagation step"
-        );
-
-        // Swap current and next state buffers.
+        // Swap host-side device pointer values.
+        //
+        // Previously submitted kernels retain their original
+        // pointer arguments. The next kernel receives the
+        // swapped buffer addresses.
         int* temporary = deviceCurrent;
 
         deviceCurrent = deviceNext;
@@ -384,11 +392,15 @@ bool runScenario(
 
     if (steps > 0) {
 
+        // Record completion after all queued kernels.
         checkCuda(
             cudaEventRecord(propagationFinish),
             "Record propagation finish"
         );
 
+        // Wait once for all preceding propagation kernels.
+        // This also checks for asynchronous execution errors
+        // reported by the CUDA runtime.
         checkCuda(
             cudaEventSynchronize(propagationFinish),
             "Synchronize propagation timing"
