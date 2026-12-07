@@ -13,6 +13,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * CyberShield - Native Process Execution Service
@@ -21,15 +23,21 @@ import java.util.concurrent.Future;
  * Sultan Majeed - 247187
  *
  * Provides reusable native process execution,
- * concurrent output capture and structured
- * execution failure handling.
+ * concurrent output capture, structured failure
+ * handling and configurable execution timeouts.
  */
 public final class NativeProcessExecutor {
+
+    public static final Duration DEFAULT_TIMEOUT =
+            Duration.ofMinutes(5);
+
+    public static final Duration MAXIMUM_TIMEOUT =
+            Duration.ofHours(24);
 
     private static final int MAX_ERROR_MESSAGE_LENGTH = 500;
 
     /**
-     * Represents a native process that completed
+     * Represents a completed native process
      * with an unsuccessful exit code.
      */
     public static final class NativeProcessException
@@ -66,6 +74,51 @@ public final class NativeProcessExecutor {
         public String getStandardError() {
 
             return result.getStandardError();
+        }
+    }
+
+    /**
+     * Represents a native process that did not
+     * complete within its configured timeout.
+     */
+    public static final class NativeProcessTimeoutException
+            extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final List<String> command;
+
+        private final Duration timeout;
+
+        private NativeProcessTimeoutException(
+                List<String> command,
+                Duration timeout,
+                Throwable cause
+        ) {
+
+            super(
+                    "Native process timed out after "
+                            + timeout.toMillis()
+                            + " milliseconds."
+                            + System.lineSeparator()
+                            + "Executable: "
+                            + command.get(0),
+                    cause
+            );
+
+            this.command = List.copyOf(command);
+
+            this.timeout = timeout;
+        }
+
+        public List<String> getCommand() {
+
+            return command;
+        }
+
+        public Duration getTimeout() {
+
+            return timeout;
         }
     }
 
@@ -146,22 +199,42 @@ public final class NativeProcessExecutor {
     }
 
     /**
-     * Executes an external process and captures
-     * its standard output and standard error.
-     *
-     * Nonzero exit codes are returned in the
-     * structured result instead of throwing
-     * an execution failure exception.
-     *
-     * This method must not run on the Swing
-     * event dispatch thread.
+     * Executes a native process using the
+     * default execution timeout.
      */
     public NativeProcessResult execute(
             List<String> command,
             Path workingDirectory
     ) throws IOException, InterruptedException {
 
+        return execute(
+                command,
+                workingDirectory,
+                DEFAULT_TIMEOUT
+        );
+    }
+
+    /**
+     * Executes a native process using a custom
+     * timeout for execution and output capture.
+     *
+     * Both output streams are consumed
+     * concurrently.
+     *
+     * This method must not run on the Swing
+     * event dispatch thread.
+     */
+    public NativeProcessResult execute(
+            List<String> command,
+            Path workingDirectory,
+            Duration timeout
+    ) throws IOException, InterruptedException {
+
+        validateTimeout(timeout);
+
         List<String> arguments = List.copyOf(command);
+
+        long timeoutNanos = timeout.toNanos();
 
         long startedAt = System.nanoTime();
 
@@ -171,7 +244,22 @@ public final class NativeProcessExecutor {
         );
 
         ExecutorService readers =
-                Executors.newFixedThreadPool(2);
+                Executors.newFixedThreadPool(
+                        2,
+                        task -> {
+
+                            Thread thread = new Thread(
+                                    task,
+                                    "CyberShield-ProcessReader"
+                            );
+
+                            thread.setDaemon(true);
+
+                            return thread;
+                        }
+                );
+
+        boolean completed = false;
 
         try {
 
@@ -189,35 +277,69 @@ public final class NativeProcessExecutor {
                             )
                     );
 
-            // Native CyberShield commands do not
-            // require interactive keyboard input.
+            // CyberShield commands do not require
+            // interactive keyboard input.
             process.getOutputStream().close();
 
-            int exitCode = process.waitFor();
+            boolean finished = process.waitFor(
+                    remainingNanos(
+                            startedAt,
+                            timeoutNanos
+                    ),
+                    TimeUnit.NANOSECONDS
+            );
 
-            String standardOutput =
-                    awaitOutput(outputFuture);
+            if (!finished) {
 
-            String standardError =
-                    awaitOutput(errorFuture);
+                throw new TimeoutException(
+                        "Native process execution exceeded timeout."
+                );
+            }
+
+            int exitCode = process.exitValue();
+
+            String standardOutput = awaitOutput(
+                    outputFuture,
+                    startedAt,
+                    timeoutNanos
+            );
+
+            String standardError = awaitOutput(
+                    errorFuture,
+                    startedAt,
+                    timeoutNanos
+            );
 
             Duration duration = Duration.ofNanos(
                     System.nanoTime() - startedAt
             );
 
-            return new NativeProcessResult(
+            NativeProcessResult result =
+                    new NativeProcessResult(
+                            arguments,
+                            standardOutput,
+                            standardError,
+                            exitCode,
+                            duration
+                    );
+
+            completed = true;
+
+            return result;
+
+        } catch (TimeoutException exception) {
+
+            throw new NativeProcessTimeoutException(
                     arguments,
-                    standardOutput,
-                    standardError,
-                    exitCode,
-                    duration
+                    timeout,
+                    exception
             );
 
         } finally {
 
-            if (process.isAlive()) {
+            if (!completed) {
 
-                process.destroyForcibly();
+                terminateProcessTree(process);
             }
 
             readers.shutdownNow();
@@ -225,20 +347,35 @@ public final class NativeProcessExecutor {
     }
 
     /**
-     * Executes a native process and requires
-     * successful completion.
-     *
-     * A nonzero exit code produces a structured
-     * exception containing the complete result.
+     * Executes a native process using the default
+     * timeout and requires successful completion.
      */
     public NativeProcessResult executeChecked(
             List<String> command,
             Path workingDirectory
     ) throws IOException, InterruptedException {
 
+        return executeChecked(
+                command,
+                workingDirectory,
+                DEFAULT_TIMEOUT
+        );
+    }
+
+    /**
+     * Executes a native process using a custom
+     * timeout and requires exit code zero.
+     */
+    public NativeProcessResult executeChecked(
+            List<String> command,
+            Path workingDirectory,
+            Duration timeout
+    ) throws IOException, InterruptedException {
+
         NativeProcessResult result = execute(
                 command,
-                workingDirectory
+                workingDirectory,
+                timeout
         );
 
         if (!result.isSuccessful()) {
@@ -250,11 +387,92 @@ public final class NativeProcessExecutor {
     }
 
     /**
-     * Builds a concise failure message suitable
-     * for display inside the graphical interface.
-     *
-     * Complete output remains available through
-     * the original process result.
+     * Validates the configured timeout.
+     */
+    private static void validateTimeout(
+            Duration timeout
+    ) {
+
+        Objects.requireNonNull(
+                timeout,
+                "Execution timeout must not be null."
+        );
+
+        if (timeout.isZero() || timeout.isNegative()) {
+
+            throw new IllegalArgumentException(
+                    "Execution timeout must be positive."
+            );
+        }
+
+        if (timeout.compareTo(MAXIMUM_TIMEOUT) > 0) {
+
+            throw new IllegalArgumentException(
+                    "Execution timeout must not exceed 24 hours."
+            );
+        }
+    }
+
+    /**
+     * Calculates the remaining execution budget
+     * using the monotonic system clock.
+     */
+    private static long remainingNanos(
+            long startedAt,
+            long timeoutNanos
+    ) throws TimeoutException {
+
+        long elapsed =
+                System.nanoTime() - startedAt;
+
+        long remaining =
+                timeoutNanos - elapsed;
+
+        if (remaining <= 0) {
+
+            throw new TimeoutException(
+                    "Execution time budget exhausted."
+            );
+        }
+
+        return remaining;
+    }
+
+    /**
+     * Attempts to terminate the native process
+     * and its discoverable child processes.
+     */
+    private static void terminateProcessTree(
+            Process process
+    ) {
+
+        List<ProcessHandle> descendants =
+                process.toHandle()
+                        .descendants()
+                        .toList();
+
+        for (int index = descendants.size() - 1;
+             index >= 0;
+             index--) {
+
+            ProcessHandle child =
+                    descendants.get(index);
+
+            if (child.isAlive()) {
+
+                child.destroyForcibly();
+            }
+        }
+
+        if (process.isAlive()) {
+
+            process.destroyForcibly();
+        }
+    }
+
+    /**
+     * Builds a concise failure diagnostic while
+     * preserving the complete original result.
      */
     private static String buildFailureMessage(
             NativeProcessResult result
@@ -310,15 +528,25 @@ public final class NativeProcessExecutor {
 
     /**
      * Retrieves asynchronously captured output
-     * while preserving underlying I/O failures.
+     * within the remaining execution budget.
      */
     private String awaitOutput(
-            Future<String> future
-    ) throws IOException, InterruptedException {
+            Future<String> future,
+            long startedAt,
+            long timeoutNanos
+    ) throws IOException,
+            InterruptedException,
+            TimeoutException {
 
         try {
 
-            return future.get();
+            return future.get(
+                    remainingNanos(
+                            startedAt,
+                            timeoutNanos
+                    ),
+                    TimeUnit.NANOSECONDS
+            );
 
         } catch (ExecutionException exception) {
 
