@@ -20,10 +20,54 @@ import java.util.concurrent.Future;
  * Muhammad Hamza Naseer - 247121
  * Sultan Majeed - 247187
  *
- * Provides reusable native process execution
- * with concurrent output and error capture.
+ * Provides reusable native process execution,
+ * concurrent output capture and structured
+ * execution failure handling.
  */
 public final class NativeProcessExecutor {
+
+    private static final int MAX_ERROR_MESSAGE_LENGTH = 500;
+
+    /**
+     * Represents a native process that completed
+     * with an unsuccessful exit code.
+     */
+    public static final class NativeProcessException
+            extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final NativeProcessResult result;
+
+        private NativeProcessException(
+                NativeProcessResult result
+        ) {
+
+            super(buildFailureMessage(result));
+
+            this.result = result;
+        }
+
+        public NativeProcessResult getResult() {
+
+            return result;
+        }
+
+        public int getExitCode() {
+
+            return result.getExitCode();
+        }
+
+        public String getStandardOutput() {
+
+            return result.getStandardOutput();
+        }
+
+        public String getStandardError() {
+
+            return result.getStandardError();
+        }
+    }
 
     /**
      * Starts an external process.
@@ -81,18 +125,36 @@ public final class NativeProcessExecutor {
 
         builder.redirectErrorStream(false);
 
-        return builder.start();
+        try {
+
+            return builder.start();
+
+        } catch (IOException exception) {
+
+            throw new IOException(
+                    "Unable to start native process: "
+                            + arguments.get(0)
+                            + System.lineSeparator()
+                            + "Working directory: "
+                            + directory
+                            + System.lineSeparator()
+                            + "Reason: "
+                            + exception.getMessage(),
+                    exception
+            );
+        }
     }
 
     /**
      * Executes an external process and captures
      * its standard output and standard error.
      *
-     * Both streams are consumed concurrently
-     * to prevent pipe-buffer blocking.
+     * Nonzero exit codes are returned in the
+     * structured result instead of throwing
+     * an execution failure exception.
      *
-     * This method waits for process completion
-     * and must not run on the Swing event thread.
+     * This method must not run on the Swing
+     * event dispatch thread.
      */
     public NativeProcessResult execute(
             List<String> command,
@@ -127,7 +189,7 @@ public final class NativeProcessExecutor {
                             )
                     );
 
-            // CyberShield native commands do not
+            // Native CyberShield commands do not
             // require interactive keyboard input.
             process.getOutputStream().close();
 
@@ -160,6 +222,74 @@ public final class NativeProcessExecutor {
 
             readers.shutdownNow();
         }
+    }
+
+    /**
+     * Executes a native process and requires
+     * successful completion.
+     *
+     * A nonzero exit code produces a structured
+     * exception containing the complete result.
+     */
+    public NativeProcessResult executeChecked(
+            List<String> command,
+            Path workingDirectory
+    ) throws IOException, InterruptedException {
+
+        NativeProcessResult result = execute(
+                command,
+                workingDirectory
+        );
+
+        if (!result.isSuccessful()) {
+
+            throw new NativeProcessException(result);
+        }
+
+        return result;
+    }
+
+    /**
+     * Builds a concise failure message suitable
+     * for display inside the graphical interface.
+     *
+     * Complete output remains available through
+     * the original process result.
+     */
+    private static String buildFailureMessage(
+            NativeProcessResult result
+    ) {
+
+        String details = result.getStandardError();
+
+        if (details.isBlank()) {
+
+            details = result.getStandardOutput();
+        }
+
+        if (details.isBlank()) {
+
+            details = "No diagnostic output was provided.";
+        }
+
+        details = details.strip();
+
+        if (details.length() > MAX_ERROR_MESSAGE_LENGTH) {
+
+            details = details.substring(
+                    0,
+                    MAX_ERROR_MESSAGE_LENGTH
+            ) + "...";
+        }
+
+        return "Native process failed with exit code "
+                + result.getExitCode()
+                + "."
+                + System.lineSeparator()
+                + "Executable: "
+                + result.getCommand().get(0)
+                + System.lineSeparator()
+                + details;
     }
 
     /**
