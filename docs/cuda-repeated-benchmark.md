@@ -14,10 +14,9 @@ Date: December 7, 2026
 
 ## Objective
 
-Implement repeated CPU and GPU performance
-benchmarking to improve measurement reliability
-and establish a statistical baseline for future
-CUDA optimization.
+Implement repeated CPU and GPU performance benchmarking
+to improve measurement reliability and establish a
+statistical baseline for future CUDA optimization.
 
 The benchmark evaluates execution time, performance
 variation, relative speedup and simulation correctness
@@ -457,6 +456,53 @@ across both suites.
 | Utility Integration | 81 |
 | Timing Validation Integration | 88 |
 | Independent Benchmark Validation | 99 |
+
+## Screenshot Evidence
+
+The following screenshots document additional benchmark
+executions and automated validation.
+
+The screenshot measurements are separate observations
+from the numerical results recorded earlier.
+
+### Small Network Benchmark
+
+![Repeated CUDA benchmark with 100 computers](screenshots/cuda-benchmark-network-100.png)
+
+**Figure 1:** Repeated CPU and GPU performance
+benchmark for 100 computers, 99 simulation steps,
+two warm-up runs and five measured trials.
+
+### Medium Network Benchmark
+
+![Repeated CUDA benchmark with 500 computers](screenshots/cuda-benchmark-network-500.png)
+
+**Figure 2:** Statistical performance comparison
+for 500 computers and 499 simulation steps.
+
+### Large Network Benchmark
+
+![Repeated CUDA benchmark with 1000 computers](screenshots/cuda-benchmark-network-1000.png)
+
+**Figure 3:** Repeated performance measurements
+for 1000 computers and 999 simulation steps,
+including median-based CPU/GPU speedup.
+
+### Complete Benchmark Summary
+
+![Complete CUDA repeated benchmark summary](screenshots/cuda-benchmark-complete-summary.png)
+
+**Figure 4:** Complete benchmark execution summary
+covering three network configurations, six preliminary
+executions and fifteen measured trials.
+
+### Automated Benchmark Validation
+
+![Automated CUDA benchmark validation results](screenshots/cuda-benchmark-automated-validation.png)
+
+**Figure 5:** Independent automated validation
+of benchmark statistics, warm-up exclusion,
+configuration boundaries and execution summaries.
 
 ## Performance Analysis
 
