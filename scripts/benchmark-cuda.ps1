@@ -16,7 +16,9 @@ param(
     [ValidateSet(32, 64, 128, 256, 512, 1024)]
     [int]$BlockSize = 128,
 
-    [string]$TrialCsvPath = ""
+    [string]$TrialCsvPath = "",
+
+    [string]$SummaryCsvPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,13 +30,10 @@ $executable = Join-Path `
 
 $culture = [System.Globalization.CultureInfo]::InvariantCulture
 
-$exportEnabled = -not [string]::IsNullOrWhiteSpace(
-    $TrialCsvPath
-)
-
-$resolvedCsvPath = $null
-
 $trialRecords = New-Object `
+    'System.Collections.Generic.List[object]'
+
+$summaryRecords = New-Object `
     'System.Collections.Generic.List[object]'
 
 if (-not (Test-Path -LiteralPath $executable)) {
@@ -45,46 +44,85 @@ if (-not (Test-Path -LiteralPath $executable)) {
     exit 1
 }
 
-# Prepare optional CSV export.
-if ($exportEnabled) {
+# Validate an optional CSV destination.
+function Resolve-ExportPath {
 
-    try {
+    param(
+        [string]$Path,
+        [string]$Name
+    )
 
-        $resolvedCsvPath =
-            $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
-                $TrialCsvPath
-            )
-
-        if ([System.IO.Path]::GetExtension(
-            $resolvedCsvPath
-        ) -ne ".csv") {
-
-            throw "Trial export filename must use the .csv extension."
-        }
-
-        $parentDirectory = Split-Path `
-            -Parent $resolvedCsvPath
-
-        if (-not (Test-Path `
-            -LiteralPath $parentDirectory `
-            -PathType Container)) {
-
-            throw "CSV output directory does not exist."
-        }
-
-        if (Test-Path -LiteralPath $resolvedCsvPath) {
-
-            throw "CSV output already exists. Choose a new filename."
-        }
-
-    } catch {
-
-        Write-Host "ERROR: $($_.Exception.Message)" `
-            -ForegroundColor Red
-
-        exit 1
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return $null
     }
+
+    $resolvedPath =
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+            $Path
+        )
+
+    if ([System.IO.Path]::GetExtension(
+        $resolvedPath
+    ) -ne ".csv") {
+
+        throw "$Name filename must use the .csv extension."
+    }
+
+    $parentDirectory = Split-Path `
+        -Parent $resolvedPath
+
+    if (-not (Test-Path `
+        -LiteralPath $parentDirectory `
+        -PathType Container)) {
+
+        throw "$Name output directory does not exist."
+    }
+
+    if (Test-Path -LiteralPath $resolvedPath) {
+
+        throw "$Name output already exists. Choose a new filename."
+    }
+
+    return $resolvedPath
 }
+
+# Validate both export destinations before execution.
+try {
+
+    $resolvedTrialPath = Resolve-ExportPath `
+        -Path $TrialCsvPath `
+        -Name "Trial CSV"
+
+    $resolvedSummaryPath = Resolve-ExportPath `
+        -Path $SummaryCsvPath `
+        -Name "Summary CSV"
+
+    if ($resolvedTrialPath -and
+        $resolvedSummaryPath -and
+        [string]::Equals(
+            $resolvedTrialPath,
+            $resolvedSummaryPath,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+
+        throw "Trial and summary CSV destinations must be different."
+    }
+
+} catch {
+
+    Write-Host "ERROR: $($_.Exception.Message)" `
+        -ForegroundColor Red
+
+    exit 1
+}
+
+$trialExportEnabled = -not [string]::IsNullOrWhiteSpace(
+    $resolvedTrialPath
+)
+
+$summaryExportEnabled = -not [string]::IsNullOrWhiteSpace(
+    $resolvedSummaryPath
+)
 
 # Convert timing values using invariant culture.
 function Convert-BenchmarkNumber {
@@ -108,14 +146,30 @@ function Convert-BenchmarkNumber {
     return $number
 }
 
-# Format timing values consistently.
+# Format timing values for display.
 function Format-Number {
 
     param(
         [double]$Value
     )
 
-    return $Value.ToString("F6", $culture)
+    return $Value.ToString(
+        "F6",
+        $culture
+    )
+}
+
+# Preserve numerical precision in exported statistics.
+function Format-ExportNumber {
+
+    param(
+        [double]$Value
+    )
+
+    return $Value.ToString(
+        "G17",
+        $culture
+    )
 }
 
 # Execute one complete simulation benchmark.
@@ -301,13 +355,143 @@ function New-TrialRecord {
 
         GpuTotalMs = Format-Number $Result.GpuTotal
 
-        Speedup = $Result.Speedup.ToString(
-            "G17",
-            $culture
-        )
+        Speedup = Format-ExportNumber $Result.Speedup
 
         Correctness = "PASS"
     }
+}
+
+# Construct one statistical summary record.
+function New-SummaryRecord {
+
+    param(
+        [int]$Configuration,
+        [int]$NetworkSize,
+        [int]$Steps,
+        [int]$Threads,
+        [int]$WarmupCount,
+        [int]$TrialCount,
+        $CpuStatistics,
+        $SpreadStatistics,
+        $GpuStatistics,
+        $SpeedupStatistics,
+        [double]$MedianBasedSpeedup,
+        [string]$Winner
+    )
+
+    return [PSCustomObject][ordered]@{
+
+        Configuration = $Configuration
+
+        Computers = $NetworkSize
+
+        Steps = $Steps
+
+        BlockSize = $Threads
+
+        Warmups = $WarmupCount
+
+        Trials = $TrialCount
+
+        CpuMinimumMs =
+            Format-ExportNumber $CpuStatistics.Minimum
+
+        CpuMaximumMs =
+            Format-ExportNumber $CpuStatistics.Maximum
+
+        CpuMeanMs =
+            Format-ExportNumber $CpuStatistics.Mean
+
+        CpuMedianMs =
+            Format-ExportNumber $CpuStatistics.Median
+
+        CpuStdDevMs =
+            Format-ExportNumber $CpuStatistics.StandardDeviation
+
+        GpuSpreadMinimumMs =
+            Format-ExportNumber $SpreadStatistics.Minimum
+
+        GpuSpreadMaximumMs =
+            Format-ExportNumber $SpreadStatistics.Maximum
+
+        GpuSpreadMeanMs =
+            Format-ExportNumber $SpreadStatistics.Mean
+
+        GpuSpreadMedianMs =
+            Format-ExportNumber $SpreadStatistics.Median
+
+        GpuSpreadStdDevMs =
+            Format-ExportNumber $SpreadStatistics.StandardDeviation
+
+        GpuTotalMinimumMs =
+            Format-ExportNumber $GpuStatistics.Minimum
+
+        GpuTotalMaximumMs =
+            Format-ExportNumber $GpuStatistics.Maximum
+
+        GpuTotalMeanMs =
+            Format-ExportNumber $GpuStatistics.Mean
+
+        GpuTotalMedianMs =
+            Format-ExportNumber $GpuStatistics.Median
+
+        GpuTotalStdDevMs =
+            Format-ExportNumber $GpuStatistics.StandardDeviation
+
+        SpeedupMinimum =
+            Format-ExportNumber $SpeedupStatistics.Minimum
+
+        SpeedupMaximum =
+            Format-ExportNumber $SpeedupStatistics.Maximum
+
+        SpeedupMean =
+            Format-ExportNumber $SpeedupStatistics.Mean
+
+        SpeedupMedian =
+            Format-ExportNumber $SpeedupStatistics.Median
+
+        SpeedupStdDev =
+            Format-ExportNumber $SpeedupStatistics.StandardDeviation
+
+        MedianBasedSpeedup =
+            Format-ExportNumber $MedianBasedSpeedup
+
+        PerformanceWinner = $Winner
+
+        Correctness = "PASS"
+    }
+}
+
+# Export verified records without overwriting files.
+function Export-VerifiedCsv {
+
+    param(
+        $Records,
+        [string]$Path,
+        [int]$ExpectedCount
+    )
+
+    if ($Records.Count -ne $ExpectedCount) {
+
+        throw "CSV record count does not match expected count."
+    }
+
+    $Records | Export-Csv `
+        -LiteralPath $Path `
+        -NoTypeInformation `
+        -Encoding UTF8 `
+        -NoClobber
+
+    $exportedRows = @(
+        Import-Csv -LiteralPath $Path
+    )
+
+    if ($exportedRows.Count -ne $ExpectedCount) {
+
+        throw "Exported CSV row count is incorrect."
+    }
+
+    return $exportedRows.Count
 }
 
 Write-Host "================================================"
@@ -324,14 +508,24 @@ Write-Host "Measured trials per configuration: $Trials"
 Write-Host "Threads per block: $BlockSize"
 Write-Host "Timing units: milliseconds"
 
-if ($exportEnabled) {
+if ($trialExportEnabled) {
 
     Write-Host "Trial CSV export: ENABLED"
-    Write-Host "CSV destination: $resolvedCsvPath"
+    Write-Host "Trial CSV destination: $resolvedTrialPath"
 
 } else {
 
     Write-Host "Trial CSV export: DISABLED"
+}
+
+if ($summaryExportEnabled) {
+
+    Write-Host "Summary CSV export: ENABLED"
+    Write-Host "Summary CSV destination: $resolvedSummaryPath"
+
+} else {
+
+    Write-Host "Summary CSV export: DISABLED"
 }
 
 $completedConfigurations = 0
@@ -355,8 +549,8 @@ try {
         Write-Host "Simulation steps: $steps"
         Write-Host "Threads per block: $BlockSize"
 
-        # Preliminary runs are excluded from both
-        # statistics and CSV output.
+        # Preliminary runs are excluded from
+        # statistics and measured trial exports.
         for ($warmup = 1; $warmup -le $Warmups; $warmup++) {
 
             $null = Invoke-BenchmarkTrial `
@@ -395,8 +589,7 @@ try {
 
             $completedTrials++
 
-            # Collect only verified measured trials.
-            if ($exportEnabled) {
+            if ($trialExportEnabled) {
 
                 $record = New-TrialRecord `
                     -Configuration $configurationNumber `
@@ -488,15 +681,21 @@ try {
 
         if ($medianBasedSpeedup -gt 1.0) {
 
+            $winner = "GPU"
+
             Write-Host "Performance winner: GPU" `
                 -ForegroundColor Green
 
         } elseif ($medianBasedSpeedup -lt 1.0) {
 
+            $winner = "CPU"
+
             Write-Host "Performance winner: CPU" `
                 -ForegroundColor Cyan
 
         } else {
+
+            $winner = "TIE"
 
             Write-Host "Performance winner: TIE"
         }
@@ -504,41 +703,69 @@ try {
         Write-Host "Correctness verification: PASS" `
             -ForegroundColor Green
 
+        # Collect one statistical summary per configuration.
+        if ($summaryExportEnabled) {
+
+            $summaryRecord = New-SummaryRecord `
+                -Configuration $configurationNumber `
+                -NetworkSize $networkSize `
+                -Steps $steps `
+                -Threads $BlockSize `
+                -WarmupCount $Warmups `
+                -TrialCount $Trials `
+                -CpuStatistics $cpuStats `
+                -SpreadStatistics $spreadStats `
+                -GpuStatistics $gpuStats `
+                -SpeedupStatistics $speedupStats `
+                -MedianBasedSpeedup $medianBasedSpeedup `
+                -Winner $winner
+
+            $summaryRecords.Add($summaryRecord)
+        }
+
         $completedConfigurations++
     }
 
     # Export only after every simulation succeeds.
-    if ($exportEnabled) {
+    if ($trialExportEnabled) {
 
-        if ($trialRecords.Count -ne $completedTrials) {
-
-            throw "CSV record count does not match measured trials."
-        }
-
-        $trialRecords | Export-Csv `
-            -LiteralPath $resolvedCsvPath `
-            -NoTypeInformation `
-            -Encoding UTF8 `
-            -NoClobber
-
-        # Confirm that the exported file can be imported.
-        $exportedRows = @(
-            Import-Csv -LiteralPath $resolvedCsvPath
-        )
-
-        if ($exportedRows.Count -ne $completedTrials) {
-
-            throw "Exported CSV row count is incorrect."
-        }
+        $trialRowCount = Export-VerifiedCsv `
+            -Records $trialRecords `
+            -Path $resolvedTrialPath `
+            -ExpectedCount $completedTrials
 
         Write-Host ""
         Write-Host "================================================"
         Write-Host "            TRIAL CSV EXPORT"
         Write-Host "================================================"
 
-        Write-Host "Output file: $resolvedCsvPath"
-        Write-Host "Exported measured trials: $($exportedRows.Count)"
+        Write-Host "Output file: $resolvedTrialPath"
+        Write-Host "Exported measured trials: $trialRowCount"
         Write-Host "Warm-up records exported: 0"
+
+        Write-Host "CSV verification: PASS" `
+            -ForegroundColor Green
+
+        Write-Host "================================================"
+    }
+
+    if ($summaryExportEnabled) {
+
+        $summaryRowCount = Export-VerifiedCsv `
+            -Records $summaryRecords `
+            -Path $resolvedSummaryPath `
+            -ExpectedCount $completedConfigurations
+
+        Write-Host ""
+        Write-Host "================================================"
+        Write-Host "           SUMMARY CSV EXPORT"
+        Write-Host "================================================"
+
+        Write-Host "Output file: $resolvedSummaryPath"
+        Write-Host "Exported configurations: $summaryRowCount"
+        Write-Host "Statistics per measurement: 5"
+        Write-Host "Measurement categories: 4"
+        Write-Host "Warm-up measurements included: 0"
 
         Write-Host "CSV verification: PASS" `
             -ForegroundColor Green
