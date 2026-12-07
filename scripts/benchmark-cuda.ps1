@@ -4,7 +4,6 @@
 # Sultan Majeed - 247187
 
 param(
-
     [ValidateRange(3, 10000)]
     [int[]]$Computers = @(100, 500, 1000),
 
@@ -15,7 +14,9 @@ param(
     [int]$Warmups = 2,
 
     [ValidateSet(32, 64, 128, 256, 512, 1024)]
-    [int]$BlockSize = 128
+    [int]$BlockSize = 128,
+
+    [string]$TrialCsvPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +28,15 @@ $executable = Join-Path `
 
 $culture = [System.Globalization.CultureInfo]::InvariantCulture
 
+$exportEnabled = -not [string]::IsNullOrWhiteSpace(
+    $TrialCsvPath
+)
+
+$resolvedCsvPath = $null
+
+$trialRecords = New-Object `
+    'System.Collections.Generic.List[object]'
+
 if (-not (Test-Path -LiteralPath $executable)) {
 
     Write-Host "ERROR: CUDA executable not found." `
@@ -35,14 +45,58 @@ if (-not (Test-Path -LiteralPath $executable)) {
     exit 1
 }
 
-# Convert a timing value using invariant culture.
+# Prepare optional CSV export.
+if ($exportEnabled) {
+
+    try {
+
+        $resolvedCsvPath =
+            $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+                $TrialCsvPath
+            )
+
+        if ([System.IO.Path]::GetExtension(
+            $resolvedCsvPath
+        ) -ne ".csv") {
+
+            throw "Trial export filename must use the .csv extension."
+        }
+
+        $parentDirectory = Split-Path `
+            -Parent $resolvedCsvPath
+
+        if (-not (Test-Path `
+            -LiteralPath $parentDirectory `
+            -PathType Container)) {
+
+            throw "CSV output directory does not exist."
+        }
+
+        if (Test-Path -LiteralPath $resolvedCsvPath) {
+
+            throw "CSV output already exists. Choose a new filename."
+        }
+
+    } catch {
+
+        Write-Host "ERROR: $($_.Exception.Message)" `
+            -ForegroundColor Red
+
+        exit 1
+    }
+}
+
+# Convert timing values using invariant culture.
 function Convert-BenchmarkNumber {
 
     param(
         [string]$Value
     )
 
-    $number = [double]::Parse($Value, $culture)
+    $number = [double]::Parse(
+        $Value,
+        $culture
+    )
 
     if ([double]::IsNaN($number) -or
         [double]::IsInfinity($number) -or
@@ -94,7 +148,6 @@ function Invoke-BenchmarkTrial {
         throw "CPU/GPU correctness verification failed."
     }
 
-    # Extract combined timing measurements.
     $pattern = '(?m)^[ \t]*Combined total[ \t]+(?<cpu>\d+\.\d{6})[ \t]+(?<spread>\d+\.\d{6})[ \t]+(?<gpu>\d+\.\d{6})[ \t]+(?<speedup>\d+\.\d{4})x[ \t]*\r?$'
 
     $matchesFound = [regex]::Matches(
@@ -174,7 +227,6 @@ function Get-BenchmarkStatistics {
         $median = $sorted[$middle]
     }
 
-    # Calculate population standard deviation.
     $squaredDifference = 0.0
 
     foreach ($value in $Values) {
@@ -219,6 +271,45 @@ function Write-StatisticsRow {
     )
 }
 
+# Construct one machine-readable measured trial.
+function New-TrialRecord {
+
+    param(
+        [int]$Configuration,
+        [int]$NetworkSize,
+        [int]$Steps,
+        [int]$Threads,
+        [int]$TrialNumber,
+        $Result
+    )
+
+    return [PSCustomObject][ordered]@{
+
+        Configuration = $Configuration
+
+        Computers = $NetworkSize
+
+        Steps = $Steps
+
+        BlockSize = $Threads
+
+        Trial = $TrialNumber
+
+        CpuMs = Format-Number $Result.Cpu
+
+        GpuSpreadMs = Format-Number $Result.GpuSpread
+
+        GpuTotalMs = Format-Number $Result.GpuTotal
+
+        Speedup = $Result.Speedup.ToString(
+            "G17",
+            $culture
+        )
+
+        Correctness = "PASS"
+    }
+}
+
 Write-Host "================================================"
 Write-Host "CyberShield - Repeated CUDA Performance Benchmark"
 Write-Host "Muhammad Hamza Naseer - 247121"
@@ -233,6 +324,16 @@ Write-Host "Measured trials per configuration: $Trials"
 Write-Host "Threads per block: $BlockSize"
 Write-Host "Timing units: milliseconds"
 
+if ($exportEnabled) {
+
+    Write-Host "Trial CSV export: ENABLED"
+    Write-Host "CSV destination: $resolvedCsvPath"
+
+} else {
+
+    Write-Host "Trial CSV export: DISABLED"
+}
+
 $completedConfigurations = 0
 $completedWarmups = 0
 $completedTrials = 0
@@ -240,6 +341,9 @@ $completedTrials = 0
 try {
 
     foreach ($networkSize in $Computers) {
+
+        $configurationNumber =
+            $completedConfigurations + 1
 
         $steps = $networkSize - 1
 
@@ -251,7 +355,8 @@ try {
         Write-Host "Simulation steps: $steps"
         Write-Host "Threads per block: $BlockSize"
 
-        # Preliminary executions excluded from statistics.
+        # Preliminary runs are excluded from both
+        # statistics and CSV output.
         for ($warmup = 1; $warmup -le $Warmups; $warmup++) {
 
             $null = Invoke-BenchmarkTrial `
@@ -290,8 +395,25 @@ try {
 
             $completedTrials++
 
+            # Collect only verified measured trials.
+            if ($exportEnabled) {
+
+                $record = New-TrialRecord `
+                    -Configuration $configurationNumber `
+                    -NetworkSize $networkSize `
+                    -Steps $steps `
+                    -Threads $BlockSize `
+                    -TrialNumber $trial `
+                    -Result $result
+
+                $trialRecords.Add($record)
+            }
+
             $speedupText =
-                $result.Speedup.ToString("F4", $culture) + "x"
+                $result.Speedup.ToString(
+                    "F4",
+                    $culture
+                ) + "x"
 
             Write-Host (
                 "{0,-8} {1,12} {2,14} {3,14} {4,12}" -f
@@ -383,6 +505,45 @@ try {
             -ForegroundColor Green
 
         $completedConfigurations++
+    }
+
+    # Export only after every simulation succeeds.
+    if ($exportEnabled) {
+
+        if ($trialRecords.Count -ne $completedTrials) {
+
+            throw "CSV record count does not match measured trials."
+        }
+
+        $trialRecords | Export-Csv `
+            -LiteralPath $resolvedCsvPath `
+            -NoTypeInformation `
+            -Encoding UTF8 `
+            -NoClobber
+
+        # Confirm that the exported file can be imported.
+        $exportedRows = @(
+            Import-Csv -LiteralPath $resolvedCsvPath
+        )
+
+        if ($exportedRows.Count -ne $completedTrials) {
+
+            throw "Exported CSV row count is incorrect."
+        }
+
+        Write-Host ""
+        Write-Host "================================================"
+        Write-Host "            TRIAL CSV EXPORT"
+        Write-Host "================================================"
+
+        Write-Host "Output file: $resolvedCsvPath"
+        Write-Host "Exported measured trials: $($exportedRows.Count)"
+        Write-Host "Warm-up records exported: 0"
+
+        Write-Host "CSV verification: PASS" `
+            -ForegroundColor Green
+
+        Write-Host "================================================"
     }
 
 } catch {
