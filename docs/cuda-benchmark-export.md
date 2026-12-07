@@ -261,6 +261,17 @@ The output directory must exist before execution.
 Use new filenames when repeating exports because
 existing files are deliberately protected.
 
+### Repeatable Export With Unique Filenames
+
+```powershell
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\benchmark-cuda.ps1 -Trials 3 -Warmups 1 -BlockSize 128 -TrialCsvPath "out\cuda-trials-$stamp.csv" -SummaryCsvPath "out\cuda-summary-$stamp.csv"
+```
+
+The timestamp is part of the output filename,
+not an additional field inside the CSV schema.
+
 ## Hardware and Software Environment
 
 | Component | Specification |
@@ -555,6 +566,63 @@ into the primary CUDA build command.
 | Benchmark Validation | 99 |
 | CSV Export Validation | 110 |
 
+## Screenshot Evidence
+
+The following screenshots document CSV export
+functionality, imported benchmark records and
+automated validation.
+
+Fresh benchmark executions may produce different
+timing measurements from the original recorded
+results.
+
+### Dual CSV Export
+
+![CyberShield dual CSV export](screenshots/cuda-csv-dual-export.png)
+
+**Figure 1:** Simultaneous individual trial and
+statistical summary CSV export, including exported
+record counts and benchmark completion status.
+
+### Individual Trial Records
+
+![CyberShield trial CSV records](screenshots/cuda-csv-trial-records.png)
+
+**Figure 2:** Imported trial CSV containing nine
+measured benchmark records and ten columns.
+
+Each record contains configuration metadata,
+CPU and GPU measurements, speedup and correctness.
+
+### Statistical Summary Records
+
+![CyberShield statistical summary CSV](screenshots/cuda-csv-statistical-summary.png)
+
+**Figure 3:** Imported statistical summary CSV
+containing three configuration records and
+29 columns.
+
+The displayed fields include median CPU time,
+median GPU total time, median-based speedup,
+performance winner and correctness status.
+
+### Independent Summary Export
+
+![CyberShield independent summary export](screenshots/cuda-csv-independent-summary.png)
+
+**Figure 4:** Independent statistical summary
+export demonstrating that individual trial
+export is not required.
+
+### Automated CSV Validation
+
+![CyberShield automated CSV validation](screenshots/cuda-csv-automated-validation.png)
+
+**Figure 5:** Automated CSV validation covering
+export functionality, statistical calculations,
+schema verification, path restrictions and
+existing file overwrite protection.
+
 ## Applications
 
 Structured CSV data supports:
@@ -605,6 +673,12 @@ The current GUI does not yet import these CSV files.
 The validation suite verifies numerical and
 structural consistency rather than physical
 timer accuracy.
+
+Generated CSV files remain in the local output
+directory. The repository contains implementation,
+tests, documented measurements and screenshot
+evidence rather than automatically generated
+benchmark files.
 
 ## Future Improvements
 
