@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.List;
 
 /** Executes block-size workloads sequentially to keep their GPU measurements independent. */
 final class CudaBlockSweepService {
@@ -24,7 +23,7 @@ final class CudaBlockSweepService {
         this.simulation = simulation;
     }
 
-    List<CudaBenchmarkTrial> run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
+    CudaBlockSweepResult run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
         var measured = new ArrayList<CudaBenchmarkTrial>(plan.measuredExecutions());
         int configurationId = 0;
         var referenceStates = new HashMap<Integer, Map<CudaSimulationResult.Scenario, CudaSimulationResult.ScenarioResult>>();
@@ -43,7 +42,7 @@ final class CudaBlockSweepService {
                         timing.gpuTotalMilliseconds(), timing.speedup().getAsDouble()));
             }
         }
-        return List.copyOf(measured);
+        return new CudaBlockSweepResult(plan, measured);
     }
 
     private CudaSimulationResult runOne(CudaSimulationConfig workload, String phase, int number,
