@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JProgressBar;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.table.AbstractTableModel;
 
@@ -18,6 +19,7 @@ final class CpuBenchmarkTable extends JTable {
         getColumnModel().getColumn(0).setPreferredWidth(180);
         getColumnModel().getColumn(3).setPreferredWidth(180);
         addChart(3, new Color(47, 91, 159), "%.6f");
+        addChart(4, new Color(12, 125, 115), "%.4f×");
     }
 
     void showResult(CpuBenchmarkResult result, CpuTimingSeries.Kind kind) {
@@ -29,8 +31,12 @@ final class CpuBenchmarkTable extends JTable {
         bar.setStringPainted(true);
         bar.setForeground(color);
         getColumnModel().getColumn(column).setCellRenderer((table, value, selected, focus, row, index) -> {
+            if (value == null) {
+                return new JLabel("Unavailable");
+            }
             double measured = (Double) value;
-            bar.setValue(timing.maximum == 0 ? 0 : (int) Math.round(1000 * (measured / timing.maximum)));
+            double maximum = timing.maximum(column);
+            bar.setValue(maximum == 0 ? 0 : (int) Math.round(1000 * (measured / maximum)));
             bar.setString(String.format(Locale.ROOT, format, measured));
             bar.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
             return bar;
@@ -38,21 +44,27 @@ final class CpuBenchmarkTable extends JTable {
     }
 
     private static final class TimingModel extends AbstractTableModel {
-        private static final String[] HEADERS = {"Execution mode", "Workers", "Trials", "Median (ms)"};
+        private static final String[] HEADERS = {"Execution mode", "Workers", "Trials", "Median (ms)", "Speedup"};
         private List<CpuBenchmarkResult.Row> rows = List.of();
         private double maximum;
+        private double speedupMaximum;
 
         void update(List<CpuBenchmarkResult.Row> values) {
             rows = List.copyOf(values);
             maximum = rows.stream().mapToDouble(row -> row.medianNanos() / 1_000_000.0).max().orElse(0);
+            speedupMaximum = Math.max(1, rows.stream().mapToDouble(row -> row.speedup().orElse(0)).max().orElse(0));
             fireTableDataChanged();
+        }
+
+        double maximum(int column) {
+            return column == 4 ? speedupMaximum : maximum;
         }
 
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return HEADERS.length; }
         @Override public String getColumnName(int column) { return HEADERS[column]; }
         @Override public Class<?> getColumnClass(int column) {
-            return column == 0 ? String.class : column == 3 ? Double.class : Integer.class;
+            return column == 0 ? String.class : column >= 3 ? Double.class : Integer.class;
         }
 
         @Override public Object getValueAt(int index, int column) {
@@ -62,6 +74,7 @@ final class CpuBenchmarkTable extends JTable {
                 case 1 -> row.series().workers();
                 case 2 -> row.series().elapsedNanos().size();
                 case 3 -> row.medianNanos() / 1_000_000.0;
+                case 4 -> row.speedup().isPresent() ? row.speedup().getAsDouble() : null;
                 default -> throw new IndexOutOfBoundsException(column);
             };
         }
