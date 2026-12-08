@@ -26,13 +26,14 @@ with verification against local simulations and expected totals.
 
 ## Purpose
 
-BatchSimulation distributes a fixed workload of 12 independent
-CyberShield simulations across a selectable number of ranks.
+BatchSimulation distributes independent CyberShield simulations across a
+selectable number of ranks.
 
 The same tasks are executed regardless of rank count, allowing
 correctness comparisons across different allocations.
 
-This version accepts 1 to 12 ranks and no application arguments.
+The launcher accepts 1 to 12 ranks. Run with no application arguments for
+the default workload, or pass the three workload values shown above.
 
 ## Workload
 
@@ -94,7 +95,7 @@ rank counts cause all ranks to proceed to finalization.
 
 ### Scatterv
 
-Rank 0 creates task IDs from 0 through 11.
+Rank 0 creates zero-based IDs for the configured number of tasks.
 
 Scatterv distributes different numbers of task IDs to different
 ranks using task-count and displacement arrays.
@@ -116,8 +117,14 @@ The result displacement is twice its task displacement.
 Gatherv collects the pairs at rank 0 in their assigned buffer
 positions.
 
-Task IDs are zero-based internally. The output displays task
-numbers from 1 through 12.
+The output displays one-based task numbers.
+
+### Reduce
+
+Each rank adds its task totals and contributes one integer to `Reduce` with
+`MPI.SUM`. Idle ranks contribute zero. Rank 0 checks the reduced sum against
+the sum of independent sequential references. The sum covers independent
+simulations and can count the same computer ID in several scenarios.
 
 ## Verification
 
@@ -179,13 +186,15 @@ Observed allocation:
 
 All 12 tasks passed verification, including the uneven allocation.
 
-## Observed Completion Messages
+## Completion Messages
 
-Both verified runs printed:
+The default batch now reports the reduced total:
 
 ```text
+Compromised total across all tasks: 604
+
 All 12 batch results match local and expected totals.
-Collectives: Broadcast, Scatterv, Gatherv.
+Collectives: Broadcast, Scatterv, Gatherv, Reduce.
 Execution mode: local multicore; no speedup measured.
 ```
 
@@ -223,3 +232,15 @@ Figure 2: Five ranks receive 3, 3, 2, 2, and 2 tasks respectively.
 All 12 gathered results match local simulations and expected totals.
 This verifies uneven task allocation using Scatterv and Gatherv
 in local multicore mode.
+
+## Local MPJ regression
+
+After building, run the bounded MPJ suite from Windows PowerShell 5.1.
+
+```powershell
+& ./scripts/test-mpj.ps1
+```
+
+The suite exercises rank validation, blocking and non-blocking point-to-point,
+zero-step collective execution, uneven batches, idle ranks, and rejection of
+invalid workloads. The default timeout is 30 seconds for each invocation.
