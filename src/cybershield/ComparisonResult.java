@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 record ComparisonResult(ComparisonMode mode, ComparisonWorkload workload, List<Task> tasks,
-                        Map<ComparisonTiming, Duration> timings, int parallelism) {
+                        Map<ComparisonTiming, Duration> timings, int parallelism, boolean engineStatesVerified) {
     record Task(CpuWorkload.Defence defence, int compromised, List<CpuExecutionResult.NodeState> finalStates) {
         Task {
             Objects.requireNonNull(defence);
