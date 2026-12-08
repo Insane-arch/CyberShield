@@ -26,12 +26,48 @@ public final class LocalApplicationChecks {
     private LocalApplicationChecks() {}
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--missing-mpi")) {
+            expectMissingMpi();
+            return;
+        }
+        missingDependencies();
         window();
         history();
         if (args.length > 0) {
             distributed(Path.of(args[0]));
         }
         System.out.println("Local desktop checks passed.");
+    }
+
+    private static void missingDependencies() throws Exception {
+        var childBuilder = new ProcessBuilder(DistributedPrograms.javaExecutable().toString(), "-cp", System.getProperty("java.class.path"),
+                LocalApplicationChecks.class.getName(), "--missing-mpi").redirectErrorStream(true);
+        childBuilder.environment().remove("MPJ_HOME");
+        var child = childBuilder.start();
+        try {
+            require(child.waitFor(10, java.util.concurrent.TimeUnit.SECONDS), "MPJ dependency check completed");
+            String diagnostic = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            require(child.exitValue() == 0 && diagnostic.contains("Set MPJ_HOME"), "Missing MPJ guidance");
+        } finally {
+            child.destroyForcibly();
+        }
+        var absent = Files.createTempDirectory("cybershield-missing-worker-classes-");
+        var config = new DistributedConfiguration(absent, DistributedIntegrationChecks.reserveEndpoints(), 250, 250);
+        try {
+            new DistributedCoordinatorService().execute(config, null);
+            throw new AssertionError("Missing worker bytecode was accepted.");
+        } catch (IllegalArgumentException expected) {
+            require(expected.getMessage().contains("MultiWorkerCoordinator.class"), "Missing collaborator class guidance");
+        }
+    }
+
+    private static void expectMissingMpi() {
+        try {
+            MpjEnvironment.discover();
+            throw new AssertionError("Missing MPJ_HOME was accepted.");
+        } catch (IllegalArgumentException expected) {
+            System.out.println(expected.getMessage());
+        }
     }
 
     private static void window() throws Exception {

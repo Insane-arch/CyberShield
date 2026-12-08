@@ -340,7 +340,12 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 501 | Benchmark workspace verification | PREVIOUSLY SATISFIED | `60bbb90` | 220 | Reran the live CUDA benchmark workspace and its measured trial and summary CSV checks |
 | 502 | Local distributed workspace verification | COMPLETED | `2b95111` | 485 | Ran live loopback TCP and MPJ from the actual tab and checked three worker rows, twelve rank rows and their history records |
 | 503 | History and reports verification | COMPLETED | `e022af3` | 486 | Ran the real CPU dashboard, selected and filtered its saved record, reopened its storage and verified CSV and Markdown outputs |
-| 504–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 504 | Complete local workflow verification | COMPLETED | `0208d95` | 487 | Passed the full native runner with all execution modes, all six workspace tabs, distributed GUI, saved history and exports |
+| 505 | Boundary-condition testing | PREVIOUSLY SATISFIED | `8c83fb1` | 184 | Reran zero-step, minimum and maximum size, block boundaries and permitted rank endpoints in release suites |
+| 506 | Invalid input testing | PREVIOUSLY SATISFIED | `5d12882` | 450 | Reran malformed native settings, incompatible workloads, invalid worker ports and export destination checks |
+| 507 | Cancellation testing | PREVIOUSLY SATISFIED | `4f847d4` | 452 | Reran native interruption, CPU cancellation and comparison cancellation followed by successful restarts |
+| 508 | Timeout testing | PREVIOUSLY SATISFIED | `f3df630` | 168 | Reran real child timeout termination, timeout validation and successful recovery in the native process suite |
+| 509–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -353,4 +358,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 504, complete local workflow verification.
+Next: milestone 509, missing dependency testing.
