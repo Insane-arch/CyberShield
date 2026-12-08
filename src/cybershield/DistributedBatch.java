@@ -3,6 +3,7 @@ package cybershield;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -82,12 +83,26 @@ public final class DistributedBatch {
 
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
+    public enum Availability { UNOBSERVED, AVAILABLE, UNAVAILABLE }
+
     public record Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
             Integer compromisedCount, String error) {
     }
 
     public record WorkerStats(InetSocketAddress endpoint, int attempts, int completed,
-            long requestNanos, Status lastStatus) {
+            long requestNanos, Status lastStatus, Instant lastSuccessfulRequest) {
+        public WorkerStats(InetSocketAddress endpoint, int attempts, int completed, long requestNanos,
+                Status lastStatus) {
+            this(endpoint, attempts, completed, requestNanos, lastStatus, null);
+        }
+
+        /** Availability observed by the scheduler within this batch. */
+        public Availability availability() {
+            if (lastStatus == null) {
+                return Availability.UNOBSERVED;
+            }
+            return lastStatus == Status.COMPLETED ? Availability.AVAILABLE : Availability.UNAVAILABLE;
+        }
     }
 
     public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos) {
@@ -248,7 +263,8 @@ public final class DistributedBatch {
                 boolean completed = outcome.status() == Status.COMPLETED;
                 stats[worker] = new WorkerStats(previous.endpoint(), previous.attempts() + 1,
                         previous.completed() + (completed ? 1 : 0),
-                        previous.requestNanos() + outcome.nanos(), outcome.status());
+                        previous.requestNanos() + outcome.nanos(), outcome.status(),
+                        completed ? Instant.now() : previous.lastSuccessfulRequest());
                 Result result = new Result(task + 1, previous.endpoint(), attempts[task],
                         outcome.status(), outcome.count(), outcome.error());
 

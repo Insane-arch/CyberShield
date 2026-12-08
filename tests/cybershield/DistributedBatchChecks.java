@@ -195,6 +195,12 @@ public final class DistributedBatchChecks {
                     && result.endpoint().equals(healthy.endpoint()), "Task was not reassigned");
             check(report.workers().get(0).lastStatus() == DistributedBatch.Status.TRANSPORT_FAILURE,
                     "Disconnected endpoint was not recorded");
+            check(report.workers().get(0).availability() == DistributedBatch.Availability.UNAVAILABLE
+                    && report.workers().get(0).lastSuccessfulRequest() == null,
+                    "A failed endpoint must preserve its observed availability");
+            check(report.workers().get(1).availability() == DistributedBatch.Availability.AVAILABLE
+                    && report.workers().get(1).lastSuccessfulRequest() != null,
+                    "A worker with a verified response must keep its last successful request time");
             lost.verify();
             healthy.verify();
         }

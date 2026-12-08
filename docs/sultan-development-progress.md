@@ -78,6 +78,8 @@
 | 267, 273 | Worker capacity representation and weighted allocation | COMPLETED | `db7e20a` | Verified a 3:1 task split for configured capacity weights 2:1, with unchanged simulation totals. Pushed at 143 reachable commits, 118 Sultan author-email matches |
 | 274, 276 | Static assignment validation and regressions | COMPLETED | `532b3ad` | Zero capacity is rejected. A failed static assignment yielded one terminal failure and redistributed unstarted tasks without using a retry. Pushed at 144 reachable commits, 119 Sultan author-email matches |
 | 287, 291 | Completed-task imbalance and static/dynamic verification | COMPLETED | `42b232a` | All tested policies returned identical sequential totals. Static assignment showed zero completed-task spread and the delayed dynamic fixture showed a spread of two. Pushed at 145 reachable commits, 120 Sultan author-email matches |
+| 292 | Worker scheduling documentation | COMPLETED | `9f78ebc` | Documented weighted, static and dynamic policies, recovery and reporting. Pushed at 146 reachable commits, 121 Sultan author-email matches |
+| 295–296, 298 | Endpoint registration, status collection and diagnostics | PREVIOUSLY SATISFIED | `e708b72`, `c6a5b18` | Explicitly configured endpoints and immutable report records already carry the latest observed result and task diagnostics |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
