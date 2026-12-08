@@ -288,7 +288,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 449 | Performance winner indicators | COMPLETED | `8032067` | 449 | Compiled per-scope winners and ties and required two positive verified candidate times |
 | 450 | Comparable workload tests | COMPLETED | `5d12882` | 450 | Verified topology, fixed remote steps and repetition rules and rejected reference configurations with different work |
 | 451 | Metric calculation tests | COMPLETED | `5ac00f9` | 451 | Checked exact timing conversion, speedup, efficiency, zero durations, mismatches and verified ties |
-| 452–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 452 | Integration tests | COMPLETED | `4f847d4` | 452 | Passed Swing result, cancellation and restart checks plus all seven physical-local modes on the same 12 tasks |
+| 453–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–26 are complete. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -301,4 +302,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 452, integration tests.
+Next: milestone 453, actual local performance comparison.
