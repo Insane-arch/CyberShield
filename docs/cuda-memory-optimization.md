@@ -101,6 +101,12 @@ For the 129-computer full-propagation workload, the table shows 8.559700 ms befo
 
 The archived timings and their variation apply to the measured device, compiler, workloads and run order. Bars share a scale within a selected interval. Use the numeric values when moving between intervals.
 
+## Dashboard data flow
+
+Use **Select baseline profile** and **Select optimized profile** to compare a new pair. **Compare memory profiles** loads both raw measurement files in a background worker. [Profile validation](../src/cybershield/CudaMemoryProfilePair.java) checks the chain sizes, steps, block sizes, warm-ups, architecture and measured trial sequences. The [comparison service](../src/cybershield/CudaMemoryComparisonService.java) runs the same [PowerShell comparison script](../scripts/compare-cuda-memory.ps1) used to export the archive. It validates the resulting CSV before handing typed intervals to [the Swing table](../src/cybershield/CudaMemoryTimingTable.java).
+
+The Windows dashboard needs PowerShell to compare a new pair of raw profile files. Opening its archived comparison only requires the bundled CSV. Run `java -cp $classes cybershield.CudaMemoryDashboardChecks` to check malformed CSV handling and the reproducible comparison, then `java -cp $classes cybershield.CudaApplicationChecks memory` to exercise profile selection and the archive in the unified application. These checks use existing measurement files and can run without an active CUDA device.
+
 ## Repeated-run variation
 
 | Computers | Steps | Baseline GPU total range (ms) | Baseline population SD (ms) | Optimized GPU total range (ms) | Optimized population SD (ms) |
