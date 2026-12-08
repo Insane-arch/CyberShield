@@ -170,6 +170,27 @@ public final class CudaApplicationChecks {
                 require(button(sweep, "Export CSV bundle").isEnabled(), "export available for a completed sweep");
                 return null;
             });
+            var before = onEdt(() -> tableValues(namedTable(sweep, "CUDA block-size sweep results")));
+            Path directory = Files.createTempDirectory("CyberShield block-size workflow ");
+            try {
+                Path bundle = directory.resolve("exported sweep");
+                onEdt(() -> {
+                    sweep.exportBundle(bundle);
+                    return null;
+                });
+                await(() -> hasLabel(sweep, "CSV bundle exported."));
+                require(CudaBlockSweepCsv.readBundle(bundle).measuredTrials().size() == 4,
+                        "verified CSV bundle contains all measured trials");
+                onEdt(() -> {
+                    sweep.importBundle(bundle);
+                    return null;
+                });
+                await(() -> hasLabel(sweep, "CSV bundle imported."));
+                var after = onEdt(() -> tableValues(namedTable(sweep, "CUDA block-size sweep results")));
+                require(before.equals(after), "GUI results restored exactly after CSV round trip");
+            } finally {
+                cleanWorkspace(directory);
+            }
         } finally {
             onEdt(() -> {
                 window.dispose();
@@ -244,6 +265,18 @@ public final class CudaApplicationChecks {
         int index = tabs.indexOfTab(title);
         require(index >= 0, "missing tab " + title);
         return tabs.getComponentAt(index);
+    }
+
+    private static List<List<Object>> tableValues(JTable table) {
+        var rows = new java.util.ArrayList<List<Object>>();
+        for (int row = 0; row < table.getRowCount(); row++) {
+            var values = new java.util.ArrayList<Object>();
+            for (int column = 0; column < table.getColumnCount(); column++) {
+                values.add(table.getValueAt(row, column));
+            }
+            rows.add(List.copyOf(values));
+        }
+        return List.copyOf(rows);
     }
 
     private static JTable namedTable(Container parent, String name) {

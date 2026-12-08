@@ -134,7 +134,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 294 | Launch geometry comparison | COMPLETED | `2101d81` | 296 | Verified three blocks, 96 configured threads, 65 active threads and 31 unused positions in the table |
 | 295 | Best measured configuration indicators | COMPLETED | `c866545` | 297 | Verified separate and tied propagation and end-to-end GPU leaders in the results table |
 | 296 | CSV export and import | COMPLETED | `94f5864` | 298 | Imported the archived RTX 3060 bundle through Swing and verified 12 displayed configurations backed by 36 trials |
-| 297–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 297 | GUI integration tests | COMPLETED | `623a874` | 299 | Actual two-workload, two-block-size Swing sweep checked busy controls, availability and launch geometry |
+| 298–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -143,4 +144,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 297, GUI integration tests.
+Next: milestone 298, workflow verification.
