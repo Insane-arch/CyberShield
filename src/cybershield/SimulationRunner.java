@@ -119,7 +119,7 @@ public class SimulationRunner {
         String defence = args[3].toLowerCase(Locale.ROOT);
         var selectedDefence = CpuWorkload.Defence.fromArgument(defence);
         int workers = parseNumber(
-                args[4], "Workers", 1, Math.min(size, 32));
+                args[4], "Workers", 1, CpuWorkload.maximumWorkers(size));
 
         String runName = topology + "-n" + size
                 + "-s" + steps + "-" + defence + "-w" + workers;

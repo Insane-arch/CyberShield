@@ -47,9 +47,13 @@ record CpuWorkload(Topology topology, int computers, int steps, Defence defence,
         if (steps < 0 || steps > MAX_STEPS) {
             throw new IllegalArgumentException("Steps must be between 0 and 1000.");
         }
-        if (workers < 1) {
-            throw new IllegalArgumentException("At least one worker is required.");
+        if (workers < 1 || workers > maximumWorkers(computers)) {
+            throw new IllegalArgumentException("Workers must be between 1 and " + maximumWorkers(computers) + ".");
         }
+    }
+
+    static int maximumWorkers(int computers) {
+        return Math.min(computers, 32);
     }
 
     Network createNetwork() {
