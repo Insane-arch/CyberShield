@@ -21,6 +21,33 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void expectInvalid(Runnable build, String description) {
+        try {
+            build.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError("Accepted invalid configuration: " + description);
+    }
+
+    private static void testConfiguration() {
+        new DistributedBatch.Options(1, 1, 0);
+        new DistributedBatch.Options(1, 1, 5);
+        expectInvalid(() -> new DistributedBatch.Options(0, 1, 0), "zero connect timeout");
+        expectInvalid(() -> new DistributedBatch.Options(1, -1, 0), "negative read timeout");
+        expectInvalid(() -> new DistributedBatch.Options(1, 1, -1), "negative reassignments");
+        expectInvalid(() -> new DistributedBatch.Options(1, 1, 6), "above reassignment limit");
+
+        new DistributedBatch.Task(3, 0, NetworkFactory.NO_DEFENCE);
+        new DistributedBatch.Task(1000, 1000, NetworkFactory.PROTECTION);
+        expectInvalid(() -> new DistributedBatch.Task(2, 0, 0), "below minimum computers");
+        expectInvalid(() -> new DistributedBatch.Task(1001, 0, 0), "above maximum computers");
+        expectInvalid(() -> new DistributedBatch.Task(3, -1, 0), "negative steps");
+        expectInvalid(() -> new DistributedBatch.Task(3, 1001, 0), "above maximum steps");
+        expectInvalid(() -> new DistributedBatch.Task(3, 0, -1), "below minimum scenario");
+        expectInvalid(() -> new DistributedBatch.Task(3, 0, 3), "above maximum scenario");
+    }
+
     private static final class Worker implements AutoCloseable {
         private final ServerSocket server;
         private final FutureTask<Void> sessions;
@@ -166,6 +193,8 @@ public final class DistributedBatchChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        testConfiguration();
+        System.out.println("PASS: Execution options and task configuration bounds");
         List<DistributedBatch.Task> tasks = List.of(new DistributedBatch.Task(100, 99, 0),
                 new DistributedBatch.Task(3, 0, 1), new DistributedBatch.Task(5, 10, 2),
                 new DistributedBatch.Task(1000, 0, 0));
