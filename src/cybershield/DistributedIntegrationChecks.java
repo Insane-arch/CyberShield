@@ -85,7 +85,7 @@ public final class DistributedIntegrationChecks {
         }
     }
 
-    private static List<DistributedConfiguration.Endpoint> reserveEndpoints() throws IOException {
+    static List<DistributedConfiguration.Endpoint> reserveEndpoints() throws IOException {
         String host = "127.0.0.1";
         InetAddress loopback = InetAddress.getByName(host);
         try (var first = new ServerSocket(0, 1, loopback);
