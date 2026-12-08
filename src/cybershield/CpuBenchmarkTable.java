@@ -20,6 +20,7 @@ final class CpuBenchmarkTable extends JTable {
         getColumnModel().getColumn(3).setPreferredWidth(180);
         addChart(3, new Color(47, 91, 159), "%.6f");
         addChart(4, new Color(12, 125, 115), "%.4f×");
+        addChart(5, new Color(111, 72, 162), "%.2f%%");
     }
 
     void showResult(CpuBenchmarkResult result, CpuTimingSeries.Kind kind) {
@@ -44,20 +45,27 @@ final class CpuBenchmarkTable extends JTable {
     }
 
     private static final class TimingModel extends AbstractTableModel {
-        private static final String[] HEADERS = {"Execution mode", "Workers", "Trials", "Median (ms)", "Speedup"};
+        private static final String[] HEADERS = {"Execution mode", "Workers", "Trials", "Median (ms)", "Speedup", "Efficiency"};
         private List<CpuBenchmarkResult.Row> rows = List.of();
         private double maximum;
         private double speedupMaximum;
+        private double efficiencyMaximum;
 
         void update(List<CpuBenchmarkResult.Row> values) {
             rows = List.copyOf(values);
             maximum = rows.stream().mapToDouble(row -> row.medianNanos() / 1_000_000.0).max().orElse(0);
             speedupMaximum = Math.max(1, rows.stream().mapToDouble(row -> row.speedup().orElse(0)).max().orElse(0));
+            efficiencyMaximum = Math.max(100, rows.stream()
+                    .mapToDouble(row -> row.efficiencyPercent().orElse(0)).max().orElse(0));
             fireTableDataChanged();
         }
 
         double maximum(int column) {
-            return column == 4 ? speedupMaximum : maximum;
+            return switch (column) {
+                case 4 -> speedupMaximum;
+                case 5 -> efficiencyMaximum;
+                default -> maximum;
+            };
         }
 
         @Override public int getRowCount() { return rows.size(); }
@@ -75,6 +83,7 @@ final class CpuBenchmarkTable extends JTable {
                 case 2 -> row.series().elapsedNanos().size();
                 case 3 -> row.medianNanos() / 1_000_000.0;
                 case 4 -> row.speedup().isPresent() ? row.speedup().getAsDouble() : null;
+                case 5 -> row.efficiencyPercent().isPresent() ? row.efficiencyPercent().getAsDouble() : null;
                 default -> throw new IndexOutOfBoundsException(column);
             };
         }
