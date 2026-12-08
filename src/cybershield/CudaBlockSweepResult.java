@@ -8,6 +8,19 @@ import java.util.Objects;
 
 /** Completed sweeps contain exactly one ordered group of measured trials per planned case. */
 record CudaBlockSweepResult(CudaBlockSweepPlan plan, List<CudaBenchmarkTrial> measuredTrials) {
+    record LaunchGeometry(int configurationId, CudaSimulationConfig workload, int blocks,
+                          int configuredThreads, int activeThreads, int unusedThreads) {}
+
+    List<LaunchGeometry> launchGeometries() {
+        var launches = new ArrayList<LaunchGeometry>(plan.workloads().size());
+        for (int index = 0; index < plan.workloads().size(); index++) {
+            var workload = plan.workloads().get(index);
+            launches.add(new LaunchGeometry(index + 1, workload, workload.gpuBlocks(),
+                    workload.configuredThreads(), workload.activeThreads(), workload.unusedThreads()));
+        }
+        return List.copyOf(launches);
+    }
+
     List<CudaBenchmarkSummary> summaries() {
         var summaries = new ArrayList<CudaBenchmarkSummary>(plan.workloads().size());
         for (int index = 0; index < plan.workloads().size(); index++) {

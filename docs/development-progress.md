@@ -107,7 +107,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 267 | Failure handling | COMPLETED | `571e5f7` | 269 | Injected a native failure and interruption to verify case context and no subsequent launch |
 | 268 | Correctness validation | COMPLETED | `3310cbe` | 270 | Live cross-block outcomes matched and a deliberately contradictory result was rejected |
 | 269 | Block-size result model | COMPLETED | `13ac7fc` | 271 | Verified a native result retained its plan and rejected incomplete trial sets |
-| 270–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 270 | Statistical analysis | COMPLETED | `f192674` | 272 | Verified median, mean, population deviation, speedup and warm-up metadata by hand-computable fixture |
+| 271–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -116,4 +117,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 270, statistical analysis.
+Next: milestone 271, launch geometry comparison.
