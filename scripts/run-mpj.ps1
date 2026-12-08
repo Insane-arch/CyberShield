@@ -164,13 +164,44 @@ try {
 
     Write-Host ""
 
+    # MPJ Express 0.44 can return 0 when a rank throws an exception.
+    $requiredOutput = switch ($Program) {
+        RankDemo {
+            for ($rank = 0; $rank -lt $Ranks; $rank++) {
+                "Hello from rank $rank of $Ranks"
+            }
+        }
+        PointToPointDemo { "PASS: Worker result matches local and expected totals." }
+        MultiRankSimulation { "All 3 MPJ worker results match local and expected totals." }
+        CollectiveSimulation { "All 3 gathered results match local and expected totals." }
+        BatchSimulation { "All 12 batch results match local and expected totals." }
+        BatchSpeedupBenchmark {
+            "All 12 task totals passed verification*"
+            "CSV EXPORT PASS"
+        }
+    }
+    $observedOutput = [System.Collections.Generic.HashSet[string]]::new()
+    $rankFailed = $false
     Push-Location $projectRoot
 
     try {
-        & $javaCommand.Source @javaArguments
+        $ErrorActionPreference = "Continue"
+        & $javaCommand.Source @javaArguments 2>&1 | ForEach-Object {
+            $line = $_.ToString().Trim()
+            Write-Host $_
+            foreach ($marker in $requiredOutput) {
+                if ($line -like $marker) {
+                    [void]$observedOutput.Add($marker)
+                }
+            }
+            if ($line -match 'InvocationTargetException|^Caused by:|^Exception in thread') {
+                $rankFailed = $true
+            }
+        }
         $runExitCode = $LASTEXITCODE
     } finally {
         Pop-Location
+        $ErrorActionPreference = "Stop"
     }
 
     if ($runExitCode -ne 0) {
@@ -178,9 +209,12 @@ try {
         exit $runExitCode
     }
 
+    if ($rankFailed -or $observedOutput.Count -ne @($requiredOutput).Count) {
+        throw "$Program did not report verified completion for this launch. Review the MPJ output above."
+    }
+
     Write-Host ""
-    Write-Host "MPJ launcher exited with code 0."
-    Write-Host "Check the application's output for simulation verification."
+    Write-Host "MPJ launcher exited with code 0. Verified completion reported by $Program."
     exit 0
 } catch {
     Write-Host "LAUNCH FAILED: $($_.Exception.Message)"

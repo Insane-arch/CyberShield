@@ -189,12 +189,16 @@ The launcher does not independently inspect the exported CSV.
 
 - Launcher validation failures return 1.
 - Nonzero Java process exit codes are passed through.
-- A Java process exit code of 0 is reported as 0.
+- Exit code 0 requires a successful Java exit and the program's expected
+  verification output. The rank demo must report each requested rank and the
+  benchmark must report both result verification and CSV export.
+- MPJ Express 0.44 can return 0 when a rank throws an exception. The launcher
+  returns 1 when it detects a rank exception or expected output is missing.
 
 Parameter-binding errors can occur before the script body executes.
 
-Exit code 0 alone does not prove simulation correctness or successful
-CSV export. Read the application's verification and export messages.
+The launcher checks the application's output for completion. To verify the
+benchmark data itself, inspect the generated CSV.
 
 ## Execution Scope
 
