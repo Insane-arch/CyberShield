@@ -16,6 +16,18 @@ record CudaBlockTimingComparison(Chain chain, List<CudaBenchmarkSummary> rankedB
         }
     }
 
+    List<Integer> fastestGpuTotalBlocks() {
+        double best = rankedByGpuTotal.get(0).gpuTotal().median();
+        return rankedByGpuTotal.stream().filter(summary -> Double.compare(summary.gpuTotal().median(), best) == 0)
+                .map(summary -> summary.workload().blockSize()).toList();
+    }
+
+    List<Integer> fastestGpuPropagationBlocks() {
+        double best = rankedByGpuTotal.stream().mapToDouble(summary -> summary.gpuSpread().median()).min().orElseThrow();
+        return rankedByGpuTotal.stream().filter(summary -> Double.compare(summary.gpuSpread().median(), best) == 0)
+                .map(summary -> summary.workload().blockSize()).sorted().toList();
+    }
+
     static List<CudaBlockTimingComparison> group(List<CudaBenchmarkSummary> summaries) {
         var groups = new LinkedHashMap<Chain, List<CudaBenchmarkSummary>>();
         for (var summary : summaries) {
