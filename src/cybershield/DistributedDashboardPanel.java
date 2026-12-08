@@ -7,14 +7,22 @@ import java.awt.Insets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 
 final class DistributedDashboardPanel extends JPanel {
+    private final JButton run = new JButton("Run distributed comparison");
+    private final JButton cancel = new JButton("Cancel run");
+    private final JTextArea output = new JTextArea(12, 65);
+    private Thread active;
     private final JPanel configuration = new JPanel(new GridBagLayout());
     private final JCheckBox localWorkers = new JCheckBox("Launch three local loopback workers for this run");
     private final JLabel status = new JLabel("Workers have not been contacted.");
@@ -52,7 +60,63 @@ final class DistributedDashboardPanel extends JPanel {
         configuration.add(localWorkers, workerOptions);
         add(configuration, BorderLayout.NORTH);
         status.getAccessibleContext().setAccessibleName("Distributed execution status");
-        add(status, BorderLayout.SOUTH);
+        JPanel actions = new JPanel();
+        actions.add(run);
+        actions.add(cancel);
+        actions.add(status);
+        add(actions, BorderLayout.SOUTH);
+        output.setEditable(false);
+        output.getAccessibleContext().setAccessibleName("Coordinator output");
+        add(new JScrollPane(output), BorderLayout.CENTER);
+        cancel.setEnabled(false);
+        run.addActionListener(event -> start());
+        cancel.addActionListener(event -> {
+            if (active != null) {
+                cancel.setEnabled(false);
+                status.setText("Cancelling distributed run…");
+                active.interrupt();
+            }
+        });
+    }
+
+    private void start() {
+        final DistributedConfiguration selected;
+        try {
+            selected = selectedConfiguration();
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
+            return;
+        }
+        boolean manageWorkers = localWorkers.isSelected();
+        output.setText("");
+        status.setText("Contacting the configured workers…");
+        run.setEnabled(false);
+        cancel.setEnabled(true);
+        active = Thread.ofVirtual().start(() -> {
+            String message;
+            try {
+                var coordinator = new DistributedCoordinatorService();
+                java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
+                if (manageWorkers) {
+                    coordinator.executeWithLoopbackWorkers(selected, stream);
+                } else {
+                    coordinator.execute(selected, stream);
+                }
+                message = "Coordinator completed.";
+            } catch (InterruptedException failure) {
+                message = "Distributed run cancelled.";
+                Thread.currentThread().interrupt();
+            } catch (java.io.IOException | IllegalArgumentException failure) {
+                message = failure.getMessage();
+            }
+            String completion = message;
+            SwingUtilities.invokeLater(() -> {
+                status.setText(completion);
+                active = null;
+                run.setEnabled(true);
+                cancel.setEnabled(false);
+            });
+        });
     }
 
     private void addField(JLabel label, java.awt.Component control, int row, int column) {
