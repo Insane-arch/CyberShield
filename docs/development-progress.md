@@ -316,7 +316,15 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 477 | Export tests | COMPLETED | `a69b9ea` | 477 | Passed CSV checks for actual field positions, units, workload, counts and safe preservation of prior exports |
 | 478 | Report generation tests | COMPLETED | `fc0e87c` | 478 | Passed saved-settings escaping, exact simulation row, human timing units and omitted-section checks |
 | 479 | Integration verification | COMPLETED | `10c16fe` | 479 | Compiled real workspace capture for CUDA simulations, benchmarks and sweeps, TCP and MPI and passed history and comparison checks |
-| 480–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 480 | Technical reporting documentation | COMPLETED | `eb1d312` | 480 | Checked history workspace labels, result coverage, storage path, file validation and tests against the implemented workflows |
+| 481 | Native process tests | PREVIOUSLY SATISFIED | `f3df630` | 168 | Existing native process suite passed all 22 cases including live CUDA and device information |
+| 482 | Environment detection tests | PREVIOUSLY SATISFIED | `8b66fed` | 173 | Existing environment suite passed all 30 cases in the isolated fixture |
+| 483 | GPU information tests | PREVIOUSLY SATISFIED | `a4e8e45` | 178 | Existing 30 device-information assertions passed with a real RTX 3060 reading |
+| 484 | Configuration tests | PREVIOUSLY SATISFIED | `8c83fb1` | 184 | Reran five CUDA configuration groups and the comparable-workload checks |
+| 485 | CUDA parsing tests | PREVIOUSLY SATISFIED | `a99d5bb` | 191 | Reran 18 parser assertions and parsed two fresh RTX 3060 outputs |
+| 486 | CPU parallel tests | PREVIOUSLY SATISFIED | `9bd71e8` | 386 | Reran CPU execution and all five schedulers across two worker counts and nine scenarios |
+| 487 | CSV tests | PREVIOUSLY SATISFIED | `a69b9ea` | 477 | Reran CUDA trial and summary CSV checks and all history CSV exports |
+| 488–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -329,4 +337,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 480, technical reporting documentation.
+Next: milestone 488, combined Java regression verification.

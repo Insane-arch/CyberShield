@@ -1,7 +1,17 @@
 [CmdletBinding()]
-param([switch]$Native)
+param(
+    [switch]$Native,
+    [string]$CollaboratorClasses,
+    [switch]$Mpi
+)
 
 $ErrorActionPreference = 'Stop'
+if ($Mpi -and [string]::IsNullOrWhiteSpace($CollaboratorClasses)) {
+    throw 'Supply -CollaboratorClasses when using -Mpi.'
+}
+if ($CollaboratorClasses) {
+    $CollaboratorClasses = (Resolve-Path -LiteralPath $CollaboratorClasses).ProviderPath
+}
 $root = Split-Path -Parent $PSScriptRoot
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $classes = Join-Path $tempRoot ('CyberShield-application-' + [guid]::NewGuid().ToString('N'))
@@ -21,7 +31,7 @@ try {
     $null = New-Item -ItemType Directory -Path $classes
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'src/cybershield') -Filter '*.java' -File |
         ForEach-Object FullName)
-    & javac -encoding UTF-8 -d $classes @sources
+    & javac --release 21 -encoding UTF-8 -d $classes @sources
     if ($LASTEXITCODE -ne 0) {
         throw "Java compilation failed with exit code $LASTEXITCODE."
     }
@@ -29,6 +39,18 @@ try {
     Invoke-Check SimulationChecks
     Invoke-Check CpuSchedulingChecks
     Invoke-Check CpuExecutionChecks
+    Invoke-Check ComparisonChecks
+    Invoke-Check HistoryReportingChecks
+    if ($Native -and $Mpi) {
+        Invoke-Check ComparisonIntegrationChecks -Options @($root, $CollaboratorClasses)
+    } else {
+        Invoke-Check ComparisonIntegrationChecks
+    }
+    if ($CollaboratorClasses) {
+        $distributedOptions = @($CollaboratorClasses)
+        if ($Mpi) { $distributedOptions += '--mpi' }
+        Invoke-Check DistributedIntegrationChecks -Options $distributedOptions
+    }
     Invoke-Check CudaSimulationConfigChecks
     Invoke-Check CudaSimulationOutputChecks
     Invoke-Check CudaBlockSweepChecks
