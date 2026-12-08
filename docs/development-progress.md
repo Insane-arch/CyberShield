@@ -40,9 +40,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 200 | GPU block size selection | COMPLETED | `3cbe150` | 201 | Swing probe verified six selections and recalculated geometry at a block boundary |
 | 201 | Run and cancel controls | COMPLETED | `221092d` | 202 | Swing probe ran the native action, cancelled and verified restored controls |
 | 202 | Execution status and progress feedback | COMPLETED | `add6337` | 203 | Swing probe verified indeterminate progress, native output and completed status |
-| 203–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 203 | GUI simulation result presentation model | COMPLETED | `82af0da` | 204 | Mapped the native four-scenario result into immutable labeled rows |
+| 204–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 203, GUI simulation result presentation model.
+Next: milestone 204, scenario result table.
