@@ -4,6 +4,14 @@ import java.io.IOException;
 import java.time.Duration;
 
 record DistributedComparison(DistributedResult result, Duration localCompute) {
+    java.util.Map<String, Integer> tasksByExecutor() {
+        var counts = new java.util.LinkedHashMap<String, Integer>();
+        for (var task : result.tasks()) {
+            counts.merge(task.executor(), 1, Integer::sum);
+        }
+        return java.util.Collections.unmodifiableMap(counts);
+    }
+
     java.util.OptionalDouble speedup() {
         if (localCompute.isZero() || result.elapsed().isZero()) {
             return java.util.OptionalDouble.empty();

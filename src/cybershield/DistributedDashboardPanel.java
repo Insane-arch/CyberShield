@@ -158,6 +158,11 @@ final class DistributedDashboardPanel extends JPanel {
                     populate(mpi ? mpiRows : workerRows, verified.result());
                     results.setSelectedIndex(mpi ? 2 : 1);
                 }
+                if (verified != null) {
+                    timing.getAccessibleContext().setAccessibleDescription("Verified task allocation " + verified.tasksByExecutor());
+                } else {
+                    timing.getAccessibleContext().setAccessibleDescription(null);
+                }
                 if (verified == null) {
                     timing.setText("Timing requires a verified run.");
                 } else {
