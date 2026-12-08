@@ -29,6 +29,7 @@ try {
     Invoke-Check SimulationChecks
     Invoke-Check CudaSimulationConfigChecks
     Invoke-Check CudaSimulationOutputChecks
+    Invoke-Check CudaBlockSweepChecks
     $benchmarkSuites = @('CudaBenchmarkChecks', 'CudaBenchmarkTrialCsvChecks',
         'CudaBenchmarkSummaryChecks', 'CudaOptimizationChecks')
     if ($Native) {

@@ -1,6 +1,10 @@
 package cybershield;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
@@ -11,6 +15,7 @@ public final class CudaBlockSweepChecks {
     public static void main(String[] args) throws Exception {
         checkBoundaries();
         checkExecution();
+        checkCsvBundle();
         System.out.println("CUDA block-size sweep checks passed.");
     }
 
@@ -62,6 +67,37 @@ public final class CudaBlockSweepChecks {
         } catch (IOException expected) {
             require(expected.getMessage().contains("trial 1") && failedWorkloads.equals(List.of(first, first)),
                     "no later trial launched after an execution failure");
+        }
+    }
+
+    private static void checkCsvBundle() throws Exception {
+        Path directory = Files.createTempDirectory("CyberShield CSV (test) ");
+        try {
+            Path output = directory.resolve("measured results");
+            var result = new CudaBlockSweepService(CudaBlockSweepChecks::fixture).run(fixturePlan());
+            CudaBlockSweepCsv.writeBundle(output, result);
+            var trials = output.resolve(CudaBlockSweepCsv.TRIAL_FILE);
+            var summary = output.resolve(CudaBlockSweepCsv.SUMMARY_FILE);
+            require(CudaBenchmarkTrialCsv.read(trials).equals(result.measuredTrials()), "trial export round trip");
+            require(CudaBenchmarkSummaryCsv.read(summary).equals(result.summaries()), "summary export round trip");
+
+            try {
+                CudaBlockSweepCsv.writeBundle(output, result);
+                throw new AssertionError("Expected export collision.");
+            } catch (FileAlreadyExistsException expected) {
+                require(CudaBenchmarkTrialCsv.read(trials).equals(result.measuredTrials())
+                            && CudaBenchmarkSummaryCsv.read(summary).equals(result.summaries()),
+                        "an existing bundle remains readable and unchanged");
+                try (var siblings = Files.list(directory)) {
+                    require(siblings.toList().equals(List.of(output)), "temporary export directory removed");
+                }
+            }
+        } finally {
+            try (var children = Files.walk(directory)) {
+                for (Path path : children.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
         }
     }
 
