@@ -57,9 +57,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 217 | Benchmark configuration controls | COMPLETED | `dcb5bd4` | 218 | Swing verified benchmark defaults and exclusion while the CUDA workspace is busy |
 | 218 | Benchmark progress reporting | COMPLETED | `5b23bd7` | 219 | Fragmented output correctly advanced completed warm-ups and trials |
 | 219 | Benchmark integration tests | COMPLETED | `60bbb90` | 220 | RTX 3060 benchmark passed one warm-up, two measured trials, dual CSV validation and overwrite protection |
-| 220–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 220 | CSV reader | COMPLETED | `90f0dd9` | 221 | Verified BOM, escapes, embedded CRLF, trailing empty fields and malformed quotes |
+| 221–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 220, CSV reader.
+Next: milestone 221, benchmark trial data model.
