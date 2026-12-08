@@ -55,3 +55,10 @@ Assert-MpjRun -Name "Invalid rank range" -LauncherArguments "-Program RankDemo -
     -ShouldSucceed $false -ExpectedOutput @("Ranks")
 Assert-MpjRun -Name "Invalid rank count for point-to-point" -LauncherArguments "-Program PointToPointDemo -Ranks 3" `
     -ShouldSucceed $false -ExpectedOutput @("PointToPointDemo requires exactly 2 ranks.")
+
+$pointToPointResult = @("Returned task ID: 1", "Local total: 50", "Worker total: 50")
+Assert-MpjRun -Name "Blocking point-to-point" -LauncherArguments "-Program PointToPointDemo -Ranks 2" `
+    -ShouldSucceed $true -ExpectedOutput $pointToPointResult
+Assert-MpjRun -Name "Non-blocking point-to-point" `
+    -LauncherArguments "-Program PointToPointDemo -Ranks 2 -ProgramArguments '--non-blocking'" `
+    -ShouldSucceed $true -ExpectedOutput ($pointToPointResult + "Communication mode: non-blocking")
