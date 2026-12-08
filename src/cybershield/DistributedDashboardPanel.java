@@ -107,8 +107,8 @@ final class DistributedDashboardPanel extends JPanel {
             try {
                 java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
                 if (mpi) {
-                    new MpjExecutionService().execute(mpiConfig, stream);
-                    message = "MPI process completed. See the run output.";
+                    var result = new MpjExecutionService().execute(mpiConfig, stream);
+                    message = result.tasks().size() + " tasks verified across " + mpiConfig.ranks() + " local ranks.";
                 } else {
                     var coordinator = new DistributedCoordinatorService();
                     DistributedResult result = manageWorkers ? coordinator.executeWithLoopbackWorkers(selected, stream)
