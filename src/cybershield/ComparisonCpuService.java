@@ -10,6 +10,11 @@ final class ComparisonCpuService {
         return runBatch(workload, ComparisonMode.SEQUENTIAL_CPU, CpuBatchExecutionService.Schedule.SEQUENTIAL, 1);
     }
 
+    ComparisonResult multithreaded(ComparisonWorkload workload, int workers) throws InterruptedException {
+        return runBatch(workload, ComparisonMode.MULTITHREADED_CPU, CpuBatchExecutionService.Schedule.STATIC,
+                Math.min(workers, workload.tasks()));
+    }
+
     private ComparisonResult runBatch(ComparisonWorkload workload, ComparisonMode mode,
                                       CpuBatchExecutionService.Schedule schedule, int workers)
             throws InterruptedException {
