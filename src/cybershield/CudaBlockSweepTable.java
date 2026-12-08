@@ -1,8 +1,13 @@
 package cybershield;
 
+import java.awt.Color;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import javax.swing.JTable;
+import javax.swing.JProgressBar;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -40,16 +45,52 @@ final class CudaBlockSweepTable extends JTable {
         setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) ->
                 number.getTableCellRendererComponent(table, String.format(Locale.ROOT, "%.6g", value),
                         selected, focus, row, column));
+        addChart(Column.SPREAD, new Color(47, 91, 159), "%.6g");
+        addChart(Column.TOTAL, new Color(12, 125, 115), "%.6g");
     }
 
     void showSummaries(List<CudaBenchmarkSummary> summaries) {
-        sweepModel.summaries = List.copyOf(summaries);
-        sweepModel.fireTableDataChanged();
+        sweepModel.update(summaries);
+    }
+
+    private void addChart(Column column, Color color, String format) {
+        var bar = new JProgressBar(0, 1000);
+        bar.setForeground(color);
+        bar.setStringPainted(true);
+        getColumnModel().getColumn(column.ordinal()).setCellRenderer((table, value, selected, focus, row, index) -> {
+            int modelRow = table.convertRowIndexToModel(row);
+            double measurement = (double) value;
+            double maximum = sweepModel.maximum(column, modelRow);
+            bar.setValue(maximum == 0 ? 0 : (int) Math.round(1000 * (measurement / maximum)));
+            bar.setString(String.format(Locale.ROOT, format, measurement));
+            bar.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
+            return bar;
+        });
     }
 
     private static final class SweepTableModel extends AbstractTableModel {
         private static final Column[] COLUMNS = Column.values();
         private List<CudaBenchmarkSummary> summaries = List.of();
+        private final Map<CudaBlockTimingComparison.Chain, EnumMap<Column, Double>> scales = new HashMap<>();
+
+        void update(List<CudaBenchmarkSummary> values) {
+            summaries = List.copyOf(values);
+            scales.clear();
+            for (var value : summaries) {
+                var scale = scales.computeIfAbsent(chain(value), ignored -> new EnumMap<>(Column.class));
+                scale.merge(Column.SPREAD, value.gpuSpread().median(), Math::max);
+                scale.merge(Column.TOTAL, value.gpuTotal().median(), Math::max);
+            }
+            fireTableDataChanged();
+        }
+
+        double maximum(Column column, int row) {
+            return scales.get(chain(summaries.get(row))).get(column);
+        }
+
+        private static CudaBlockTimingComparison.Chain chain(CudaBenchmarkSummary summary) {
+            return new CudaBlockTimingComparison.Chain(summary.workload().computers(), summary.workload().steps());
+        }
 
         @Override public int getRowCount() { return summaries.size(); }
         @Override public int getColumnCount() { return COLUMNS.length; }
