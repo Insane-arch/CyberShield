@@ -165,7 +165,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 325 | Limitations and reproducibility documentation | COMPLETED | `00f5659` | 328 | Verified the memory experiment links, commands, matched settings and the observed download regression limitation |
 | 326 | Optimization result model | COMPLETED | `13d53dd` | 329 | Verified typed workload metadata, timing bounds, and signed median savings calculations |
 | 327 | Baseline data import | COMPLETED | `5f6f5e2` | 330 | Read four verified baseline workloads with seven measured trial identities each |
-| 328–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 328 | Optimized data import | COMPLETED | `dfd6696` | 331 | Imported the candidate profile alongside baseline and verified distinct recorded source fingerprints |
+| 329–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -176,4 +177,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 328, optimized data import.
+Next: milestone 329, dataset compatibility validation.
