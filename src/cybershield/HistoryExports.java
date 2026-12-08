@@ -17,6 +17,17 @@ final class HistoryExports {
         }
     }
 
+    static void benchmarkCsv(Writer writer, HistoryRecord record) throws IOException {
+        requireKind(record, HistoryRecord.Kind.BENCHMARK);
+        HistoryArchive.row(writer, "run_id", "completed_at_utc", "workspace", "execution", "mode", "timing_scope",
+                "scenario", "trial", "elapsed_ns", "parallelism", "speedup", "efficiency", "verification");
+        for (var row : record.benchmark().rows()) {
+            HistoryArchive.row(writer, record.id(), record.completedAt(), csvText(record.workspace()), csvText(record.execution()),
+                    csvText(row.mode()), csvText(row.scope()), csvText(row.scenario()), row.trial(), row.elapsedNanos(),
+                    row.parallelism(), row.speedup(), row.efficiency(), csvText(row.verification()));
+        }
+    }
+
     private static void requireKind(HistoryRecord record, HistoryRecord.Kind expected) {
         if (record.kind() != expected) {
             throw new IllegalArgumentException("Select a " + expected.name().toLowerCase(java.util.Locale.ROOT) + " run for this export.");
