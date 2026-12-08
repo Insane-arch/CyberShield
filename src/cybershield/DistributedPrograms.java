@@ -16,9 +16,12 @@ final class DistributedPrograms {
         if (!Files.isRegularFile(entry)) {
             throw new IllegalArgumentException("Build the collaborator branch and select its class directory. Missing " + entry);
         }
+        return List.of(javaExecutable().toString(), "-Dfile.encoding=UTF-8", "-cp", classpath.toString(), mainClass);
+    }
+
+    static Path javaExecutable() {
         Path bin = Path.of(System.getProperty("java.home"), "bin");
         Path windows = bin.resolve("java.exe");
-        Path java = Files.isRegularFile(windows) ? windows : bin.resolve("java");
-        return List.of(java.toString(), "-Dfile.encoding=UTF-8", "-cp", classpath.toString(), mainClass);
+        return Files.isRegularFile(windows) ? windows : bin.resolve("java");
     }
 }
