@@ -12,6 +12,8 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JProgressBar;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
@@ -28,6 +30,9 @@ final class CudaBlockSweepPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel sweep");
     private final JButton run = new JButton("Run block-size sweep");
     private final JProgressBar progress = new JProgressBar();
+    private final JPanel body = new JPanel(new BorderLayout(8, 0));
+    private final JTextArea errors = new JTextArea(4, 50);
+    private final JScrollPane errorView = new JScrollPane(errors);
     private final JLabel status = new JLabel("Block-size benchmark setup");
 
     private final ProjectPaths paths;
@@ -63,6 +68,11 @@ final class CudaBlockSweepPanel extends JPanel {
         header.add(controls);
         header.add(blockControls);
         add(header, BorderLayout.NORTH);
+        errors.setEditable(false);
+        errors.getAccessibleContext().setAccessibleName("Block-size benchmark failure details");
+        body.add(errorView, BorderLayout.SOUTH);
+        errorView.setVisible(false);
+        add(body, BorderLayout.CENTER);
         var footer = new JPanel(new BorderLayout(8, 0));
         footer.add(status, BorderLayout.CENTER);
         progress.setStringPainted(true);
@@ -81,6 +91,8 @@ final class CudaBlockSweepPanel extends JPanel {
             return;
         }
         cancelRequested = false;
+        errors.setText("");
+        errorView.setVisible(false);
         status.setText("Checking CUDA device and starting the sweep...");
         progress.setVisible(true);
         progress.setIndeterminate(true);
@@ -127,7 +139,10 @@ final class CudaBlockSweepPanel extends JPanel {
         } else if (failure == null) {
             status.setText(result.measuredTrials().size() + " measured trials completed.");
         } else {
-            status.setText(CudaFailureFeedback.summary(failure));
+            status.setText("Sweep failed. " + CudaFailureFeedback.summary(failure));
+            errors.setText(CudaFailureFeedback.detail(failure));
+            errors.setCaretPosition(0);
+            errorView.setVisible(true);
         }
         setAvailable(true);
         busy.accept(false);
