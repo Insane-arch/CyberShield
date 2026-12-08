@@ -68,7 +68,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 228 | Statistical results table | COMPLETED | `cd45840` | 229 | Verified selected timing metric, population standard deviation and winner in Swing |
 | 229 | Standard deviation visualization | COMPLETED | `3e08ba3` | 230 | Swing rendered numeric deviation and verified proportional bar scaling |
 | 230 | Benchmark comparison | COMPLETED | `8f9a020` | 231 | Verified median difference and ratio for matching workloads and rejected different network sizes |
-| 231–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 231 | Automated summary tests | COMPLETED | `96fef99` | 233 | Fixture validation plus four native statistics groups recalculated from three measured trials; CSV suite passed |
+| 232–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -77,4 +78,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 231, automated summary tests.
+Next: milestone 232, optimization comparison model.
