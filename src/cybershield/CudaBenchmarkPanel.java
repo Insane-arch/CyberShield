@@ -116,8 +116,8 @@ final class CudaBenchmarkPanel extends JPanel {
                     summaryPanel.openCsv(summaryCsv);
                     status.setText("Benchmark verified. Trial and summary CSV files were saved in out.");
                 } else {
-                    status.setText("CUDA benchmark failed.");
-                    output.append(System.lineSeparator() + failure.getMessage());
+                    status.setText(CudaFailureFeedback.summary(failure));
+                    output.append(System.lineSeparator() + CudaFailureFeedback.detail(failure));
                 }
                 busy.accept(false);
             });

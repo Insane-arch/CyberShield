@@ -134,11 +134,11 @@ final class CudaSimulationPanel extends JPanel {
                 status.setText(switch (controller.state()) {
                     case SUCCEEDED -> "CPU/GPU verification passed.";
                     case CANCELLED -> "CUDA simulation cancelled.";
-                    default -> "CUDA simulation failed. " + failure.getMessage();
+                    default -> CudaFailureFeedback.summary(failure);
                 });
                 if (failure != null && controller.state() == CudaExecutionController.State.FAILED) {
-                    output.append(System.lineSeparator() + failure.getMessage());
-                    status.setToolTipText(failure.getMessage());
+                    output.append(System.lineSeparator() + CudaFailureFeedback.detail(failure));
+                    status.setToolTipText(status.getText());
                 }
                 updateControls(true);
             });
