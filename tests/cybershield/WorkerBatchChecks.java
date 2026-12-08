@@ -79,7 +79,21 @@ public final class WorkerBatchChecks {
             var request = new DistributedBatch.Request(tasks, List.of(first.endpoint(), second.endpoint()),
                     new DistributedBatch.Options(1000, 1500, retries, 3));
             var callbacks = new ArrayList<Integer>();
-            var report = DistributedBatch.run(request, result -> callbacks.add(result.taskId()));
+            var diagnostics = new BatchDiagnostics(100);
+            var report = diagnostics.run(request, DistributedBatch.Scheduling.DYNAMIC,
+                    result -> callbacks.add(result.taskId()));
+            var snapshot = diagnostics.snapshot();
+            var events = snapshot.events();
+            check(snapshot.dropped() == 0 && events.getFirst().type() == BatchDiagnostics.Type.RUN_STARTED
+                    && events.getLast().type() == BatchDiagnostics.Type.RUN_FINISHED, "Missing run lifecycle");
+            check(snapshot.byWorker(2).stream().anyMatch(
+                    event -> event.type() == BatchDiagnostics.Type.SESSION_FINISHED), "Missing worker session events");
+            check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_FINISHED).count() == 6,
+                    "Expected one terminal diagnostic event per task");
+            check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.RETRY_QUEUED).count()
+                    == (remaining == 2 ? 1 : 0), "Retry event mismatch");
+            check(events.stream().anyMatch(event -> event.type() == BatchDiagnostics.Type.TASK_REASSIGNED
+                    && event.taskId() == 2 && event.worker() == 2) == (remaining == 2), "Reassignment event mismatch");
             var results = report.results();
             check(results.get(0).status() == DistributedBatch.Status.COMPLETED
                     && results.get(0).attempts() == 1 && results.get(0).endpoint().equals(first.endpoint()),
@@ -121,9 +135,10 @@ public final class WorkerBatchChecks {
             var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(20, 19, 3),
                     List.of((InetSocketAddress) server.getLocalSocketAddress()),
                     new DistributedBatch.Options(1000, 10000, 1, 3));
+            var diagnostics = new BatchDiagnostics(2);
             var cancelled = new FutureTask<Boolean>(() -> {
                 try {
-                    DistributedBatch.run(request, result -> {});
+                    diagnostics.run(request, DistributedBatch.Scheduling.DYNAMIC, result -> {});
                     return false;
                 } catch (InterruptedException expected) {
                     return true;
@@ -144,6 +159,26 @@ public final class WorkerBatchChecks {
                 thread.interrupt();
                 check(cancelled.get(3, TimeUnit.SECONDS) && input.read() == -1,
                         "Cancellation must close the in-flight session before the next task");
+                var snapshot = diagnostics.snapshot();
+                check(snapshot.dropped() > 0 && snapshot.events().size() == 2
+                        && snapshot.events().getLast().type() == BatchDiagnostics.Type.RUN_INTERRUPTED,
+                        "Cancellation or bounded diagnostic retention failed");
+                var directory = Files.createTempDirectory("cybershield-diagnostics-");
+                var csv = directory.resolve("events.csv");
+                try {
+                    snapshot.exportCsv(csv);
+                    check(Files.readAllLines(csv).size() == 3
+                            && Files.readString(csv).contains(snapshot.executionId().toString()), "Invalid trace CSV");
+                    try {
+                        snapshot.exportCsv(csv);
+                        throw new AssertionError("Diagnostic export overwrote existing CSV");
+                    } catch (java.nio.file.FileAlreadyExistsException expected) {
+                        check(Files.readAllLines(csv).size() == 3, "Overwriting altered original CSV");
+                    }
+                } finally {
+                    Files.deleteIfExists(csv);
+                    Files.delete(directory);
+                }
             } finally {
                 thread.interrupt();
             }

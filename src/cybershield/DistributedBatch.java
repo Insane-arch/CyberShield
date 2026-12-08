@@ -135,6 +135,11 @@ public final class DistributedBatch {
             }
             return lastStatus == Status.COMPLETED ? Availability.AVAILABLE : Availability.UNAVAILABLE;
         }
+
+        /** Completed tasks per second of cumulative measured request time. */
+        public double completionsPerRequestSecond() {
+            return requestNanos == 0 ? 0 : completed * 1_000_000_000.0 / requestNanos;
+        }
     }
 
     public record ExchangeTiming(long connectNanos, long requestWriteNanos, long responseReadNanos) {
@@ -229,7 +234,12 @@ public final class DistributedBatch {
     /** Runs the batch with the requested initial assignment policy. */
     public static Report run(Request batch, Scheduling scheduling, Consumer<Result> onResult)
             throws InterruptedException {
-        return run(batch, scheduling, null, onResult);
+        return run(batch, scheduling, null, onResult, null);
+    }
+
+    static Report runObserved(Request batch, Scheduling scheduling, Consumer<Result> onResult,
+            BatchDiagnostics diagnostics) throws InterruptedException {
+        return run(batch, scheduling, null, onResult, diagnostics);
     }
 
     /** Assigns contiguous blocks in proportion to the workers' configured weights. */
@@ -238,7 +248,7 @@ public final class DistributedBatch {
         List<WorkerCapacity> capacities = List.copyOf(workers);
         Request batch = new Request(tasks, capacities.stream().map(WorkerCapacity::endpoint).toList(), options);
         int[] counts = weightedTaskCounts(batch.tasks().size(), capacities);
-        return run(batch, Scheduling.CONTIGUOUS, counts, onResult);
+        return run(batch, Scheduling.CONTIGUOUS, counts, onResult, null);
     }
 
     private static int[] weightedTaskCounts(int taskCount, List<WorkerCapacity> capacities) {
@@ -262,7 +272,7 @@ public final class DistributedBatch {
     }
 
     private static Report run(Request batch, Scheduling scheduling, int[] weightedCounts,
-            Consumer<Result> onResult) throws InterruptedException {
+            Consumer<Result> onResult, BatchDiagnostics diagnostics) throws InterruptedException {
         List<Task> workload = batch.tasks();
         List<InetSocketAddress> workers = batch.endpoints();
         Options options = batch.options();
@@ -328,6 +338,17 @@ public final class DistributedBatch {
                     }
                     Socket socket = new Socket();
                     Active request = new Active(selected, worker, socket);
+                    if (diagnostics != null) {
+                        diagnostics.record(BatchDiagnostics.Type.SESSION_SELECTED, worker + 1, selected.getFirst() + 1,
+                                0, null, null, 0);
+                        for (int task : selected) {
+                            boolean reassigned = lastFailures[task] != null
+                                    && !workers.get(worker).equals(lastFailures[task].endpoint());
+                            diagnostics.record(reassigned ? BatchDiagnostics.Type.TASK_REASSIGNED
+                                            : BatchDiagnostics.Type.TASK_DISPATCHED,
+                                    worker + 1, task + 1, attempts[task] + 1, null, null, 0);
+                        }
+                    }
                     Future<SessionOutcome> future = completions.submit(() -> exchange(socket,
                             workers.get(worker), workload, request.tasks(), options));
                     active.put(future, request);
@@ -342,6 +363,12 @@ public final class DistributedBatch {
                 connections.add(session.connection());
                 List<Outcome> outcomes = session.outcomes();
                 int worker = request.workerIndex();
+                if (diagnostics != null) {
+                    var terminal = outcomes.getLast();
+                    diagnostics.record(BatchDiagnostics.Type.SESSION_FINISHED, worker + 1,
+                            request.tasks().getFirst() + 1, 0, terminal.status(), terminal.failureKind(),
+                            session.connection().elapsedNanos());
+                }
                 for (int index = 0; index < outcomes.size(); index++) {
                     Outcome outcome = outcomes.get(index);
                     int task = request.tasks().get(index);
@@ -359,8 +386,15 @@ public final class DistributedBatch {
                             && attempts[task] <= options.maxReassignments()) {
                         lastFailures[task] = result;
                         shared.addFirst(task);
+                        if (diagnostics != null) {
+                            diagnostics.record(BatchDiagnostics.Type.RETRY_QUEUED, worker + 1, result.taskId(),
+                                    result.attempts(), result.status(), result.failureKind(), outcome.nanos());
+                        }
                     } else {
                         results[task] = result;
+                        if (diagnostics != null) {
+                            diagnostics.taskFinished(result, worker + 1, outcome.nanos());
+                        }
                         onResult.accept(result);
                     }
                 }
@@ -386,6 +420,10 @@ public final class DistributedBatch {
                             "No worker remains available.", FailureKind.NO_WORKER);
                 }
                 results[task] = result;
+                if (diagnostics != null) {
+                    diagnostics.taskFinished(result, result.endpoint() == null ? 0 : workers.indexOf(result.endpoint()) + 1,
+                            0);
+                }
                 onResult.accept(result);
             }
             return new Report(Arrays.asList(results), Arrays.asList(stats), System.nanoTime() - start, history, connections);
