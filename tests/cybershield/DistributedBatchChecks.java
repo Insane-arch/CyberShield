@@ -1,0 +1,176 @@
+package cybershield;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+public final class DistributedBatchChecks {
+    private static final DistributedBatch.Options OPTIONS = new DistributedBatch.Options(1000, 2000, 1);
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
+    private static final class Worker implements AutoCloseable {
+        private final ServerSocket server;
+        private final FutureTask<Void> sessions;
+
+        Worker(int count, CountDownLatch release, boolean disconnect, boolean invalid) throws Exception {
+            server = new ServerSocket(0, 8, InetAddress.getLoopbackAddress());
+            server.setSoTimeout(5000);
+            sessions = new FutureTask<>(() -> {
+                for (int session = 0; session < count; session++) {
+                    try (Socket connection = server.accept()) {
+                        connection.setSoTimeout(5000);
+                        DataInputStream input = new DataInputStream(connection.getInputStream());
+                        check(input.readInt() == 1 && input.readInt() == 1, "Invalid wire task ID");
+                        int size = input.readInt();
+                        int steps = input.readInt();
+                        int scenario = input.readInt();
+                        check(release.await(5, TimeUnit.SECONDS), "Worker fixture did not receive a release");
+                        if (!disconnect) {
+                            ScenarioTask task = new ScenarioTask(NetworkFactory.createChainScenario(size, scenario), steps);
+                            task.run();
+                            DataOutputStream output = new DataOutputStream(connection.getOutputStream());
+                            output.writeInt(1);
+                            output.writeInt(invalid ? 0 : task.getCompromisedCount());
+                            output.flush();
+                        }
+                    }
+                }
+                return null;
+            });
+            Thread thread = new Thread(sessions, "batch-fixture");
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        InetSocketAddress endpoint() {
+            return (InetSocketAddress) server.getLocalSocketAddress();
+        }
+
+        void verify() throws Exception {
+            sessions.get(6, TimeUnit.SECONDS);
+        }
+
+        @Override
+        public void close() throws Exception {
+            server.close();
+        }
+    }
+
+    private static void testDynamicAllocation(List<DistributedBatch.Task> tasks) throws Exception {
+        CountDownLatch releaseSlow = new CountDownLatch(1);
+        CountDownLatch ready = new CountDownLatch(0);
+        try (Worker slow = new Worker(1, releaseSlow, false, false);
+                Worker fast = new Worker(3, ready, false, false)) {
+            List<Integer> progress = new ArrayList<>();
+            var report = DistributedBatch.run(tasks, List.of(slow.endpoint(), fast.endpoint()), OPTIONS, result -> {
+                progress.add(result.taskId());
+                if (result.taskId() == 4) {
+                    releaseSlow.countDown();
+                }
+            });
+            check(progress.equals(List.of(2, 3, 4, 1)), "Unexpected arrival order: " + progress);
+            check(report.results().stream().map(DistributedBatch.Result::taskId).toList().equals(List.of(1, 2, 3, 4)),
+                    "Results must retain input order");
+            check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
+                    .equals(List.of(100, 1, 2, 1)), "Wrong simulation totals");
+            check(report.workers().get(0).completed() == 1 && report.workers().get(1).completed() == 3,
+                    "Wrong worker allocation");
+            slow.verify();
+            fast.verify();
+        } finally {
+            releaseSlow.countDown();
+        }
+    }
+
+    private static void testReassignment(DistributedBatch.Task task) throws Exception {
+        CountDownLatch ready = new CountDownLatch(0);
+        try (Worker lost = new Worker(1, ready, true, false);
+                Worker healthy = new Worker(1, ready, false, false)) {
+            var report = DistributedBatch.run(List.of(task), List.of(lost.endpoint(), healthy.endpoint()),
+                    OPTIONS, result -> {});
+            var result = report.results().get(0);
+            check(result.status() == DistributedBatch.Status.COMPLETED && result.attempts() == 2
+                    && result.endpoint().equals(healthy.endpoint()), "Task was not reassigned");
+            check(report.workers().get(0).lastStatus() == DistributedBatch.Status.TRANSPORT_FAILURE,
+                    "Disconnected endpoint was not recorded");
+            lost.verify();
+            healthy.verify();
+        }
+    }
+
+    private static void testTerminalStates(List<DistributedBatch.Task> tasks) throws Exception {
+        CountDownLatch ready = new CountDownLatch(0);
+        try (Worker invalid = new Worker(1, ready, false, true)) {
+            var report = DistributedBatch.run(tasks, List.of(invalid.endpoint()), OPTIONS, result -> {});
+            check(report.results().get(0).status() == DistributedBatch.Status.INVALID_RESPONSE,
+                    "Wrong in-range response was accepted");
+            check(report.results().subList(1, tasks.size()).stream()
+                    .allMatch(result -> result.status() == DistributedBatch.Status.NO_WORKER),
+                    "Unassigned tasks were not accounted for");
+            invalid.verify();
+        }
+        try (Worker lost = new Worker(1, ready, true, false)) {
+            var report = DistributedBatch.run(tasks, List.of(lost.endpoint()), OPTIONS, result -> {});
+            check(report.results().get(0).status() == DistributedBatch.Status.TRANSPORT_FAILURE
+                    && report.results().get(0).attempts() == 1, "Exhausted task lost its failure details");
+            lost.verify();
+        }
+    }
+
+    private static void testInterruption(DistributedBatch.Task task) throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            server.setSoTimeout(5000);
+            var endpoint = (InetSocketAddress) server.getLocalSocketAddress();
+            FutureTask<Void> batch = new FutureTask<>(() -> {
+                try {
+                    DistributedBatch.run(List.of(task), List.of(endpoint),
+                            new DistributedBatch.Options(1000, 30000, 0), result -> {});
+                    throw new AssertionError("Interrupted batch returned normally");
+                } catch (InterruptedException expected) {
+                    return null;
+                }
+            });
+            Thread coordinator = new Thread(batch, "interrupted-batch");
+            coordinator.start();
+            try (Socket connection = server.accept()) {
+                connection.setSoTimeout(5000);
+                DataInputStream request = new DataInputStream(connection.getInputStream());
+                for (int field = 0; field < 5; field++) {
+                    request.readInt();
+                }
+                coordinator.interrupt();
+                check(request.read() == -1, "Cancelling did not close the worker connection");
+                batch.get(5, TimeUnit.SECONDS);
+            } finally {
+                coordinator.interrupt();
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        List<DistributedBatch.Task> tasks = List.of(new DistributedBatch.Task(100, 99, 0),
+                new DistributedBatch.Task(3, 0, 1), new DistributedBatch.Task(5, 10, 2),
+                new DistributedBatch.Task(1000, 0, 0));
+        testDynamicAllocation(tasks);
+        System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
+        testReassignment(tasks.get(0));
+        System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
+        testTerminalStates(tasks);
+        System.out.println("PASS: Invalid results, exhausted workers and accounting");
+        testInterruption(tasks.get(0));
+        System.out.println("PASS: Interruption closes in-flight connections");
+    }
+}

@@ -1,13 +1,8 @@
 package cybershield;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.net.SocketException;
-import java.net.SocketTimeoutException;
 
 // Project members:
 // Muhammad Hamza Naseer - 247121
@@ -170,115 +165,19 @@ public class MultiWorkerCoordinator {
         return endpoints;
     }
 
-    private static String endpointLabel(
-            InetSocketAddress endpoint) {
-
-        String host = endpoint.getHostString();
-
-        if (host.contains(":") && !host.startsWith("[")) {
-            host = "[" + host + "]";
-        }
-
-        return host + ":" + endpoint.getPort();
-    }
-
     static int executeWithRetry(InetSocketAddress endpoint, int size, int steps,
             int scenario, int connectTimeoutMs, int readTimeoutMs, int maxRetries)
             throws IOException {
         for (int attempt = 1; ; attempt++) {
-            try {
-                return executeRemote(endpoint, size, steps, scenario,
+            try (Socket connection = new Socket()) {
+                return WorkerExchange.execute(connection, endpoint, size, steps, scenario,
                         connectTimeoutMs, readTimeoutMs);
             } catch (IOException failure) {
-                if (attempt > maxRetries || !isTransportFailure(failure)) {
+                if (attempt > maxRetries || !WorkerExchange.isTransportFailure(failure)) {
                     throw failure;
                 }
                 System.err.printf("Retrying %s after attempt %d of %d failed: %s%n",
-                        endpointLabel(endpoint), attempt, maxRetries + 1, failure);
-            }
-        }
-    }
-
-    private static boolean isTransportFailure(IOException failure) {
-        return failure instanceof SocketException || failure instanceof EOFException
-                || failure.getCause() instanceof SocketTimeoutException;
-    }
-
-    private static int executeRemote(
-            InetSocketAddress endpoint,
-            int size,
-            int steps,
-            int scenario,
-            int connectTimeoutMs,
-            int readTimeoutMs) throws IOException {
-
-        try (Socket connection = new Socket()) {
-
-            try {
-                connection.connect(
-                        endpoint,
-                        connectTimeoutMs);
-
-            } catch (SocketTimeoutException exception) {
-
-                throw new IOException(
-                        "Connection timeout after "
-                        + connectTimeoutMs + " ms at "
-                        + endpointLabel(endpoint),
-                        exception);
-            }
-
-            connection.setSoTimeout(readTimeoutMs);
-
-            try (
-                    DataInputStream input =
-                            new DataInputStream(
-                                    connection.getInputStream());
-
-                    DataOutputStream output =
-                            new DataOutputStream(
-                                    connection.getOutputStream())
-            ) {
-
-                output.writeInt(1);
-                output.writeInt(1);
-                output.writeInt(size);
-                output.writeInt(steps);
-                output.writeInt(scenario);
-                output.flush();
-
-                final int returnedTaskId;
-                final int result;
-
-                try {
-
-                    returnedTaskId = input.readInt();
-                    result = input.readInt();
-
-                } catch (SocketTimeoutException exception) {
-
-                    throw new IOException(
-                            "Read timeout after "
-                            + readTimeoutMs + " ms at "
-                            + endpointLabel(endpoint),
-                            exception);
-                }
-
-                if (returnedTaskId != 1) {
-
-                    throw new IOException(
-                            "Unexpected task ID: "
-                            + returnedTaskId);
-                }
-
-                if (result < 0 || result > size) {
-
-                    throw new IOException(
-                            "Invalid compromised total: "
-                            + result);
-                }
-
-                return result;
+                        WorkerExchange.endpointLabel(endpoint), attempt, maxRetries + 1, failure);
             }
         }
     }
@@ -386,7 +285,7 @@ public class MultiWorkerCoordinator {
 
             System.out.println(
                     "Worker " + (index + 1) + ": "
-                    + endpointLabel(endpoints[index])
+                    + WorkerExchange.endpointLabel(endpoints[index])
                     + " -> " + names[index]);
         }
 
@@ -514,7 +413,7 @@ public class MultiWorkerCoordinator {
 
                 System.err.println(
                         "Worker at "
-                        + endpointLabel(endpoints[index])
+                        + WorkerExchange.endpointLabel(endpoints[index])
                         + " failed: "
                         + failures[index]);
             }
@@ -548,7 +447,7 @@ public class MultiWorkerCoordinator {
             System.out.printf(
                     "%-22s %-24s %8d %8d %7s%n",
                     names[index],
-                    endpointLabel(endpoints[index]),
+                    WorkerExchange.endpointLabel(endpoints[index]),
                     localResults[index],
                     remoteResults[index],
                     matches ? "YES" : "NO");
