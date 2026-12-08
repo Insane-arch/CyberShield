@@ -1,5 +1,15 @@
 # CPU parallelism dashboard
 
+## Run from Swing
+
+Launch CyberShield using the Java commands in [the application guide](cuda-application.md#launch-from-powershell). Open **CPU parallelism**. Set topology, computer count, propagation steps and defence. Choose **Sequential**, **Per-step data parallel** or **Pooled data parallel**. The simulation worker control applies to the parallel modes. **Run CPU simulation** executes the selected workload and **Cancel CPU run** waits for cooperative interruption before restoring the controls.
+
+**Simulation steps** shows the initial and per-step counts. **Final states** lists every node's state and defence flags. **Network diagram** shows the selected topology and final compromise pattern for small networks. The final-state table stays available for large networks.
+
+For **Run CPU benchmark**, enter a comma-separated list of worker counts and configure warm-ups and measured trials. The **Step benchmark** and **Scheduling benchmark** tabs keep their measurements separate. Scenario schedules use up to three workers for the three defence scenarios. Use **Export CPU benchmark CSV** to save all measured trials to a new file.
+
+Run `java -cp $classes cybershield.CpuExecutionChecks` and `java -cp $classes cybershield.CpuSchedulingChecks` for engine, scheduler, interruption and benchmark verification. Run `java -cp $classes cybershield.CudaApplicationChecks cpu` for the CPU dashboard integration test, including cancel, restart and CSV export.
+
 ## Parallel and distributed computing concepts
 
 The [execution adapter](../src/cybershield/CpuStepExecution.java) uses the existing target-oriented sequential engine, per-step data-parallel workers, and reusable worker pool. The data-parallel modes divide target indices among workers. A worker reads the current state and records pending changes for its target range. The step joins the workers before applying those changes, preserving the same meaning as the sequential simulation.

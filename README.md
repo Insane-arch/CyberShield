@@ -42,6 +42,7 @@ The Swing application implements local CPU and native CUDA simulation, CUDA benc
 
 ## Documentation
 
+- [CPU parallelism dashboard and measurements](docs/cpu-parallelism-dashboard.md)
 - [CUDA application build, usage, and verification](docs/cuda-application.md)
 - [CUDA performance timing](docs/cuda-performance-timing.md)
 - [CUDA block-size benchmark and measured results](docs/cuda-block-size-benchmark.md)
