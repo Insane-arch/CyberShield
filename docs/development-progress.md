@@ -27,9 +27,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 187 | CPU and GPU timing parsing | COMPLETED | `71bf861` | 188 | Full Java compile and all five timing rows parsed from a native run |
 | 188 | Combined simulation output parsing | COMPLETED | `5e09c90` | 189 | Full Java compile and structured native result verified |
 | 189 | Malformed and contradictory output validation | COMPLETED | `412bd0d` | 190 | Full Java compile and four corrupted native reports rejected |
-| 190–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 190 | Automated parsing regression tests | COMPLETED | `a99d5bb` | 191 | 18 fixture assertions, two RTX 3060 samples, and five existing Java suites passed |
+| 191–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 190, automated parsing regression tests.
+Next: milestone 191, native CUDA simulation execution service.

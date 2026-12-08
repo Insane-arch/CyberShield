@@ -1,0 +1,33 @@
+package cybershield;
+
+import java.io.IOException;
+import java.util.Objects;
+
+/** Runs one native CPU/CUDA comparison on a background thread supplied by the caller. */
+public final class CudaSimulationService {
+    private final CudaCommandBuilder commands;
+    private final NativeProcessExecutor executor = new NativeProcessExecutor();
+
+    public CudaSimulationService(ProjectPaths paths) {
+        commands = new CudaCommandBuilder(paths);
+    }
+
+    public CudaSimulationResult run(CudaSimulationConfig configuration)
+            throws IOException, InterruptedException {
+        Objects.requireNonNull(configuration);
+        if (!commands.isExecutableAvailable()) {
+            throw new IOException("Build the CUDA containment executable with scripts\\build-cuda.cmd.");
+        }
+        var output = executor.executeChecked(commands.build(configuration), commands.getWorkingDirectory());
+        CudaSimulationResult result;
+        try {
+            result = CudaSimulationOutputParser.parse(output.getStandardOutput());
+        } catch (IllegalArgumentException failure) {
+            throw new IOException("Cannot read CUDA simulation results. " + failure.getMessage(), failure);
+        }
+        if (!result.configuration().equals(configuration)) {
+            throw new IOException("CUDA reported a workload different from the requested configuration.");
+        }
+        return result;
+    }
+}
