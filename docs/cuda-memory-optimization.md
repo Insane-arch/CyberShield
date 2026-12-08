@@ -34,6 +34,16 @@ Across the original 129-computer zero-step scenarios, mean allocation took 0.154
 
 The reuse design charges allocation to the first scenario and release to the last. The combined GPU total therefore measures the whole sequence's allocation, transfers, propagation and cleanup. The resulting per-scenario totals carry these different lifetime costs.
 
+## Implemented changes
+
+- The four sequential scenarios share two device arrays and two host staging vectors. Each scenario re-uploads its initial state and downloads its complete result before either device array is reused.
+- The propagation kernel receives the two defence IDs as scalar indices. This removes the two original flag arrays and their uploads. The original sequential CPU reference retains its defence masks.
+- Binary GPU state uses one byte per computer. Its active and scratch buffers occupy two bytes per computer together. The host converts values through comparison with the integer CPU reference and independent expected-state vectors.
+- Threads use disjoint current and next buffers. The kernel reads its current state, checks permissible neighbours, and writes one result per active thread.
+- Device memory and event owners unwind on CUDA errors. Normal teardown attempts all releases before reporting the first error, and ownership is cleared when a release is attempted.
+
+The four-scenario run now makes two device allocations and two frees, with peak state payload of 20,000 bytes at 10,000 computers. It uploads one byte per computer per scenario and downloads one byte per computer per scenario. These are payload counts. Actual timings include CUDA runtime and host scheduling overhead. [Verified comparison export](benchmarks/cuda-memory-comparison.csv)
+
 ## Candidate correctness
 
 The original and optimized profiles both passed the four complete state comparisons at 129 and 1,000 computers, using zero steps and full propagation. The comparison matched all 16 workload/scenario pairs. For each pair, the executable compares the complete GPU state array with the sequential CPU outcome and independently calculated expected state. The optimized implementation reuses capacity, passes defence IDs to the kernel, and downloads one byte per simulated computer.
