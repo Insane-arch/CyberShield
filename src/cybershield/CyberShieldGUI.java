@@ -24,6 +24,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -147,7 +148,16 @@ public class CyberShieldGUI extends JFrame {
 
         JPanel root = new JPanel(new BorderLayout(12, 12));
         root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        setContentPane(root);
+        JTabbedPane workspaces = new JTabbedPane();
+        workspaces.addTab("Network simulation", root);
+        try {
+            workspaces.addTab("CUDA / GPU", new CudaSimulationPanel(ProjectPaths.discover()));
+        } catch (IllegalStateException unavailable) {
+            var message = new JLabel("Launch CyberShield from its project directory to use CUDA.");
+            message.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+            workspaces.addTab("CUDA / GPU", message);
+        }
+        setContentPane(workspaces);
 
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
         JLabel title = new JLabel("CyberShield");
