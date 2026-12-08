@@ -129,10 +129,8 @@ public class CoordinatorClient {
                 for (int index = 0; index < scenarios.length; index++) {
                     int taskId = index + 1;
 
-                    output.writeInt(taskId);
-                    output.writeInt(size);
-                    output.writeInt(steps);
-                    output.writeInt(scenarios[index]);
+                    var task = new DistributedBatch.Task(size, steps, scenarios[index]);
+                    new WorkerTaskMessage(taskId, task).writeTo(output);
                     output.flush();
 
                     // Read each response before sending the next task.

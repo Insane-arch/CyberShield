@@ -28,6 +28,7 @@
 | 121 | Result consistency regressions | COMPLETED | `d25a03a` | Sequential reference and worker totals match. Propagation and protection boundaries passed for odd and even chains. Pushed at 113 reachable commits, 88 Sultan author-email matches |
 | 122, 124 | Architecture dependency review and foundation verification | COMPLETED | `d25a03a` (verified source) | Fresh Java compilation, no MPI dependency for TCP. Real persistent loopback worker returned 100, 1 and 50 and logged three successful sessions before exiting with code 0 |
 | 123 | Architecture usage documentation | COMPLETED | `60a9ce0` | Recorded the dependency review and local reproduction commands. Pushed at 114 reachable commits, 89 Sultan author-email matches |
+| 125 | Structured worker task message | COMPLETED | `60287ca` | Real worker session suite passed 35 checks and the batch cases passed. Pushed at 115 reachable commits, 90 Sultan author-email matches |
 | 126–128 | Session-scoped task IDs, task count and workload bounds | PREVIOUSLY SATISFIED | `d5b66bd` | Worker enforces consecutive IDs and 1–100 tasks per session. Configuration and legacy worker suites passed |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |

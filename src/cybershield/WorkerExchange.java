@@ -40,10 +40,7 @@ final class WorkerExchange {
 
         // Each connection contains one task, whose wire ID is always one.
         output.writeInt(1);
-        output.writeInt(1);
-        output.writeInt(size);
-        output.writeInt(steps);
-        output.writeInt(scenario);
+        new WorkerTaskMessage(1, new DistributedBatch.Task(size, steps, scenario)).writeTo(output);
         output.flush();
 
         int returnedTaskId;
