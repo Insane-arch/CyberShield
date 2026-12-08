@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class CpuBenchmarkService {
+    private final CpuBatchExecutionService batch = new CpuBatchExecutionService();
     private final CpuExecutionService single = new CpuExecutionService();
 
     @FunctionalInterface
@@ -16,6 +17,33 @@ final class CpuBenchmarkService {
         var mode = CpuExecutionResult.Mode.SEQUENTIAL;
         var reference = single.run(workload, mode);
         return measureStep(plan.repetitions(), workload, mode, reference);
+    }
+
+    List<CpuTimingSeries> threadedTimings(CpuBenchmarkPlan plan) throws InterruptedException {
+        var workloads = plan.scenarioBatch();
+        var reference = batch.run(workloads, CpuBatchExecutionService.Schedule.SEQUENTIAL, 1);
+        return measureSchedule(plan, workloads, CpuBatchExecutionService.Schedule.STATIC, reference);
+    }
+
+    private List<CpuTimingSeries> measureSchedule(CpuBenchmarkPlan plan, List<CpuWorkload> workloads,
+            CpuBatchExecutionService.Schedule schedule, CpuBatchExecutionService.Result reference)
+            throws InterruptedException {
+        var series = new ArrayList<CpuTimingSeries>();
+        var counts = schedule == CpuBatchExecutionService.Schedule.SEQUENTIAL ? List.of(1)
+                : plan.repetitions().workerCounts().stream().map(workers -> Math.min(workers, workloads.size()))
+                        .distinct().toList();
+        for (int workers : counts) {
+            var measurements = repeat(plan.repetitions(), () -> {
+                var measured = batch.run(workloads, schedule, workers);
+                if (!measured.scenarios().equals(reference.scenarios())) {
+                    throw new IllegalStateException("CPU scheduling timing changed scenario outcomes.");
+                }
+                return measured.elapsedNanos();
+            });
+            series.add(new CpuTimingSeries(CpuTimingSeries.Kind.SCENARIO_BATCH, schedule.toString(),
+                    workers, measurements));
+        }
+        return List.copyOf(series);
     }
 
     private CpuTimingSeries measureStep(CpuBenchmarkConfig config, CpuWorkload workload,

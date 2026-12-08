@@ -6,7 +6,20 @@ import java.util.Comparator;
 import java.util.stream.IntStream;
 
 final class CpuBatchExecutionService {
-    enum Schedule { SEQUENTIAL, STATIC, DYNAMIC, PRODUCER_CONSUMER, FORK_JOIN }
+    enum Schedule {
+        SEQUENTIAL("Sequential"), STATIC("Static workers"), DYNAMIC("Dynamic queue"),
+        PRODUCER_CONSUMER("Producer-consumer"), FORK_JOIN("Fork/Join");
+
+        private final String label;
+
+        Schedule(String label) {
+            this.label = label;
+        }
+
+        @Override public String toString() {
+            return label;
+        }
+    }
 
     record ScenarioResult(CpuWorkload workload, int compromised, List<CpuExecutionResult.NodeState> states) {
         ScenarioResult {
