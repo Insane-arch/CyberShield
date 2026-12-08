@@ -66,6 +66,9 @@ Assert-MpjRun -Name "Non-blocking point-to-point" `
 Assert-MpjRun -Name "Fixed collective with zero steps" `
     -LauncherArguments "-Program CollectiveSimulation -Ranks 3 -ProgramArguments @(8,0)" `
     -ShouldSucceed $true -ExpectedOutput @("Steps per task: 0", "All 3 gathered results match local and expected totals.")
+Assert-MpjRun -Name "Balanced contiguous batch" -LauncherArguments "-Program BatchSimulation -Ranks 3" `
+    -ShouldSucceed $true -ExpectedOutput @("Task allocation policy: contiguous", "Rank 0: 4 tasks",
+        "Rank 1: 4 tasks", "Rank 2: 4 tasks", "Compromised total across all tasks: 604")
 Assert-MpjRun -Name "Uneven batch and reduced total" -LauncherArguments "-Program BatchSimulation -Ranks 5" `
     -ShouldSucceed $true -ExpectedOutput @("Rank 0: 3 tasks", "Rank 4: 2 tasks", "Compromised total across all tasks: 604")
 Assert-MpjRun -Name "Batch with idle ranks" `

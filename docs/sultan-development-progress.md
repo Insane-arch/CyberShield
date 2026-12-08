@@ -66,6 +66,8 @@
 | 243–245, 247–250 | Balanced/counted contiguous rank partitions, endpoint assignment, remainder and idle ranks | PREVIOUSLY SATISFIED | `8c138f0`, `e5750ce`, `c15d494` | Fixed workers receive their assigned scenarios. Balanced and uneven MPJ counts preserve all tasks; the launcher verified five ranks with two tasks |
 | 246 | Round-robin rank partitioning | COMPLETED | `b9aff3d` | Five ranks verified a 12-task round-robin workload with a reduced total of 52. The launcher rejected an invalid partition option. Pushed at 135 reachable commits, 110 Sultan author-email matches |
 | 251–256 | Batch requests, serialization, result collection | PREVIOUSLY SATISFIED | `d5b66bd`, `e5750ce`, `2a80b7f`, `eb0e17a` | Real TCP multi-task and MPI batch executions verify the wire and rank buffer formats |
+| 257–258 | Missing and duplicate MPI results | COMPLETED | `9845c2d` | One ID validation pass handles both failure cases before ordering results. The parser probe and local MPJ suite passed. Pushed at 136 reachable commits, 111 Sultan author-email matches |
+| 260–261 | Uneven allocation and small workloads | PREVIOUSLY SATISFIED | `c15d494` | Five-rank runs cover excess ranks and 12-task remainders; the three-rank fixed case covers zero steps |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
