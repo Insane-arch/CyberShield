@@ -71,6 +71,7 @@
 | 260–261 | Uneven allocation and small workloads | PREVIOUSLY SATISFIED | `c15d494` | Five-rank runs cover excess ranks and 12-task remainders; the three-rank fixed case covers zero steps |
 | 262 | MPI batch message regressions | COMPLETED | `076955c` | Source-level checks pass for workload order and incomplete, missing, duplicate, out-of-range and misplaced results. Pushed at 138 reachable commits, 113 Sultan author-email matches |
 | 263 | Workload consistency across allocation policies | COMPLETED | `147e7e3` | Contiguous and round-robin execution both reported 604 across the same 12 tasks. All 11 launcher cases passed. Pushed at 139 reachable commits, 114 Sultan author-email matches |
+| 264 | Messaging and partitioning documentation | COMPLETED | `a598905` | Documented both policies, MPI result ordering, and commands for launch and parser tests. Pushed at 140 reachable commits, 115 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

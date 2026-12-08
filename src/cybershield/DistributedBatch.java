@@ -68,6 +68,8 @@ public final class DistributedBatch {
         }
     }
 
+    public enum Scheduling { DYNAMIC, CONTIGUOUS }
+
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
     public record Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
@@ -114,20 +116,39 @@ public final class DistributedBatch {
 
     /** Delivers one progress result per finished task on the caller's thread. */
     public static Report run(Request batch, Consumer<Result> onResult) throws InterruptedException {
+        return run(batch, Scheduling.DYNAMIC, onResult);
+    }
+
+    /** Runs the batch with the requested initial assignment policy. */
+    public static Report run(Request batch, Scheduling scheduling, Consumer<Result> onResult)
+            throws InterruptedException {
         List<Task> workload = batch.tasks();
         List<InetSocketAddress> workers = batch.endpoints();
         Options options = batch.options();
+        Objects.requireNonNull(scheduling, "scheduling");
         Objects.requireNonNull(onResult, "onResult");
 
-        ArrayDeque<Integer> pending = new ArrayDeque<>();
-        for (int task = 0; task < workload.size(); task++) {
-            pending.addLast(task);
-        }
+        ArrayDeque<Integer> shared = new ArrayDeque<>();
+        List<ArrayDeque<Integer>> assignments = new ArrayList<>(workers.size());
         ArrayDeque<Integer> available = new ArrayDeque<>();
         WorkerStats[] stats = new WorkerStats[workers.size()];
         for (int worker = 0; worker < workers.size(); worker++) {
             available.addLast(worker);
+            assignments.add(new ArrayDeque<>());
             stats[worker] = new WorkerStats(workers.get(worker), 0, 0, 0, null);
+        }
+        if (scheduling == Scheduling.DYNAMIC) {
+            for (int task = 0; task < workload.size(); task++) {
+                shared.addLast(task);
+            }
+        } else {
+            int task = 0;
+            for (int worker = 0; worker < workers.size(); worker++) {
+                int count = workload.size() / workers.size() + (worker < workload.size() % workers.size() ? 1 : 0);
+                for (int index = 0; index < count; index++) {
+                    assignments.get(worker).addLast(task++);
+                }
+            }
         }
         Result[] results = new Result[workload.size()];
         Result[] lastFailures = new Result[workload.size()];
@@ -138,10 +159,19 @@ public final class DistributedBatch {
         long start = System.nanoTime();
 
         try {
-            while (!pending.isEmpty() || !active.isEmpty()) {
-                while (!pending.isEmpty() && !available.isEmpty()) {
-                    int task = pending.removeFirst();
+            while (true) {
+                int idleWorkers = available.size();
+                for (int index = 0; index < idleWorkers; index++) {
                     int worker = available.removeFirst();
+                    Integer next = shared.pollFirst();
+                    if (next == null) {
+                        next = assignments.get(worker).pollFirst();
+                    }
+                    if (next == null) {
+                        available.addLast(worker);
+                        continue;
+                    }
+                    int task = next;
                     Socket socket = new Socket();
                     Active request = new Active(task, worker, socket);
                     Future<Outcome> future = completions.submit(() -> exchange(socket,
@@ -168,18 +198,26 @@ public final class DistributedBatch {
 
                 if (completed) {
                     available.addLast(worker);
+                } else {
+                    // Move work that never started to the shared queue without charging a retry.
+                    ArrayDeque<Integer> abandoned = assignments.get(worker);
+                    shared.addAll(abandoned);
+                    abandoned.clear();
                 }
                 if (outcome.status() == Status.TRANSPORT_FAILURE
                         && attempts[task] <= options.maxReassignments()) {
                     lastFailures[task] = result;
-                    pending.addFirst(task);
+                    shared.addFirst(task);
                 } else {
                     results[task] = result;
                     onResult.accept(result);
                 }
             }
 
-            for (int task : pending) {
+            for (int task = 0; task < results.length; task++) {
+                if (results[task] != null) {
+                    continue;
+                }
                 Result result = lastFailures[task];
                 if (result == null) {
                     result = new Result(task + 1, null, 0, Status.NO_WORKER, null,
