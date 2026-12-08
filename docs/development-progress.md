@@ -262,7 +262,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 423 | Local MPI verification | COMPLETED | `52f1574` | 423 | MPJ Express 0.44 completed all 12 tasks at 1, 3, 5 and 12 local ranks. The parser rejected a failed task |
 | 424 | Distributed architecture and integration requirements documentation | COMPLETED | `5aeb94f` | 424 | Documented separate build, dashboard inputs, expected totals, local reports and the reserved physical check |
 | 425 | Shared workload configuration | COMPLETED | `85e1941` | 425 | Compiled ordered chain, ring and star scenarios with validated dimensions and one to four repetitions |
-| 426–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 426 | Common result representation | COMPLETED | `0ec6ea7` | 426 | Compiled result records that enforce task order and count bounds |
+| 427–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–26 are complete. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -275,4 +276,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 426, common result representation.
+Next: milestone 427, execution mode definitions.

@@ -3,7 +3,7 @@ package cybershield;
 import java.util.List;
 import java.util.Objects;
 
-record ComparisonResult(ComparisonWorkload workload, List<Task> tasks) {
+record ComparisonResult(ComparisonMode mode, ComparisonWorkload workload, List<Task> tasks) {
     record Task(CpuWorkload.Defence defence, int compromised, List<CpuExecutionResult.NodeState> finalStates) {
         Task {
             Objects.requireNonNull(defence);
@@ -12,6 +12,7 @@ record ComparisonResult(ComparisonWorkload workload, List<Task> tasks) {
     }
 
     ComparisonResult {
+        Objects.requireNonNull(mode);
         Objects.requireNonNull(workload);
         tasks = List.copyOf(tasks);
         if (tasks.size() != workload.tasks()) {
