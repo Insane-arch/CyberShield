@@ -15,6 +15,7 @@ public final class DistributedIntegrationChecks {
         }
         Path classes = Path.of(args[0]);
         runLoopback(classes);
+        verifyCoordinatorContract(classes);
         System.out.println("Distributed integration checks passed.");
     }
 
@@ -34,6 +35,30 @@ public final class DistributedIntegrationChecks {
             throw new AssertionError("Expected the managed workers to have stopped.");
         } catch (NativeProcessExecutor.NativeProcessException failure) {
             require(failure.getStandardError().contains("worker requests failed"), "Missing-worker diagnostics");
+        }
+    }
+
+    private static void verifyCoordinatorContract(Path classes) throws Exception {
+        var configuration = new DistributedConfiguration(classes, reserveEndpoints(), 1000, 2000);
+        var capture = new StringBuffer();
+        var service = new DistributedCoordinatorService();
+        var result = service.executeWithLoopbackWorkers(configuration, capture::append);
+        String output = capture.toString();
+        var valid = new NativeProcessResult(List.of("java"), output, "", 0, result.elapsed());
+        require(result.equals(DistributedCoordinatorService.parse(valid, configuration)), "Pinned coordinator output");
+        String worker = configuration.endpoints().getFirst().label();
+        String firstRow = output.lines().filter(line -> line.startsWith("No defence") && line.contains(worker))
+                .findFirst().orElseThrow();
+        for (String invalid : List.of(output.replace(firstRow, ""), output + "\n" + firstRow,
+                output.replace(firstRow, firstRow.replace("YES", "NO")),
+                output.replace(firstRow, firstRow.replace("100", "101")))) {
+            var process = new NativeProcessResult(List.of("java"), invalid, "", 0, result.elapsed());
+            try {
+                DistributedCoordinatorService.parse(process, configuration);
+                throw new AssertionError("Unverified coordinator row was accepted.");
+            } catch (IOException expected) {
+                require(expected.getMessage().contains(worker), "Endpoint identified in parser diagnostic");
+            }
         }
     }
 
