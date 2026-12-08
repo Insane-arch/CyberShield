@@ -192,3 +192,77 @@ one task per connection. Set the fourth `DistributedBatch.Options` argument,
 or set `-Dcybershield.connectionBatchSize` on the socket benchmark. Loopback
 trials verified identical results and used 12 versus 3 connections per trial.
 The new settings and failure behavior are in the [batch guide](distributed-batch.md).
+
+### Verified advanced build
+
+The extended build and tests passed locally at
+`21cbe6c8cfd54196e693a563aae16befaf0fc2e8` on December 9, 2026 PKT.
+Use a compatible JDK and MPJ Express 0.44 for the graph and independent MPI
+modes. Set `MPJ_HOME` to the installation before building. The core build
+also supports legacy TCP, opt-in framed TCP and independent task restart.
+
+```powershell
+& ./scripts/build-mpj.ps1 -CoreOnly
+& ./scripts/build-mpj.ps1
+& ./scripts/test-distributed.ps1
+```
+
+Run independent MPI tasks through `BatchSimulation`. Run a single graph
+through `GraphSimulation`. The graph automatically partitions contiguous
+nodes by rank. The launcher supports 1 to 12 local ranks. Extra ranks are
+idle when there are more ranks than nodes.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program BatchSimulation -Ranks 5 -ProgramArguments @('11','8','3','--round-robin')
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 3 -ProgramArguments @('11','8','0','nonblocking')
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 5 -ProgramArguments @('11','30','0','blocking','--converge')
+```
+
+The first command verifies task totals 9, 1 and 5 in scenario order. The
+second verifies a single 11-node chain with partitions of 4, 4 and 3 and
+reports 9 compromised computers. The third stops after 11 steps and
+reports 11 compromised computers. Other graph exchange modes are
+`collective` and `nonblocking`. These commands use local multicore MPJ.
+
+An updated worker accepts both socket formats. The following local
+benchmark uses one worker and groups up to four tasks per connection.
+Start the worker in its own terminal and run the benchmark once with the
+specified session budget. Use a new CSV path for subsequent measurements.
+
+```powershell
+java -cp out cybershield.WorkerServer 127.0.0.1 5000 10000 18
+java '-Dcybershield.connectionBatchSize=4' '-Dcybershield.workerProtocol=FRAMED_V1' -cp out cybershield.SocketBenchmark 100 99 12 1 5 dynamic out/socket-framed.csv 127.0.0.1 5000
+java -cp out cybershield.GraphBenchmark out out/graph-r4.csv 4 96 50 0 NONBLOCKING 1 3
+```
+
+The TCP example verifies five measured trials, each using three sessions
+for twelve tasks. The graph benchmark verifies a 96-node graph with 51
+compromised computers. The committed local comparison includes all three
+exchange modes, and all measured MPI processes ran longer end to end
+than the sequential references. See the [graph measurements](mpi-graph-performance.md).
+
+For restart, create a dedicated project-owned directory. Pass its path,
+save interval in completed tasks and a resume flag to
+`CheckpointedBatch.Configuration`, then run
+`CheckpointedBatch.run(request, checkpoint, onProgress)`. Resume with
+the same ordered tasks. Worker endpoints, timeouts and batch sizes can
+change. Results saved before interruption retain their original task IDs.
+The restart regression verified one restored result and four pending
+tasks against the sequential backend. See the [checkpoint guide](distributed-checkpoints.md).
+
+The optional `BatchDiagnostics` interface exposes TCP lifecycle events
+and the graph adapter exposes per-rank metrics. The experiment archive
+stores verified benchmark CSVs and supports replay. Hamza's tested
+dashboard continues to use the fixed TCP and independent MPJ launchers.
+Select framed TCP only when the deployed workers support it. MPJ graph
+state persistence and restoration were deferred, and transparent rank
+recovery was not verified. See the [application contract](distributed-application-contract.md),
+[protocol guide](distributed-worker-protocol.md), and
+[experiment guide](distributed-experiments.md).
+
+The physical steps above remain the project members' December 10 checks.
+Use the advanced build to verify the selected legacy or framed mode,
+worker peer settings, task totals, and normal worker shutdown on the two
+laptops. Verify actual rank placement and results when using the lab MPI
+configuration. Final branch integration and evidence collection belong
+to the project members.
