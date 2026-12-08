@@ -15,6 +15,7 @@ public final class HistoryReportingChecks {
 
     public static void main(String[] args) throws Exception {
         storage();
+        csvExports();
         System.out.println("History and reporting checks passed.");
     }
 
@@ -60,6 +61,37 @@ public final class HistoryReportingChecks {
         require(second.delete(benchmark.id()), "Selected history record deleted");
         require(second.load().records().containsAll(List.of(simulation, comparison)) && second.load().records().size() == 2,
                 "Delete leaves unrelated runs intact");
+    }
+
+    private static void csvExports() throws Exception {
+        var destination = Files.createTempDirectory("cybershield-export-checks-");
+        var format = HistoryExportFile.Format.CSV;
+        var simulation = simulation();
+        var simulationCsv = HistoryExportFile.write(destination.resolve("simulation.csv"), format, false,
+                writer -> HistoryExports.simulationCsv(writer, simulation));
+        var rows = CsvReader.read(simulationCsv);
+        require(rows.size() == 3 && rows.get(2).get(8).equals("2") && rows.get(2).get(9).equals("6"),
+                "Simulation export counts and ordering");
+        var benchmark = HistoryExportFile.write(destination.resolve("bench.CSV"), format, false,
+                writer -> HistoryExports.benchmarkCsv(writer, benchmark(false)));
+        var measured = CsvReader.read(benchmark);
+        int elapsed = measured.getFirst().indexOf("elapsed_ns");
+        require(elapsed >= 0 && measured.getLast().get(elapsed).equals("1250000"),
+                "Benchmark export units and raw sample");
+        var comparison = HistoryExportFile.write(destination.resolve("comparison.csv"), format, false,
+                writer -> HistoryExports.comparisonCsv(writer, benchmark(true)));
+        var compared = CsvReader.read(comparison);
+        require(compared.getLast().subList(2, 7).equals(List.of("Chain", "100", "99", "4", "12")),
+                "Comparison export workload dimensions");
+        try {
+            HistoryExportFile.write(simulationCsv, format, true, writer -> {
+                writer.write("Incomplete replacement");
+                throw new java.io.IOException("Forced write failure");
+            });
+            throw new AssertionError("Output failure was ignored.");
+        } catch (java.io.IOException expected) {
+            require(CsvReader.read(simulationCsv).equals(rows), "Failed replacement preserved the original CSV");
+        }
     }
 
     private static void require(boolean condition, String message) {
