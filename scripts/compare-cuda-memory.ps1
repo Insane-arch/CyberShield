@@ -1,0 +1,101 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory, Position=0)] [string] $BaselineCsv,
+    [Parameter(Mandatory, Position=1)] [string] $OptimizedCsv
+)
+
+$ErrorActionPreference = 'Stop'
+$culture = [Globalization.CultureInfo]::InvariantCulture
+$metrics = @('UploadMs', 'DownloadMs')
+
+function Read-Profile {
+    param([string] $Path)
+
+    $rows = @(Import-Csv -LiteralPath $Path)
+    if (!$rows.Count -or @($rows.SourceSha256 | Select-Object -Unique).Count -ne 1) {
+        throw 'A profile must contain verified measurements from one source fingerprint.'
+    }
+    $profiles = @{}
+    foreach ($workload in ($rows | Group-Object Computers, Steps, BlockSize, Warmups, Architecture)) {
+        $first = $workload.Group[0]
+        $middle = [int][Math]::Floor([int]$first.Computers / 2) + 1
+        $scenarios = @('No defence', 'Isolate Computer 1', "Isolate Computer $middle", "Protect Computer $middle")
+        $repetitions = @($workload.Group | Group-Object Trial | Sort-Object {[int]$_.Name})
+        $sums = @{}
+        foreach ($metric in $metrics) {
+            $sums[$metric] = [Collections.Generic.List[double]]::new()
+        }
+        for ($index = 0; $index -lt $repetitions.Count; $index++) {
+            $trial = $repetitions[$index]
+            if ([int]$trial.Name -ne ($index + 1) -or $trial.Count -ne 4 -or
+                    ($trial.Group | Where-Object Correctness -ne 'PASS') -or
+                    (Compare-Object -ReferenceObject $scenarios -DifferenceObject @($trial.Group.Scenario) -CaseSensitive)) {
+                throw "Workload $($workload.Name) has missing, unverified or inconsistent scenario records."
+            }
+            foreach ($metric in $metrics) {
+                $total = 0.0
+                foreach ($scenario in $trial.Group) {
+                    $raw = [string]$scenario.$metric
+                    $number = [double]::Parse($raw, $culture)
+                    if ([double]::IsNaN($number) -or [double]::IsInfinity($number) -or $number -lt 0) {
+                        throw "Invalid $metric in workload $($workload.Name)."
+                    }
+                    $total += $number
+                }
+                $sums[$metric].Add($total)
+            }
+        }
+        $profiles[$workload.Name] = [PSCustomObject]@{
+            Computers = [int]$first.Computers
+            Steps = [int]$first.Steps
+            BlockSize = [int]$first.BlockSize
+            Warmups = [int]$first.Warmups
+            Architecture = $first.Architecture
+            Trials = $repetitions.Count
+            Sums = $sums
+        }
+    }
+    return $profiles
+}
+
+function Get-Median {
+    param([double[]] $Values)
+
+    $sorted = @($Values | Sort-Object)
+    $middle = [int][Math]::Floor($sorted.Count / 2)
+    if (($sorted.Count % 2) -eq 0) {
+        return ($sorted[$middle - 1] + $sorted[$middle]) / 2
+    }
+    return $sorted[$middle]
+}
+
+$baseline = Read-Profile $BaselineCsv
+$optimized = Read-Profile $OptimizedCsv
+if (Compare-Object -ReferenceObject @($baseline.Keys) -DifferenceObject @($optimized.Keys)) {
+    throw 'The baseline and optimized files must contain the same workloads, architecture and warm-up counts.'
+}
+foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $baseline[$_].Steps })) {
+    $before = $baseline[$key]
+    $after = $optimized[$key]
+    if ($before.Trials -ne $after.Trials) {
+        throw "Trial counts differ for workload $key."
+    }
+    foreach ($metric in $metrics) {
+        $baselineMedian = Get-Median $before.Sums[$metric].ToArray()
+        $optimizedMedian = Get-Median $after.Sums[$metric].ToArray()
+        $saved = $baselineMedian - $optimizedMedian
+        [PSCustomObject][ordered]@{
+            Computers = $before.Computers
+            Steps = $before.Steps
+            BlockSize = $before.BlockSize
+            Warmups = $before.Warmups
+            Architecture = $before.Architecture
+            Trials = $before.Trials
+            Metric = $metric
+            BaselineMedianMs = $baselineMedian
+            OptimizedMedianMs = $optimizedMedian
+            SavedMs = $saved
+            ReductionPercent = if ($baselineMedian -gt 0) { 100 * $saved / $baselineMedian } else { $null }
+        }
+    }
+}

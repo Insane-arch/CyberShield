@@ -40,6 +40,21 @@ The original and optimized profiles both passed the four complete state comparis
 
 The normal CUDA build passed at zero steps, minimum size, a partial block, and the 10,000-computer and 10,000-step limits. It rejected 10,001 steps, 10,001 computers, and a 48-thread block. These checks used an isolated compiler output directory.
 
+## Repeated transfer measurements
+
+The repeated comparison used two warm-ups and seven measured trials for each of four workloads on the same RTX 3060. For each trial, the script sums the measured intervals across four verified scenarios and then compares the medians of those sums. Upload volume fell from 12 bytes per computer per scenario to one byte. Download volume fell from four bytes per computer to one. The observed transfer times also include CUDA runtime and host scheduling overhead. [Repeated baseline](benchmarks/cuda-memory-baseline-repeated.csv) · [Optimized measurements](benchmarks/cuda-memory-optimized.csv)
+
+| Computers | Steps | Interval | Baseline median (ms) | Optimized median (ms) | Reduction |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 129 | 0 | Upload | 0.839100 | 0.053800 | 93.59% |
+| 129 | 0 | Download | 0.135200 | 0.311800 | -130.62% |
+| 129 | 128 | Upload | 0.991100 | 0.098500 | 90.06% |
+| 129 | 128 | Download | 0.126100 | 0.193100 | -53.13% |
+| 1000 | 0 | Upload | 0.895700 | 0.082200 | 90.82% |
+| 1000 | 0 | Download | 0.118500 | 0.312500 | -163.71% |
+| 1000 | 999 | Upload | 1.440400 | 0.204400 | 85.81% |
+| 1000 | 999 | Download | 0.214600 | 0.208700 | 2.75% |
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
