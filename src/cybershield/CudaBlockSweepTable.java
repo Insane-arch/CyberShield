@@ -19,7 +19,8 @@ final class CudaBlockSweepTable extends JTable {
         TRIALS("Trials", Integer.class),
         CPU("CPU median (ms)", Double.class),
         SPREAD("GPU propagation (ms)", Double.class),
-        TOTAL("GPU total (ms)", Double.class);
+        TOTAL("GPU total (ms)", Double.class),
+        SPEEDUP("CPU / GPU speedup", Double.class);
 
         private final String title;
         private final Class<?> type;
@@ -47,6 +48,7 @@ final class CudaBlockSweepTable extends JTable {
                         selected, focus, row, column));
         addChart(Column.SPREAD, new Color(47, 91, 159), "%.6g");
         addChart(Column.TOTAL, new Color(12, 125, 115), "%.6g");
+        addChart(Column.SPEEDUP, new Color(111, 72, 162), "%.4f×");
     }
 
     void showSummaries(List<CudaBenchmarkSummary> summaries) {
@@ -80,6 +82,7 @@ final class CudaBlockSweepTable extends JTable {
                 var scale = scales.computeIfAbsent(chain(value), ignored -> new EnumMap<>(Column.class));
                 scale.merge(Column.SPREAD, value.gpuSpread().median(), Math::max);
                 scale.merge(Column.TOTAL, value.gpuTotal().median(), Math::max);
+                scale.merge(Column.SPEEDUP, Math.max(1, value.medianBasedSpeedup()), Math::max);
             }
             fireTableDataChanged();
         }
@@ -107,6 +110,7 @@ final class CudaBlockSweepTable extends JTable {
                 case CPU -> summary.cpu().median();
                 case SPREAD -> summary.gpuSpread().median();
                 case TOTAL -> summary.gpuTotal().median();
+                case SPEEDUP -> summary.medianBasedSpeedup();
             };
         }
     }
