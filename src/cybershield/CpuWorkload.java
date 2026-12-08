@@ -9,7 +9,13 @@ record CpuWorkload(Topology topology, int computers, int steps, Defence defence,
     static final int MAX_STEPS = 1000;
 
     enum Topology {
-        CHAIN, RING, STAR;
+        CHAIN("Chain"), RING("Ring"), STAR("Star");
+
+        private final String label;
+
+        Topology(String label) { this.label = label; }
+
+        @Override public String toString() { return label; }
 
         static Topology fromArgument(String text) {
             try {
@@ -21,13 +27,18 @@ record CpuWorkload(Topology topology, int computers, int steps, Defence defence,
     }
 
     enum Defence {
-        NONE(NetworkFactory.NO_DEFENCE), ISOLATE(NetworkFactory.ISOLATION), PROTECT(NetworkFactory.PROTECTION);
+        NONE(NetworkFactory.NO_DEFENCE, "No defence"), ISOLATE(NetworkFactory.ISOLATION, "Isolate source"),
+        PROTECT(NetworkFactory.PROTECTION, "Protect middle");
 
         private final int scenario;
+        private final String label;
 
-        Defence(int scenario) {
+        Defence(int scenario, String label) {
             this.scenario = scenario;
+            this.label = label;
         }
+
+        @Override public String toString() { return label; }
 
         static Defence fromArgument(String text) {
             try {

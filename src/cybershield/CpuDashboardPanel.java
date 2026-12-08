@@ -41,6 +41,8 @@ final class CpuDashboardPanel extends JPanel {
     private final DefaultTableModel states = readOnly(new String[]{"Computer", "Compromised", "Isolated", "Protected"},
             new Class<?>[]{Integer.class, Boolean.class, Boolean.class, Boolean.class});
     private final JScrollPane historyView = table(history, "CPU simulation step history");
+    private final NetworkDiagramPanel diagram = new NetworkDiagramPanel();
+    private final JScrollPane diagramView = new JScrollPane(diagram);
     private final JScrollPane statesView = table(states, "CPU simulation final states");
     private final CpuBenchmarkTable timings = new CpuBenchmarkTable("CPU step benchmark timing");
     private final JScrollPane timingView = new JScrollPane(timings);
@@ -98,6 +100,8 @@ final class CpuDashboardPanel extends JPanel {
         add(header, BorderLayout.NORTH);
         views.addTab("Simulation steps", historyView);
         views.addTab("Final states", statesView);
+        diagram.getAccessibleContext().setAccessibleName("CPU final network diagram");
+        views.addTab("Network diagram", diagramView);
         views.addTab("Step benchmark", timingView);
         views.addTab("Scheduling benchmark", new JScrollPane(scheduling));
         add(views, BorderLayout.CENTER);
@@ -128,6 +132,13 @@ final class CpuDashboardPanel extends JPanel {
         for (var state : result.states()) {
             states.addRow(new Object[]{state.id(), state.compromised(), state.isolated(), state.protectedNode()});
         }
+        var network = result.workload().createNetwork();
+        for (var state : result.states()) {
+            if (state.compromised()) {
+                network.getComputer(state.id()).compromise();
+            }
+        }
+        diagram.showNetwork(network, result.workload().topology().toString());
         views.setSelectedComponent(historyView);
     }
 
