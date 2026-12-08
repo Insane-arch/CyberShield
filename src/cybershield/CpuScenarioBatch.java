@@ -61,6 +61,21 @@ final class CpuScenarioBatch {
         }
     }
 
+    static void runQueued(ScenarioTask[] tasks, int workers) throws InterruptedException {
+        tasks = validated(tasks, workers);
+        var queue = new TaskQueue(tasks);
+        List<Callable<Void>> jobs = new ArrayList<>(workers);
+        for (int index = 0; index < workers; index++) {
+            jobs.add(() -> {
+                new QueueWorker(queue).run();
+                return null;
+            });
+        }
+        try (var pool = Executors.newFixedThreadPool(workers)) {
+            await(pool.invokeAll(jobs));
+        }
+    }
+
     private static ScenarioTask[] validated(ScenarioTask[] tasks, int workers) {
         tasks = tasks.clone();
         if (workers < 1 || workers > tasks.length) {

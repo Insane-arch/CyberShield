@@ -121,37 +121,7 @@ public class QueuedComparison {
         ScenarioTask[] queuedTasks =
                 createTasks(size, steps, queuedNetworks);
 
-        TaskQueue queue = new TaskQueue(queuedTasks);
-
-        Thread[] threads = new Thread[workerCount];
-        Throwable[] workerFailures = new Throwable[workerCount];
-
-        for (int i = 0; i < threads.length; i++) {
-            QueueWorker worker = new QueueWorker(queue);
-            threads[i] = new Thread(worker, "QueueWorker-" + i);
-
-            final int workerIndex = i;
-            threads[i].setUncaughtExceptionHandler(
-                    (thread, failure) ->
-                            workerFailures[workerIndex] = failure);
-        }
-
-        for (Thread thread : threads) {
-            thread.start();
-        }
-
-        // Wait for all workers before reading results or failure slots.
-        for (Thread thread : threads) {
-            thread.join();
-        }
-
-        for (int i = 0; i < workerFailures.length; i++) {
-            if (workerFailures[i] != null) {
-                throw new IllegalStateException(
-                        "QueueWorker-" + i + " failed.",
-                        workerFailures[i]);
-            }
-        }
+        CpuScenarioBatch.runQueued(queuedTasks, workerCount);
 
         System.out.printf(
                 "%n%-22s %12s %12s %8s %8s%n",

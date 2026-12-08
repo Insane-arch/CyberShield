@@ -13,11 +13,12 @@ public class QueueWorker implements Runnable {
 
     @Override
     public void run() {
-        ScenarioTask task = queue.poll();
-
-        while (task != null) {
+        while (!Thread.currentThread().isInterrupted()) {
+            ScenarioTask task = queue.poll();
+            if (task == null) {
+                return;
+            }
             task.run();
-            task = queue.poll();
         }
     }
 }
