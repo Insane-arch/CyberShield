@@ -4,6 +4,13 @@ import java.io.IOException;
 import java.time.Duration;
 
 record DistributedComparison(DistributedResult result, Duration localCompute) {
+    java.util.OptionalDouble speedup() {
+        if (localCompute.isZero() || result.elapsed().isZero()) {
+            return java.util.OptionalDouble.empty();
+        }
+        return java.util.OptionalDouble.of((double) localCompute.toNanos() / result.elapsed().toNanos());
+    }
+
     static DistributedComparison verify(DistributedResult result) throws IOException, InterruptedException {
         long elapsed = 0;
         for (var row : result.tasks()) {

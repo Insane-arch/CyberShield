@@ -161,9 +161,12 @@ final class DistributedDashboardPanel extends JPanel {
                 if (verified == null) {
                     timing.setText("Timing requires a verified run.");
                 } else {
-                    timing.setText(String.format(java.util.Locale.ROOT, "Local computation %.3f ms   |   %s process %.3f ms",
+                    String speedup = verified.speedup().isPresent()
+                            ? String.format(java.util.Locale.ROOT, "%.3f×", verified.speedup().getAsDouble()) : "Unavailable";
+                    timing.setText(String.format(java.util.Locale.ROOT,
+                            "Local computation %.3f ms   |   %s process %.3f ms   |   Speedup incl. launch %s",
                             verified.localCompute().toNanos() / 1_000_000.0, mode,
-                            verified.result().elapsed().toNanos() / 1_000_000.0));
+                            verified.result().elapsed().toNanos() / 1_000_000.0, speedup));
                 }
                 active = null;
                 run.setEnabled(true);
