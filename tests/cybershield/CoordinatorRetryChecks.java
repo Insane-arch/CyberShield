@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -66,11 +67,47 @@ public final class CoordinatorRetryChecks {
         }
     }
 
+    private static void checkRetryDelayInterruption() throws Exception {
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        try (ServerSocket server = new ServerSocket(0, 1, loopback)) {
+            server.setSoTimeout(2000);
+            var endpoint = (InetSocketAddress) server.getLocalSocketAddress();
+            var result = new FutureTask<Boolean>(() -> {
+                try {
+                    MultiWorkerCoordinator.executeWithRetry(endpoint, 100, 99, 0, 1000, 1000, 1, 5000);
+                    return false;
+                } catch (InterruptedIOException cancelled) {
+                    return Thread.currentThread().isInterrupted();
+                }
+            });
+            var coordinator = new Thread(result, "retry-delay-check");
+            coordinator.setDaemon(true);
+            coordinator.start();
+            try {
+                try (Socket first = server.accept()) {
+                    first.setSoTimeout(2000);
+                    check(first.getInputStream().readNBytes(20).length == 20, "First request was incomplete");
+                }
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                while (coordinator.getState() != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) {
+                    Thread.sleep(10);
+                }
+                check(coordinator.getState() == Thread.State.TIMED_WAITING, "Retry delay did not start");
+                coordinator.interrupt();
+                check(result.get(2, TimeUnit.SECONDS), "Interrupted retry did not preserve interruption");
+            } finally {
+                coordinator.interrupt();
+            }
+        }
+        System.out.println("PASS: Interrupting a retry delay cancels the next attempt");
+    }
+
     public static void main(String[] args) throws Exception {
         checkAttempts("Retry recovers after the first response is lost", 1, null, -1, 100);
         checkAttempts("Retry stops at the configured limit", 2, "EOF", -1, -1, -1);
         checkAttempts("Zero retries preserves single-attempt behavior", 0, "EOF", -1);
         checkAttempts("Wrong task IDs are terminal", 2, "Unexpected task ID", -2);
         checkAttempts("Out-of-range totals are terminal", 2, "Invalid compromised total", 101);
+        checkRetryDelayInterruption();
     }
 }

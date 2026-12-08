@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
@@ -20,6 +21,7 @@ public class MultiWorkerCoordinator {
     private static final String READ_TIMEOUT_PROPERTY =
             "cybershield.readTimeoutMs";
     private static final String MAX_RETRIES_PROPERTY = "cybershield.maxRetries";
+    private static final String RETRY_DELAY_PROPERTY = "cybershield.retryDelayMs";
     private static final int MAX_RETRIES_LIMIT = 5;
 
     private static void printUsage() {
@@ -41,6 +43,7 @@ public class MultiWorkerCoordinator {
         System.out.println(
                 "-D" + READ_TIMEOUT_PROPERTY + "=10000");
         System.out.println("-D" + MAX_RETRIES_PROPERTY + "=0 (range 0-5)");
+        System.out.println("-D" + RETRY_DELAY_PROPERTY + "=0 (milliseconds)");
 
         System.out.println(
                 "Timeout values must be positive integers "
@@ -85,6 +88,18 @@ public class MultiWorkerCoordinator {
         }
         throw new IllegalArgumentException(MAX_RETRIES_PROPERTY
                 + " must be an integer from 0 to " + MAX_RETRIES_LIMIT + ".");
+    }
+
+    private static int readRetryDelay() {
+        try {
+            int delay = Integer.parseInt(System.getProperty(RETRY_DELAY_PROPERTY, "0").trim());
+            if (delay >= 0) {
+                return delay;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report invalid integer values using the same configuration diagnostic.
+        }
+        throw new IllegalArgumentException(RETRY_DELAY_PROPERTY + " must be a non-negative integer.");
     }
 
     private static InetSocketAddress[] parseEndpoints(
@@ -168,6 +183,15 @@ public class MultiWorkerCoordinator {
     static int executeWithRetry(InetSocketAddress endpoint, int size, int steps,
             int scenario, int connectTimeoutMs, int readTimeoutMs, int maxRetries)
             throws IOException {
+        return executeWithRetry(endpoint, size, steps, scenario, connectTimeoutMs, readTimeoutMs, maxRetries, 0);
+    }
+
+    static int executeWithRetry(InetSocketAddress endpoint, int size, int steps,
+            int scenario, int connectTimeoutMs, int readTimeoutMs, int maxRetries, int retryDelayMs)
+            throws IOException {
+        if (retryDelayMs < 0) {
+            throw new IllegalArgumentException("Retry delay must be non-negative.");
+        }
         for (int attempt = 1; ; attempt++) {
             try (Socket connection = new Socket()) {
                 return WorkerExchange.execute(connection, endpoint, size, steps, scenario,
@@ -178,6 +202,14 @@ public class MultiWorkerCoordinator {
                 }
                 System.err.printf("Retrying %s after attempt %d of %d failed: %s%n",
                         WorkerExchange.endpointLabel(endpoint), attempt, maxRetries + 1, failure);
+                try {
+                    Thread.sleep(retryDelayMs);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    InterruptedIOException cancelled = new InterruptedIOException("Worker retry interrupted.");
+                    cancelled.initCause(interrupted);
+                    throw cancelled;
+                }
             }
         }
     }
@@ -194,6 +226,7 @@ public class MultiWorkerCoordinator {
         final int connectTimeoutMs;
         final int readTimeoutMs;
         final int maxRetries;
+        final int retryDelayMs;
 
         try {
 
@@ -206,6 +239,7 @@ public class MultiWorkerCoordinator {
                     DEFAULT_READ_TIMEOUT_MS);
 
             maxRetries = readMaxRetries();
+            retryDelayMs = readRetryDelay();
             endpoints = parseEndpoints(args);
 
         } catch (IllegalArgumentException exception) {
@@ -268,6 +302,9 @@ public class MultiWorkerCoordinator {
                 + readTimeoutMs + " ms");
         if (maxRetries > 0) {
             System.out.println("Maximum retries per worker: " + maxRetries);
+            if (retryDelayMs > 0) {
+                System.out.println("Retry delay: " + retryDelayMs + " ms");
+            }
         }
 
         System.out.println(
@@ -337,7 +374,8 @@ public class MultiWorkerCoordinator {
                                     scenarios[taskIndex],
                                     connectTimeoutMs,
                                     readTimeoutMs,
-                                    maxRetries);
+                                    maxRetries,
+                                    retryDelayMs);
 
                 } catch (Exception exception) {
 
@@ -383,8 +421,12 @@ public class MultiWorkerCoordinator {
                         joined = true;
 
                     } catch (InterruptedException exception) {
-
-                        interrupted = true;
+                        if (!interrupted) {
+                            for (int request = 0; request < started; request++) {
+                                requests[request].interrupt();
+                            }
+                            interrupted = true;
+                        }
                     }
                 }
             }
