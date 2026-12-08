@@ -1,7 +1,6 @@
 package cybershield;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -29,9 +28,12 @@ final class CudaDiagnosticService {
         }
 
         List<String> command = command(check);
-        if (!Files.isRegularFile(Path.of(command.get(0)))) {
+        var resource = new CudaExecutableDetector(paths).inspect(check.toString(), Path.of(command.get(0)), true);
+        if (!resource.isAvailable()) {
+            String buildScript = check == Check.GPU_INVENTORY ? "build-cuda-device-info.cmd" : "build-cuda.cmd";
+            String problem = CudaDependencies.problem(resource, "Build it with scripts\\" + buildScript + ".");
             return new CudaDiagnosticResult(check, Status.UNAVAILABLE, elapsed(started),
-                    "Missing executable " + Path.of(command.get(0)).getFileName() + ".", "");
+                    problem.lines().findFirst().orElseThrow(), problem);
         }
         try {
             var result = executor.executeChecked(command, paths.getProjectRoot(), Duration.ofSeconds(30));

@@ -1,7 +1,6 @@
 package cybershield;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -22,12 +21,11 @@ final class CudaBenchmarkService {
 
     NativeProcessResult run(CudaBenchmarkConfig config, Consumer<String> output)
             throws IOException, InterruptedException {
-        if (!Files.isRegularFile(paths.getCudaBenchmarkScript())) {
-            throw new IOException("Cannot find the CUDA benchmark script in the project directory.");
-        }
-        if (!new CudaExecutableDetector(paths).isSimulationExecutableAvailable()) {
-            throw new IOException("Build the CUDA containment executable with scripts\\build-cuda.cmd.");
-        }
+        var dependencies = new CudaExecutableDetector(paths);
+        CudaDependencies.require(dependencies.inspect("CUDA benchmark script", paths.getCudaBenchmarkScript(), false),
+                "Restore the benchmark script from the project checkout.");
+        CudaDependencies.require(dependencies.checkContainmentExecutable(),
+                "Build it with scripts\\build-cuda.cmd.");
         Duration timeout = Duration.ofMinutes(Math.max(5, config.totalExecutions()));
         var result = executor.executeChecked(CudaBenchmarkCommand.build(paths, config),
                 paths.getProjectRoot(), timeout, output);

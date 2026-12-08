@@ -7,10 +7,12 @@ import java.util.function.Consumer;
 /** Runs one native CPU/CUDA comparison on a background thread supplied by the caller. */
 public final class CudaSimulationService {
     private final CudaCommandBuilder commands;
+    private final CudaExecutableDetector dependencies;
     private final NativeProcessExecutor executor = new NativeProcessExecutor();
 
     public CudaSimulationService(ProjectPaths paths) {
         commands = new CudaCommandBuilder(paths);
+        dependencies = new CudaExecutableDetector(paths);
     }
 
     public CudaSimulationResult run(CudaSimulationConfig configuration)
@@ -21,9 +23,8 @@ public final class CudaSimulationService {
     CudaSimulationResult run(CudaSimulationConfig configuration, Consumer<String> outputObserver)
             throws IOException, InterruptedException {
         Objects.requireNonNull(configuration);
-        if (!commands.isExecutableAvailable()) {
-            throw new IOException("Build the CUDA containment executable with scripts\\build-cuda.cmd.");
-        }
+        CudaDependencies.require(dependencies.checkContainmentExecutable(),
+                "Build it with scripts\\build-cuda.cmd.");
         var output = executor.executeChecked(commands.build(configuration), commands.getWorkingDirectory(),
                 NativeProcessExecutor.DEFAULT_TIMEOUT, outputObserver);
         CudaSimulationResult result;
