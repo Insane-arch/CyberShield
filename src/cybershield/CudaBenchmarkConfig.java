@@ -15,17 +15,21 @@ record CudaBenchmarkConfig(int computers, int blockSize, int warmups, int trials
     CudaBenchmarkConfig {
         CudaSimulationConfig.validateComputers(computers);
         CudaSimulationConfig.validateBlockSize(blockSize);
-        if (warmups < 0 || warmups > MAX_WARMUPS) {
-            throw new IllegalArgumentException("Warm-ups must be between 0 and " + MAX_WARMUPS + ".");
-        }
-        if (trials < 1 || trials > MAX_TRIALS) {
-            throw new IllegalArgumentException("Measured trials must be between 1 and " + MAX_TRIALS + ".");
-        }
+        validateRunCounts(warmups, trials);
         trialCsv = trialCsv.map(CudaBenchmarkConfig::normalizeCsv);
         summaryCsv = summaryCsv.map(CudaBenchmarkConfig::normalizeCsv);
         if (trialCsv.isPresent() && summaryCsv.isPresent()
                 && trialCsv.get().toString().equalsIgnoreCase(summaryCsv.get().toString())) {
             throw new IllegalArgumentException("Trial and summary CSV paths must differ.");
+        }
+    }
+
+    static void validateRunCounts(int warmups, int trials) {
+        if (warmups < 0 || warmups > MAX_WARMUPS) {
+            throw new IllegalArgumentException("Warm-ups must be between 0 and " + MAX_WARMUPS + ".");
+        }
+        if (trials < 1 || trials > MAX_TRIALS) {
+            throw new IllegalArgumentException("Measured trials must be between 1 and " + MAX_TRIALS + ".");
         }
     }
 
