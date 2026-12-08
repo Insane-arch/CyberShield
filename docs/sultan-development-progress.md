@@ -133,3 +133,10 @@ handle an ambiguous lost reply, and keep cancellation and timings correct.
 Future verification should cover each of those cases against a real worker
 and compare connection savings on an equivalent workload. Physical checks
 remain with the project members.
+
+## Advanced extension checkpoint
+
+- Verified starting revision `236374b6a452e097f9bf5a7f6ed3a6636a14a739`, synchronized with origin on `sultan-distributed-mpi`.
+- Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
+- Milestone 385 is in progress. The established worker supports ordered multi-task sessions, and the dynamic coordinator still opens one connection per task.
+- Milestones 482–651 are pending. See the advanced extension in the [roadmap](sultan-development-roadmap.md). Milestones 477–478 retain their user-owned status.

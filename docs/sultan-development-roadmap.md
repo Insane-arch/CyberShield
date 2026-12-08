@@ -746,3 +746,589 @@ Do not claim physical distributed testing has been completed.
 Stop at the agreed engineering handover.
 
 Final university submission work is outside your scope.
+
+# Advanced engineering extension
+
+# PART II — OUTSTANDING ORIGINAL ENGINEERING WORK
+
+## 9. MILESTONE 385 — DYNAMIC MULTI-TASK CONNECTION BATCHING
+
+Priority: HIGH.
+
+The existing fixed worker protocol supports multiple tasks in one connection.
+
+The dynamic scheduler currently uses one request per connection to simplify reassignment and cancellation.
+
+Complete the optional optimization only if correctness and reliability can be preserved.
+
+Implement appropriate independently meaningful changes covering:
+
+### Phase 1 — Batch execution architecture
+
+- Configurable dynamic connection batch size.
+- Batch size validation.
+- Compatible batch request configuration.
+- Dynamic task batch formation.
+- Per-task identifier preservation.
+- Ordered response collection.
+- Completed-prefix accounting.
+
+### Phase 2 — Failure handling
+
+- Partial response handling.
+- Completed task preservation.
+- Unfinished task recovery.
+- Ambiguous lost-response classification.
+- Safe task replay.
+- Duplicate terminal completion prevention.
+- Bounded task reassignment.
+- Batch cancellation and interruption.
+
+### Phase 3 — Measurement
+
+- Actual connection count measurement.
+- Per-connection task accounting.
+- Batch execution timing.
+- Connection establishment overhead comparison.
+- Equivalent workload comparison against single-task connections.
+
+### Phase 4 — Verification
+
+- Successful multi-task connection test.
+- Failure after a completed task prefix.
+- Lost-response recovery test.
+- Invalid response handling.
+- Cancellation during batch execution.
+- Retry exhaustion handling.
+- Result ordering verification.
+- Backward compatibility.
+- Actual connection savings benchmark.
+- Technical documentation.
+
+Acceptance criteria:
+
+- Previously completed tasks are not reported as unfinished.
+- Unfinished tasks remain eligible for safe reassignment.
+- Completed results are not emitted twice.
+- Cancellation remains bounded.
+- Existing timeout and retry semantics remain accurate.
+- Default behavior remains backward compatible.
+- All reported performance improvements are based on measured results.
+
+Do not claim exactly-once remote execution.
+
+Duplicate computation may occur if a response is lost, even when the coordinator accepts only one terminal result.
+
+If batching cannot be implemented safely within the available time, preserve the existing reliable scheduler and record the optimization as deferred.
+
+# PART III — ADVANCED SEQUENTIAL ENGINEERING ROADMAP
+
+## 10. STAGE S16 — DISTRIBUTED GRAPH PARTITIONING
+
+Planned milestones: 482–505.
+
+Priority: CRITICAL.
+
+Objective:
+
+Implement genuine partitioning of a single synthetic network simulation across multiple MPI ranks.
+
+The existing independent scenario execution mode must remain operational.
+
+Do not confuse independent scenario-level distribution with graph-level parallelism.
+
+### Phase 1 — Graph partition representation
+
+- 482: Distributed graph partition configuration.
+- 483: Global computer identifier representation.
+- 484: Local partition identifier mapping.
+- 485: Partition ownership representation.
+- 486: Partition boundary representation.
+- 487: Cross-partition edge representation.
+
+### Phase 2 — Partition construction
+
+- 488: Contiguous graph partitioning.
+- 489: Balanced partition-size calculation.
+- 490: Uneven graph partition handling.
+- 491: Global-to-local identifier translation.
+- 492: Cross-partition neighbour discovery.
+- 493: Partition topology validation.
+
+### Phase 3 — Distributed graph simulation
+
+- 494: Partition-local simulation state.
+- 495: Boundary infection state representation.
+- 496: Partition-local propagation execution.
+- 497: Cross-partition infection state application.
+- 498: Distributed simulation step coordination.
+- 499: Distributed defence-state handling.
+- 500: Global compromised computer aggregation.
+
+### Phase 4 — Verification
+
+- 501: Graph partition construction regression tests.
+- 502: Cross-partition propagation correctness tests.
+- 503: Distributed isolation and protection correctness tests.
+- 504: Sequential versus partitioned simulation equivalence verification.
+- 505: Distributed graph partitioning technical documentation.
+
+Acceptance criteria:
+
+- Every simulated computer has exactly one owning partition.
+- Global identifiers remain consistent.
+- Cross-partition edges are preserved.
+- Each rank processes its assigned simulation state.
+- Partition boundary communication preserves sequential semantics.
+- Isolation and protection behavior remain correct.
+- The distributed result matches the appropriate sequential reference.
+- Newly compromised states propagate according to the original simulation's actual step semantics.
+
+Test:
+
+- One rank.
+- Multiple ranks.
+- Uneven partition sizes.
+- Small networks.
+- Zero simulation steps.
+- Different defence scenarios.
+- Infection propagation across rank boundaries.
+- Excess ranks where supported.
+
+Begin with the existing deterministic chain network.
+
+Support additional topologies only when the existing simulation architecture and sequential reference support them correctly.
+
+Do not modify Hamza's shared simulation semantics merely to simplify the MPI implementation.
+
+## 11. STAGE S17 — ADVANCED MPI COMMUNICATION
+
+Planned milestones: 506–527.
+
+Priority: CRITICAL.
+
+Objective:
+
+Implement correct and efficient communication between distributed graph partitions.
+
+### Phase 1 — Boundary communication architecture
+
+- 506: Boundary exchange message model.
+- 507: Boundary exchange buffer allocation.
+- 508: MPI message tag allocation.
+- 509: Boundary communication plan.
+- 510: Synchronous partition state exchange.
+- 511: Boundary state validation.
+
+### Phase 2 — Advanced communication strategies
+
+- 512: Deadlock-safe blocking exchange.
+- 513: Non-blocking receive coordination.
+- 514: Non-blocking send coordination.
+- 515: MPI request completion management.
+- 516: Communication/computation overlap where supported.
+- 517: Boundary state buffer reuse.
+
+### Phase 3 — Distributed synchronization
+
+- 518: Step-level state consistency verification.
+- 519: Global convergence detection.
+- 520: Collective termination decision.
+- 521: Global defence-state consistency.
+- 522: Communication strategy configuration.
+
+### Phase 4 — Verification and documentation
+
+- 523: Blocking exchange regression tests.
+- 524: Non-blocking exchange regression tests.
+- 525: Deadlock and bounded execution verification.
+- 526: Communication strategy equivalence benchmarks.
+- 527: Advanced MPI communication documentation.
+
+Requirements:
+
+- Inspect MPJ Express 0.44 APIs before selecting communication operations.
+- Do not assume support for modern native MPI features absent from MPJ.
+- Preserve send buffers until non-blocking requests have completed.
+- Handle communication completion correctly.
+- Ensure each rank participates in required collectives.
+- Avoid deadlocks.
+- Use bounded process-level test deadlines.
+- Distinguish measured communication time from aggregate execution time.
+- Report actual overlap only when measurement supports it.
+
+## 12. STAGE S18 — DISTRIBUTED CHECKPOINTING AND RESILIENCE
+
+Planned milestones: 528–549.
+
+Priority: HIGH.
+
+Objective:
+
+Support safe recovery of synthetic distributed experiments after interruption or failure.
+
+### Phase 1 — Checkpoint architecture
+
+- 528: Distributed checkpoint configuration.
+- 529: Versioned checkpoint metadata.
+- 530: Workload identity and configuration fingerprint.
+- 531: Simulation progress representation.
+- 532: Completed task result representation.
+- 533: Partition simulation state snapshot representation.
+
+### Phase 2 — Checkpoint persistence
+
+- 534: Checkpoint serialization.
+- 535: Checkpoint deserialization.
+- 536: Checkpoint schema validation.
+- 537: Checkpoint integrity verification.
+- 538: Atomic checkpoint file replacement.
+- 539: Configurable checkpoint intervals.
+
+### Phase 3 — Recovery execution
+
+- 540: Resume configuration validation.
+- 541: Completed task restoration.
+- 542: Pending task reconstruction.
+- 543: Partition state restoration where supported.
+- 544: Resume execution orchestration.
+- 545: Recovery progress reporting.
+
+### Phase 4 — Verification
+
+- 546: Checkpoint round-trip tests.
+- 547: Corrupted and incompatible checkpoint tests.
+- 548: Interrupted versus resumed execution equivalence tests.
+- 549: Checkpoint and recovery documentation.
+
+Important limitations:
+
+MPJ Express may not support transparent recovery after a rank crashes.
+
+Do not claim live MPI rank recovery unless the actual implementation supports and verifies it.
+
+Use application-level checkpoint and restart where necessary.
+
+If MPI state restoration is not practical, implement verified recovery for completed independent distributed tasks and document the MPI limitation.
+
+Persist checkpoints only inside explicitly configured project-owned directories.
+
+Never overwrite unrelated files.
+
+## 13. STAGE S19 — PROTOCOL SECURITY AND RELIABILITY
+
+Planned milestones: 550–569.
+
+Priority: HIGH.
+
+Objective:
+
+Improve defensive reliability of CyberShield's authorized project communication channels.
+
+### Phase 1 — Versioned protocol architecture
+
+- 550: Protocol capability representation.
+- 551: Explicit protocol version negotiation.
+- 552: Version compatibility validation.
+- 553: Structured protocol rejection response.
+- 554: Backward-compatible protocol selection.
+
+### Phase 2 — Defensive message validation
+
+- 555: Bounded message length validation.
+- 556: Task batch resource limits.
+- 557: Truncated message detection.
+- 558: Unexpected message type handling.
+- 559: Invalid message sequence detection.
+- 560: Duplicate task identifier rejection.
+
+### Phase 3 — Service protection
+
+- 561: Configurable allowed peer policy for authorized deployments.
+- 562: Configurable idle session limits.
+- 563: Bounded worker connection handling.
+- 564: Project-owned resource exhaustion safeguards.
+- 565: Structured protocol violation diagnostics.
+
+### Phase 4 — Verification
+
+- 566: Protocol compatibility regression tests.
+- 567: Malformed input regression tests.
+- 568: Resource limit and cleanup regression tests.
+- 569: Protocol security and reliability documentation.
+
+Requirements:
+
+- Preserve the existing legacy protocol by default where practical.
+- Make protocol upgrades explicit.
+- Do not introduce silent incompatibility with Hamza's application.
+- Do not perform unauthorized scanning or network testing.
+- Use only loopback and explicitly authorized project endpoints.
+- Do not introduce real attack execution.
+- Do not claim authentication, confidentiality or encryption unless genuinely implemented and verified.
+- An allowed peer policy is not a cryptographic authentication mechanism.
+
+Prefer minimal, well-tested defensive improvements over unnecessary protocol complexity.
+
+## 14. STAGE S20 — DISTRIBUTED OBSERVABILITY
+
+Planned milestones: 570–587.
+
+Priority: MEDIUM.
+
+Objective:
+
+Provide structured diagnostic and execution information that supports debugging, benchmarking and Hamza's future GUI integration.
+
+### Phase 1 — Observability data models
+
+- 570: Distributed execution identifier.
+- 571: Structured execution event representation.
+- 572: Task lifecycle event model.
+- 573: Worker lifecycle event model.
+- 574: MPI rank execution event model.
+
+### Phase 2 — Execution instrumentation
+
+- 575: Task dispatch event recording.
+- 576: Task completion event recording.
+- 577: Retry and reassignment event recording.
+- 578: Worker session event recording.
+- 579: MPI rank progress recording.
+- 580: Distributed execution summary aggregation.
+
+### Phase 3 — Diagnostic interfaces
+
+- 581: Structured diagnostic event export.
+- 582: Event filtering by execution and worker.
+- 583: Per-worker timing and throughput summaries.
+- 584: Rank-level workload and timing summaries.
+- 585: Bounded diagnostic retention.
+
+### Phase 4 — Verification
+
+- 586: Observability and event consistency regression tests.
+- 587: Distributed diagnostics technical documentation.
+
+Reuse existing:
+
+- Attempt history.
+- Worker health reports.
+- Execution statistics.
+- Structured failures.
+- Worker-local timing.
+- Coordinator message timing.
+- Existing result contracts.
+
+Extend them rather than creating competing diagnostic models.
+
+Ensure observation overhead remains measurable and reasonable.
+
+Do not expose credentials, sensitive environment values or unrelated system information in diagnostic files.
+
+Do not modify Hamza's GUI.
+
+## 15. STAGE S21 — ADVANCED PERFORMANCE ANALYSIS
+
+Planned milestones: 588–611.
+
+Priority: HIGH.
+
+Objective:
+
+Extend existing benchmarks with meaningful graph-level performance experiments and improved analysis.
+
+Existing independent workload strong and weak scaling sweeps are already implemented.
+
+Do not recreate them unnecessarily.
+
+### Phase 1 — Graph-level benchmarking
+
+- 588: Partitioned graph benchmark configuration.
+- 589: Sequential graph reference benchmark.
+- 590: Partitioned MPI graph execution benchmark.
+- 591: Graph-size benchmark sweep.
+- 592: Partition-count benchmark sweep.
+- 593: Defence scenario performance comparison.
+
+### Phase 2 — Communication analysis
+
+- 594: Boundary message count measurement.
+- 595: Boundary message byte measurement.
+- 596: Partition computation timing.
+- 597: Partition synchronization timing.
+- 598: Communication versus computation analysis.
+- 599: Blocking versus non-blocking exchange comparison.
+
+### Phase 3 — Scalability analysis
+
+- 600: Graph-level strong scaling experiments.
+- 601: Graph-level weak scaling experiments where mathematically meaningful.
+- 602: Rank utilization analysis.
+- 603: Partition size imbalance analysis.
+- 604: Boundary-edge communication cost analysis.
+- 605: Amdahl's Law comparison against measured speedup.
+- 606: Karp–Flatt effective serial fraction calculation.
+
+### Phase 4 — Verification and reporting
+
+- 607: Performance formula boundary-condition tests.
+- 608: Graph benchmark correctness verification.
+- 609: Graph benchmark CSV export.
+- 610: Actual local multi-rank performance experiments.
+- 611: Advanced performance analysis technical documentation.
+
+Record:
+
+- Actual CPU and memory environment.
+- Physical machine count.
+- MPI rank count.
+- Graph size.
+- Edge count.
+- Partition sizes.
+- Boundary-edge count.
+- Simulation steps.
+- Scenario.
+- Warmups.
+- Measured trials.
+- Computation time.
+- Communication time where measurable.
+- Synchronization time.
+- Total execution time.
+- Mean.
+- Median.
+- Minimum.
+- Maximum.
+- Standard deviation.
+- Speedup.
+- Efficiency.
+- Correctness.
+
+Use equivalent workloads for all comparisons.
+
+Calculate speedup as sequential time divided by parallel time.
+
+Calculate efficiency as speedup divided by the relevant process or rank count.
+
+Use Karp–Flatt only where rank count and measured speedup support a meaningful calculation.
+
+Do not claim that Amdahl's Law precisely predicts every distributed workload.
+
+Report slower MPI performance honestly.
+
+Do not fabricate performance improvements.
+
+Avoid unnecessary expensive benchmark runs.
+
+## 16. STAGE S22 — REPRODUCIBLE DISTRIBUTED EXPERIMENT MANAGEMENT
+
+Planned milestones: 612–631.
+
+Priority: MEDIUM.
+
+Objective:
+
+Provide reproducible execution configurations and structured experiment archives.
+
+### Phase 1 — Experiment representation
+
+- 612: Distributed experiment configuration model.
+- 613: Unique experiment identifier.
+- 614: Experiment workload specification.
+- 615: Execution backend specification.
+- 616: Experiment environment metadata.
+
+### Phase 2 — Experiment manifests
+
+- 617: Versioned experiment manifest format.
+- 618: Manifest serialization.
+- 619: Manifest parsing.
+- 620: Manifest validation.
+- 621: Reproducible command representation.
+
+### Phase 3 — Experiment execution and storage
+
+- 622: Configurable experiment execution service.
+- 623: Ordered experiment batch execution.
+- 624: Experiment result archive structure.
+- 625: Associated benchmark CSV preservation.
+- 626: Experiment replay from validated configuration.
+- 627: Experiment result comparison.
+- 628: Failed experiment state preservation.
+
+### Phase 4 — Verification
+
+- 629: Manifest round-trip and validation tests.
+- 630: Reproducible experiment execution verification.
+- 631: Experiment management technical documentation.
+
+Requirements:
+
+- Reuse existing benchmark configuration and CSV models.
+- Preserve historical measurement files.
+- Record actual source revision and environment information where available.
+- Distinguish historical data from new experiment results.
+- Prevent accidental overwrites.
+- Do not include credentials or sensitive environment data.
+- Use project-relative paths.
+- Do not generate final academic reports.
+
+Application-generated technical experiment data is within scope.
+
+Final university documentation is outside scope.
+
+## 17. STAGE S23 — ADVANCED INTEGRATION AND VERIFICATION
+
+Planned milestones: 632–651.
+
+Priority: CRITICAL.
+
+Objective:
+
+Verify the extended distributed subsystem and prepare it for Hamza's eventual unified application integration.
+
+### Phase 1 — Integration contracts
+
+- 632: Partitioned graph execution configuration contract.
+- 633: Partitioned graph result contract.
+- 634: Boundary communication metric contract.
+- 635: Advanced MPI execution adapter.
+- 636: Checkpoint and resume integration interface.
+- 637: Structured observability integration interface.
+
+### Phase 2 — Automated verification
+
+- 638: Cross-backend correctness test matrix.
+- 639: Sequential versus partitioned graph correctness tests.
+- 640: Independent-task MPI backward compatibility tests.
+- 641: Dynamic batching compatibility tests.
+- 642: Protocol version compatibility tests.
+- 643: Checkpoint recovery integration tests.
+- 644: Advanced performance export validation.
+- 645: Resource cleanup and cancellation verification.
+
+### Phase 3 — Engineering stabilization
+
+- 646: Complete isolated Java build verification.
+- 647: Complete isolated MPJ build verification.
+- 648: Extended local distributed regression verification.
+- 649: Read-only Hamza integration compatibility review.
+- 650: Extended technical documentation consistency review.
+- 651: Updated engineering handover and final development checkpoint.
+
+Acceptance criteria:
+
+- Existing distributed execution remains operational.
+- Existing MPI independent-task execution remains operational.
+- New graph-level execution is locally verified.
+- New integration interfaces are documented.
+- No unauthorized changes exist on Hamza's branch.
+- No physical integration has been performed.
+- All implemented functionality has appropriate verification.
+- Known limitations are explicitly documented.
+- All legitimate engineering work has been committed.
+- Remote synchronization status is accurately recorded.
+
+Do not create a competing primary GUI.
+
+Do not automatically merge branches.
