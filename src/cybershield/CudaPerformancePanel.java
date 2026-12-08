@@ -27,6 +27,11 @@ final class CudaPerformancePanel extends JPanel {
     CudaPerformancePanel() {
         super(new BorderLayout());
         add(charts, BorderLayout.CENTER);
+        clearData();
+    }
+
+    void clearData() {
+        charts.removeAll();
         charts.addTab("CPU and GPU time", new JLabel("Run CUDA to measure execution time."));
         charts.addTab("GPU propagation", new JLabel("Run CUDA to measure propagation time."));
         charts.addTab("Speedup", new JLabel("Run CUDA to compare CPU and GPU execution times."));

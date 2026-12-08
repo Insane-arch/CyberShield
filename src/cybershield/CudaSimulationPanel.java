@@ -38,6 +38,7 @@ final class CudaSimulationPanel extends JPanel {
 
     private final JTabbedPane views = new JTabbedPane();
     private final CudaResultsPanel results = new CudaResultsPanel();
+    private final CudaPerformancePanel performance = new CudaPerformancePanel();
 
     private void updateSteps() {
         boolean automatic = automaticSteps.isSelected();
@@ -91,6 +92,7 @@ final class CudaSimulationPanel extends JPanel {
         output.getAccessibleContext().setAccessibleName("CUDA process output");
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Results", results);
+        views.addTab("Performance", performance);
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
         add(views, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(8, 0));
@@ -110,10 +112,12 @@ final class CudaSimulationPanel extends JPanel {
             var config = configuration();
             output.setText("");
             results.clearResult();
+            performance.clearData();
             views.setSelectedIndex(0);
             controller.start(config, output::append, (result, failure) -> {
                 if (result != null) {
                     results.showResult(CudaResultPresentation.from(result));
+                    performance.showData(CudaPerformanceData.from(result));
                     if (views.getSelectedIndex() == 0) {
                         views.setSelectedComponent(results);
                     }
