@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S7 are verified locally. Next is S8 worker health and monitoring.
+- S1 through S7 are verified locally. Current work is S8, active worker monitoring and recovery status.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -81,6 +81,7 @@
 | 292 | Worker scheduling documentation | COMPLETED | `9f78ebc` | Documented weighted, static and dynamic policies, recovery and reporting. Pushed at 146 reachable commits, 121 Sultan author-email matches |
 | 293, 297 | Observed availability and last successful request | COMPLETED | `d3d3b56` | The scheduler records status and success time from completed requests. The reassignment case verified both failed and healthy worker observations. Pushed at 147 reachable commits, 122 Sultan author-email matches |
 | 295–296, 298 | Endpoint registration, status collection and diagnostics | PREVIOUSLY SATISFIED | `e708b72`, `c6a5b18` | Explicitly configured endpoints and immutable report records already carry the latest observed result and task diagnostics |
+| 294, 299–304 | Worker lifecycle and versioned health protocol | COMPLETED | `1551922` | A real worker reported ready and busy on a separate configured port. Multiple observations preserved its single simulation session and it closed both ports after a verified task. All 53 existing worker checks passed. Pushed at 148 reachable commits, 123 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 

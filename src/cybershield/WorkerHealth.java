@@ -22,6 +22,9 @@ public final class WorkerHealth {
     public enum State { READY, BUSY, UNREACHABLE, INVALID_RESPONSE }
 
     public record Observation(InetSocketAddress endpoint, State state, Instant checkedAt, String diagnostic) {
+        public boolean isResponding() {
+            return state == State.READY || state == State.BUSY;
+        }
     }
 
     private WorkerHealth() {
@@ -29,8 +32,9 @@ public final class WorkerHealth {
 
     /** Uses the timeout for both connection establishment and each response read. */
     public static Observation check(InetSocketAddress endpoint, int timeoutMs) {
-        if (endpoint.isUnresolved() || endpoint.getPort() == 0 || timeoutMs < 1) {
-            throw new IllegalArgumentException("Supply a resolved health endpoint and a positive timeout.");
+        validateEndpoint(endpoint);
+        if (timeoutMs < 1) {
+            throw new IllegalArgumentException("Supply a positive health timeout.");
         }
         try (Socket socket = new Socket()) {
             socket.connect(endpoint, timeoutMs);
@@ -52,6 +56,12 @@ public final class WorkerHealth {
             return observed(endpoint, State.INVALID_RESPONSE, "Incomplete health response.");
         } catch (IOException failure) {
             return observed(endpoint, State.UNREACHABLE, failure.toString());
+        }
+    }
+
+    static void validateEndpoint(InetSocketAddress endpoint) {
+        if (endpoint.isUnresolved() || endpoint.getPort() == 0) {
+            throw new IllegalArgumentException("Supply a resolved endpoint with a valid port.");
         }
     }
 
