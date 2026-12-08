@@ -139,12 +139,27 @@ public final class DistributedBatchChecks {
                     "Results must retain input order");
             check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
                     .equals(List.of(100, 1, 2, 1)), "Wrong simulation totals");
+            check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
+                    .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
+                    "Distributed totals disagree with the sequential reference");
             check(report.workers().get(0).completed() == 1 && report.workers().get(1).completed() == 3,
                     "Wrong worker allocation");
             slow.verify();
             fast.verify();
         } finally {
             releaseSlow.countDown();
+        }
+    }
+
+    private static void testExpectedTotals() {
+        for (int size : List.of(3, 4, 5, 8)) {
+            for (int steps : List.of(0, 1, size / 2 - 1, size / 2, size + 1)) {
+                for (int scenario = NetworkFactory.NO_DEFENCE; scenario <= NetworkFactory.PROTECTION; scenario++) {
+                    var task = new DistributedBatch.Task(size, steps, scenario);
+                    check(task.expectedTotal() == task.sequentialTotal(),
+                            "Expected total disagrees with the sequential reference for " + task);
+                }
+            }
         }
     }
 
@@ -225,6 +240,8 @@ public final class DistributedBatchChecks {
                 "Wrong sequential reference totals");
         check(tasks.get(0).sequentialTotal() == 100, "Repeating the reference changed the result");
         System.out.println("PASS: Sequential references agree with known chain totals");
+        testExpectedTotals();
+        System.out.println("PASS: Expected totals match the simulator at propagation and protection boundaries");
         testDynamicAllocation(tasks);
         System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
         testReassignment(tasks.get(0));
