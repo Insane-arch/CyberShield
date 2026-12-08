@@ -227,6 +227,15 @@ public final class CudaApplicationChecks {
                         "CUDA memory interval".equals(choice.getAccessibleContext().getAccessibleName()));
                 metric.setSelectedItem(CudaMemoryComparison.Metric.DOWNLOAD);
                 require((Double) chart.getValueAt(0, 6) < 0, "UI displays the observed download regression");
+                button(dashboard, "Open RTX 3060 report").doClick(0);
+                return null;
+            });
+            await(() -> hasLabel(dashboard, "RTX 3060 archive · 24 verified memory comparisons."));
+            onEdt(() -> {
+                var chart = namedTable(dashboard, "CUDA memory timing comparison");
+                require(Math.abs((Double) chart.getValueAt(0, 3) - 1.8659) < 1e-10
+                        && Math.abs((Double) chart.getValueAt(0, 4) - 0.6753) < 1e-10,
+                        "the archive shows the documented 129-computer, zero-step medians");
                 return null;
             });
         } finally {

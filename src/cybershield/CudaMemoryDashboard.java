@@ -20,6 +20,7 @@ final class CudaMemoryDashboard extends JPanel {
     private final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
     private final JButton baselineButton = new JButton("Select baseline profile");
     private final JButton optimizedButton = new JButton("Select optimized profile");
+    private final JButton archive = new JButton("Open RTX 3060 report");
     private final JButton compareButton = new JButton("Compare memory profiles");
     private final CudaMemoryTimingTable chart = new CudaMemoryTimingTable();
     private final JComboBox<CudaMemoryComparison.Metric> metrics = new JComboBox<>();
@@ -49,6 +50,9 @@ final class CudaMemoryDashboard extends JPanel {
         controls.add(baselineButton);
         controls.add(optimizedButton);
         controls.add(compareButton);
+        archive.addActionListener(event -> load(() -> CudaMemoryComparisonCsv.read(paths.getDocumentationDirectory()
+                .resolve("benchmarks/cuda-memory-comparison.csv")), "RTX 3060 archive"));
+        controls.add(archive);
         metrics.getAccessibleContext().setAccessibleName("CUDA memory interval");
         metrics.addActionListener(event -> showMetric());
         controls.add(metrics);
@@ -77,10 +81,10 @@ final class CudaMemoryDashboard extends JPanel {
 
     void compare(Path baselinePath, Path optimizedPath) {
         load(() -> new CudaMemoryComparisonService(paths).compare(
-                CudaMemoryProfilePair.read(baselinePath, optimizedPath)));
+                CudaMemoryProfilePair.read(baselinePath, optimizedPath)), null);
     }
 
-    private void load(Callable<List<CudaMemoryComparison>> reader) {
+    private void load(Callable<List<CudaMemoryComparison>> reader, String reportName) {
         if (worker != null) {
             return;
         }
@@ -93,6 +97,9 @@ final class CudaMemoryDashboard extends JPanel {
             @Override protected void done() {
                 try {
                     showComparisons(get());
+                    if (reportName != null) {
+                        status.setText(reportName + " · " + status.getText());
+                    }
                 } catch (ExecutionException failure) {
                     status.setText(CudaFailureFeedback.summary(failure.getCause()));
                     status.setToolTipText(CudaFailureFeedback.detail(failure.getCause()));
@@ -133,6 +140,7 @@ final class CudaMemoryDashboard extends JPanel {
     void setAvailable(boolean available) {
         boolean idle = available && worker == null;
         baselineButton.setEnabled(idle);
+        archive.setEnabled(idle);
         optimizedButton.setEnabled(idle);
         compareButton.setEnabled(idle && baseline != null && optimized != null);
     }
