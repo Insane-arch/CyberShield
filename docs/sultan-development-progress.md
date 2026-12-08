@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S9 are verified locally. Current work is S10 phase 2, distributed benchmark timing.
+- S1 through S10 are verified locally. Next is S11 scalability and repeatable worker/rank sweeps.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -101,6 +101,7 @@
 | 362–369 | Timing distributions, speedup, efficiency, throughput and load spread | COMPLETED | `360a5a8` | Known inputs verified minimum, maximum, mean, median, standard deviation and ratios. Pushed at 160 reachable commits, 135 Sultan author-email matches |
 | 370 | Socket benchmark CSV export | COMPLETED | `055a0d6` | A live benchmark exported two paired trials. A second write to the same destination preserved the existing file. Pushed at 161 reachable commits, 136 Sultan author-email matches |
 | 372 | Benchmark calculation and export regressions | COMPLETED | `51239b1` | Known samples verified timings, ratios, CSV metadata, retry cost fields, and preservation of existing measurements. Pushed at 162 reachable commits, 137 Sultan author-email matches |
+| 373 | Local distributed benchmark | COMPLETED | `8a1df11` | One and two real worker JVMs each verified two warmup and five measured pairs. Both CSVs contain five measured rows. Pushed at 163 reachable commits, 138 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.

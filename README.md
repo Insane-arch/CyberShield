@@ -38,9 +38,14 @@ The project does not execute malware or attack real computers.
 - Java sockets for distributed communication
 
 ## Current Status
-Project initialization and planning.
-Implementation has not started.
+The distributed branch supports TCP simulations, persistent workers, health
+monitoring, worker scheduling and local MPJ Express execution.
 
-## Documentation Plan
-Maintain requirements, architecture, implementation notes,
-test evidence, performance results, and a user guide.
+## Distributed documentation
+
+- [TCP protocol and loopback commands](docs/socket-communication.md)
+- [Batch scheduling and Java API](docs/distributed-batch.md)
+- [Persistent workers and health checks](docs/persistent-worker-server.md)
+- [Local MPJ batches and verification](docs/mpj-batch-simulation.md)
+- [Socket benchmark method and results](docs/socket-benchmark.md)
+- [Sultan development checkpoint](docs/sultan-development-progress.md)
