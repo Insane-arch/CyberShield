@@ -17,13 +17,23 @@ final class DistributedCoordinatorService {
 
     DistributedResult executeWithLoopbackWorkers(DistributedConfiguration config, Consumer<String> output)
             throws IOException, InterruptedException {
+        if (config.endpoints().stream().anyMatch(endpoint -> !endpoint.host().equals("127.0.0.1"))) {
+            throw new IllegalArgumentException("Managed local workers require 127.0.0.1 for every endpoint.");
+        }
         var workers = Executors.newVirtualThreadPerTaskExecutor();
         try {
-            var ready = new ArrayList<CompletableFuture<Void>>();
+            var allListening = new CompletableFuture<Void>();
+            var remaining = new java.util.concurrent.atomic.AtomicInteger(config.endpoints().size());
             var completed = new ArrayList<java.util.concurrent.Future<?>>();
             for (var endpoint : config.endpoints()) {
                 var listening = new CompletableFuture<Void>();
-                ready.add(listening);
+                listening.whenComplete((ignored, failure) -> {
+                    if (failure != null) {
+                        allListening.completeExceptionally(failure);
+                    } else if (remaining.decrementAndGet() == 0) {
+                        allListening.complete(null);
+                    }
+                });
                 completed.add(workers.submit(() -> {
                     var startup = new StringBuilder();
                     try {
@@ -43,7 +53,7 @@ final class DistributedCoordinatorService {
                     return null;
                 }));
             }
-            CompletableFuture.allOf(ready.toArray(CompletableFuture[]::new)).get(10, TimeUnit.SECONDS);
+            allListening.get(10, TimeUnit.SECONDS);
             DistributedResult result = execute(config, output);
             for (var worker : completed) {
                 worker.get(5, TimeUnit.SECONDS);
