@@ -1,5 +1,19 @@
 # CUDA block-size benchmark
 
+## Run the benchmark
+
+Build CUDA and compile the Java frontend as described in [CUDA application](cuda-application.md). From the project directory, run the following command using the class directory from that guide and an unused output directory whose parent already exists.
+
+```powershell
+java -cp $classes cybershield.CudaBlockBenchmark '129,1000' all 1 3 'out\block-sweep-local'
+```
+
+The first argument lists chain sizes. The second accepts a comma-separated list of CUDA block sizes or `all` to use the device's supported sizes. The remaining arguments give the warm-up count, measured trial count, and new output directory. Import `trials.csv` and `summary.csv` from that directory into the CUDA benchmark workspace.
+
+[Configuration](../src/cybershield/CudaBlockSweepConfig.java) generates an equal-step workload for every selected size and block. The [execution plan](../src/cybershield/CudaBlockSweepPlan.java) checks each case against the active GPU's block and grid limits. The [sweep service](../src/cybershield/CudaBlockSweepService.java) runs native subprocesses sequentially, discards warm-up timings, and verifies every case's containment results before retaining its measurements. [Sweep results](../src/cybershield/CudaBlockSweepResult.java) distinguish launch geometry, propagation time, GPU total time and CPU/GPU speedup. [Timing comparisons](../src/cybershield/CudaBlockTimingComparison.java) rank end-to-end GPU medians within each chain and propagation budget, separately identifying ties and fastest propagation. The exporter publishes both verified CSV formats to a new directory.
+
+Run `java -cp $classes cybershield.CudaBlockSweepChecks` for configuration boundaries, repeated execution, failure propagation, winner selection, and CSV collision checks.
+
 ## Measured performance
 
 The sweep ran on an NVIDIA GeForce RTX 3060 Laptop GPU with 6 GiB of memory, compute capability 8.6, and CUDA runtime 12.8. It measured chain networks with 129 and 1,000 computers. Each chain used its complete propagation budget and ran with 32, 64, 128, 256, 512 and 1,024 threads per block in that order. Each configuration had one warm-up and three measured trials. All 36 measured trials passed CPU/GPU and expected-state verification. [Measured trials](benchmarks/rtx3060-block-size-sweep/trials.csv) · [Statistical summaries](benchmarks/rtx3060-block-size-sweep/summary.csv)

@@ -116,7 +116,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 276 | Benchmark regression tests | COMPLETED | `e2c9901` | 278 | Verified warm-up/trial counts, tied and unique winners, and immediate propagation of a failed trial |
 | 277 | CSV validation | COMPLETED | `ec932d6` | 279 | Both schemas round-tripped unchanged and a colliding export preserved the original bundle |
 | 278 | Actual hardware benchmarking | COMPLETED | `c3d53ec` | 280 | RTX 3060: 12 configurations, 12 warm-ups, 36 measured trials, all correctness checks passed |
-| 279–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 279 | Performance analysis documentation | COMPLETED | `7b61cfe` | 281 | Reported medians, propagation, deviation and speedup directly from the 12 archived summaries |
+| 280–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -125,4 +126,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 279, performance analysis documentation.
+Next: milestone 280, implementation documentation.
