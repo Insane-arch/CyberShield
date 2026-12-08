@@ -23,6 +23,26 @@ public final class CudaSimulationOutputParser {
                     + "\\s+(?:N/A|" + DECIMAL + "x)");
     private CudaSimulationOutputParser() {}
 
+    public static CudaSimulationResult parse(String output) {
+        LaunchGeometry geometry = parseGeometry(output);
+        var config = new CudaSimulationConfig(intField(output, "Computers"),
+                intField(output, "Simulation steps"), geometry.threadsPerBlock());
+        var scenarios = parseScenarios(output, config.middleComputer());
+        var timings = parseTimings(output);
+        var scenarioTimings = scenarios.stream()
+                .map(row -> requireTiming(timings, row.scenario().label(config.middleComputer())))
+                .toList();
+        return new CudaSimulationResult(config, geometry, scenarios, scenarioTimings,
+                requireTiming(timings, "Combined total"));
+    }
+
+    private static Timing requireTiming(Map<String, Timing> timings, String label) {
+        Timing result = timings.get(label);
+        if (result == null) {
+            throw new IllegalArgumentException("Missing CUDA timing row: " + label);
+        }
+        return result;
+    }
     static List<ScenarioResult> parseScenarios(String output, int middle) {
         var rows = new ArrayList<ScenarioResult>();
         for (String line : tableRows(output, SCENARIO_HEADER)) {
