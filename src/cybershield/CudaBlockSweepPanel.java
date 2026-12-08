@@ -12,6 +12,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -25,6 +26,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CudaBenchmarkConfig.MAX_WARMUPS, 1));
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CudaBenchmarkConfig.MAX_TRIALS, 1));
     private final JButton run = new JButton("Run block-size sweep");
+    private final JProgressBar progress = new JProgressBar();
     private final JLabel status = new JLabel("Block-size benchmark setup");
 
     private final ProjectPaths paths;
@@ -56,7 +58,13 @@ final class CudaBlockSweepPanel extends JPanel {
         header.add(controls);
         header.add(blockControls);
         add(header, BorderLayout.NORTH);
-        add(status, BorderLayout.SOUTH);
+        var footer = new JPanel(new BorderLayout(8, 0));
+        footer.add(status, BorderLayout.CENTER);
+        progress.setStringPainted(true);
+        progress.setVisible(false);
+        progress.getAccessibleContext().setAccessibleName("Block-size sweep progress");
+        footer.add(progress, BorderLayout.LINE_END);
+        add(footer, BorderLayout.SOUTH);
     }
 
     private void start() {
@@ -68,6 +76,9 @@ final class CudaBlockSweepPanel extends JPanel {
             return;
         }
         status.setText("Checking CUDA device and starting the sweep...");
+        progress.setVisible(true);
+        progress.setIndeterminate(true);
+        progress.setString("Checking CUDA device");
         worker = new Thread(() -> execute(config), "CyberShield-CUDA-Block-Sweep");
         setAvailable(false);
         busy.accept(true);
@@ -78,7 +89,8 @@ final class CudaBlockSweepPanel extends JPanel {
         try {
             var device = CudaBlockHardware.activeDevice(paths);
             var plan = CudaBlockSweepPlan.create(config, device);
-            var result = new CudaBlockSweepService(paths).run(plan);
+            var result = new CudaBlockSweepService(paths).run(plan,
+                    update -> SwingUtilities.invokeLater(() -> showProgress(update)));
             SwingUtilities.invokeLater(() -> finish(result, null));
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) {
@@ -88,7 +100,18 @@ final class CudaBlockSweepPanel extends JPanel {
         }
     }
 
+    private void showProgress(CudaBlockSweepService.Progress update) {
+        progress.setIndeterminate(false);
+        progress.setMaximum(update.total());
+        progress.setValue(update.completed());
+        progress.setString(update.completed() + " / " + update.total());
+        status.setText(update.workload().computers() + " computers, " + update.workload().blockSize()
+                + " threads per block · " + update.phase() + " " + update.number());
+    }
+
     private void finish(CudaBlockSweepResult result, Exception failure) {
+        progress.setIndeterminate(false);
+        progress.setVisible(false);
         worker = null;
         if (failure == null) {
             status.setText(result.measuredTrials().size() + " measured trials completed.");

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Executes block-size workloads sequentially to keep their GPU measurements independent. */
 final class CudaBlockSweepService {
@@ -12,6 +13,8 @@ final class CudaBlockSweepService {
     interface SimulationRunner {
         CudaSimulationResult run(CudaSimulationConfig workload) throws IOException, InterruptedException;
     }
+
+    record Progress(int completed, int total, CudaSimulationConfig workload, String phase, int number) {}
 
     private final SimulationRunner simulation;
 
@@ -24,13 +27,21 @@ final class CudaBlockSweepService {
     }
 
     CudaBlockSweepResult run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
+        return run(plan, ignored -> {});
+    }
+
+    CudaBlockSweepResult run(CudaBlockSweepPlan plan, Consumer<Progress> progress)
+            throws IOException, InterruptedException {
         var measured = new ArrayList<CudaBenchmarkTrial>(plan.measuredExecutions());
         int configurationId = 0;
+        int complete = 0;
+        int total = plan.totalExecutions();
         var referenceStates = new HashMap<Integer, Map<CudaSimulationResult.Scenario, CudaSimulationResult.ScenarioResult>>();
         for (var workload : plan.workloads()) {
             configurationId++;
             for (int warmup = 1; warmup <= plan.warmups(); warmup++) {
                 runOne(workload, "warm-up", warmup, referenceStates);
+                progress.accept(new Progress(++complete, total, workload, "warm-up", warmup));
             }
             for (int trial = 1; trial <= plan.trials(); trial++) {
                 var timing = runOne(workload, "trial", trial, referenceStates).combinedTiming();
@@ -40,6 +51,7 @@ final class CudaBlockSweepService {
                 measured.add(new CudaBenchmarkTrial(configurationId, workload, trial,
                         timing.cpuMilliseconds(), timing.gpuPropagationMilliseconds(),
                         timing.gpuTotalMilliseconds(), timing.speedup().getAsDouble()));
+                progress.accept(new Progress(++complete, total, workload, "trial", trial));
             }
         }
         return new CudaBlockSweepResult(plan, measured);
