@@ -30,6 +30,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel sweep");
     private final JButton run = new JButton("Run block-size sweep");
     private final JProgressBar progress = new JProgressBar();
+    private final CudaBlockSweepTable resultTable = new CudaBlockSweepTable();
     private final JLabel resultSummary = new JLabel("Run a sweep to compare block sizes.");
     private final JPanel body = new JPanel(new BorderLayout(8, 0));
     private final JTextArea errors = new JTextArea(4, 50);
@@ -79,6 +80,7 @@ final class CudaBlockSweepPanel extends JPanel {
         errors.setEditable(false);
         errors.getAccessibleContext().setAccessibleName("Block-size benchmark failure details");
         body.add(resultSummary, BorderLayout.NORTH);
+        body.add(new JScrollPane(resultTable), BorderLayout.CENTER);
         body.add(errorView, BorderLayout.SOUTH);
         errorView.setVisible(false);
         add(body, BorderLayout.CENTER);
@@ -161,6 +163,7 @@ final class CudaBlockSweepPanel extends JPanel {
 
     private void showResult(CompletedSweep result) {
         latest = result;
+        resultTable.showSummaries(result.summaries());
         resultSummary.setText(latest.summaries().size() + " configurations · "
                 + latest.result().measuredTrials().size() + " measured trials");
     }

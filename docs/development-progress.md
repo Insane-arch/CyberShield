@@ -127,7 +127,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 287 | Progress updates | COMPLETED | `ad6d59b` | 289 | Verified completed native work updated the Swing progress bar with the planned denominator |
 | 288 | Cancellation | COMPLETED | `f42b191` | 290 | Verified Swing cancellation restores Run only after worker completion and shows the cancellation outcome |
 | 289 | Error handling | COMPLETED | `ec1de91` | 291 | Verified a missing CUDA dependency produced a failure summary, scrollable details and restored controls |
-| 290–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 290 | Results integration | COMPLETED | `f700788` | 292 | Verified the background result was reduced to statistics and the completed counts appeared in Swing |
+| 291–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -136,4 +137,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 290, results integration.
+Next: milestone 291, block-size result table.
