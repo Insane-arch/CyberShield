@@ -163,7 +163,7 @@ final class CudaBlockSweepPanel extends JPanel {
 
     private void showResult(CompletedSweep result) {
         latest = result;
-        resultTable.showSummaries(result.summaries());
+        resultTable.showResult(result.summaries(), result.result().launchGeometries());
         resultSummary.setText(latest.summaries().size() + " configurations · "
                 + latest.result().measuredTrials().size() + " measured trials");
     }

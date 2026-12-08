@@ -20,7 +20,11 @@ final class CudaBlockSweepTable extends JTable {
         CPU("CPU median (ms)", Double.class),
         SPREAD("GPU propagation (ms)", Double.class),
         TOTAL("GPU total (ms)", Double.class),
-        SPEEDUP("CPU / GPU speedup", Double.class);
+        SPEEDUP("CPU / GPU speedup", Double.class),
+        BLOCKS("GPU blocks", Integer.class),
+        CONFIGURED("Configured threads", Integer.class),
+        ACTIVE("Active threads", Integer.class),
+        UNUSED("Unused threads", Integer.class);
 
         private final String title;
         private final Class<?> type;
@@ -51,8 +55,8 @@ final class CudaBlockSweepTable extends JTable {
         addChart(Column.SPEEDUP, new Color(111, 72, 162), "%.4f×");
     }
 
-    void showSummaries(List<CudaBenchmarkSummary> summaries) {
-        sweepModel.update(summaries);
+    void showResult(List<CudaBenchmarkSummary> summaries, List<CudaBlockSweepResult.LaunchGeometry> launches) {
+        sweepModel.update(summaries, launches);
     }
 
     private void addChart(Column column, Color color, String format) {
@@ -73,10 +77,12 @@ final class CudaBlockSweepTable extends JTable {
     private static final class SweepTableModel extends AbstractTableModel {
         private static final Column[] COLUMNS = Column.values();
         private List<CudaBenchmarkSummary> summaries = List.of();
+        private List<CudaBlockSweepResult.LaunchGeometry> launches = List.of();
         private final Map<CudaBlockTimingComparison.Chain, EnumMap<Column, Double>> scales = new HashMap<>();
 
-        void update(List<CudaBenchmarkSummary> values) {
+        void update(List<CudaBenchmarkSummary> values, List<CudaBlockSweepResult.LaunchGeometry> geometry) {
             summaries = List.copyOf(values);
+            launches = List.copyOf(geometry);
             scales.clear();
             for (var value : summaries) {
                 var scale = scales.computeIfAbsent(chain(value), ignored -> new EnumMap<>(Column.class));
@@ -111,6 +117,10 @@ final class CudaBlockSweepTable extends JTable {
                 case SPREAD -> summary.gpuSpread().median();
                 case TOTAL -> summary.gpuTotal().median();
                 case SPEEDUP -> summary.medianBasedSpeedup();
+                case BLOCKS -> launches.get(row).blocks();
+                case CONFIGURED -> launches.get(row).configuredThreads();
+                case ACTIVE -> launches.get(row).activeThreads();
+                case UNUSED -> launches.get(row).unusedThreads();
             };
         }
     }

@@ -130,7 +130,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 290 | Results integration | COMPLETED | `f700788` | 292 | Verified the background result was reduced to statistics and the completed counts appeared in Swing |
 | 291 | Block-size result table | COMPLETED | `c2c1dd4` | 293 | Verified three ordered result rows and read-only typed timing columns |
 | 292 | Timing charts | COMPLETED | `59642ff` | 294 | Verified proportional timing bars use a common scale only within each equivalent workload |
-| 293–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 293 | Speedup charts | COMPLETED | `c647b9c` | 295 | Verified the displayed speedup ratio and scale at the CPU/GPU break-even threshold |
+| 294–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -139,4 +140,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 293, speedup charts.
+Next: milestone 294, launch geometry comparison.
