@@ -4,52 +4,65 @@ Project members:
 - Muhammad Hamza Naseer — 247121
 - Sultan Majeed — 247187
 
-## Purpose
-Execute a simulation in a separate Java process using TCP sockets.
+## Entry points
 
-## Programs
-WorkerServer listens on 127.0.0.1:5000.
-CoordinatorClient connects and sends a simulation task.
+- `WorkerServer` listens for batches of synthetic chain simulations.
+- `CoordinatorClient` sends three scenarios to one worker in a single session.
+- `MultiWorkerCoordinator` sends the three scenarios concurrently to configured workers.
+- [DistributedBatch](distributed-batch.md) schedules configurable workloads through the same protocol.
 
-Both programs run on the same laptop in separate JVMs.
-They exchange data through sockets rather than sharing Java objects.
+## Binary protocol
 
-## Request
-The coordinator sends four binary integers in order:
-1. Task ID.
-2. Network size.
-3. Simulation steps.
-4. Scenario code.
+Each TCP connection begins with one big-endian signed 32-bit integer giving
+the number of tasks in the session, from 1 to 100. For each task, the
+coordinator sends four integers and waits for its response before sending the
+next task.
 
-Scenario codes: 0 = no defence, 1 = isolation, 2 = protection.
+| Message | Fields in order |
+| --- | --- |
+| Task | One-based consecutive session task ID, computer count (3 to 1000), simulation steps (0 to 1000), scenario code |
+| Response | Session task ID, final compromised computer count |
 
-## Response
-The worker returns:
-1. Task ID.
-2. Final compromised count.
+Scenario codes are 0 for no defence, 1 for isolation and 2 for protection.
+The coordinator checks the returned ID and count. The fixed coordinator also
+compares each total with a fresh local simulation. A protocol error closes the
+current connection. A persistent worker can accept another connection when it
+has remaining sessions. The worker counts accepted simulation sessions toward
+its configured limit.
 
-The coordinator checks the task ID and compares the result
-against a fresh local execution.
+## Loopback example
 
-## Demonstration
-Task: 100 computers, 99 steps, protection scenario.
-Expected local result: 50.
-Expected worker result: 50.
+Build the core and start a single-session worker.
 
-Start WorkerServer first, then CoordinatorClient in another terminal.
+```powershell
+javac -d out src/cybershield/*.java
+java -cp out cybershield.WorkerServer 127.0.0.1 5000 10000 1
+```
 
-## Lifecycle and Limitations
-The worker handles one task and exits.
-Restart it before repeating the demonstration.
+Run the coordinator in a second terminal.
 
-The server binds only to the local loopback address.
-Cross-machine execution and multiple workers are not implemented yet.
+```powershell
+java -cp out cybershield.CoordinatorClient 127.0.0.1 5000
+```
 
-The coordinator has a five-second connection timeout.
-Both connections have ten-second blocking read timeouts.
-The worker's initial wait for a connection has no timeout.
-Read timeouts do not limit simulation computation time.
+The local and remote totals for the 100-computer, 99-step chain should both be
+100, 1 and 50. This round trip passed against a real worker, which processed all
+three tasks over one connection and exited successfully.
 
-Sockets and streams are closed using try-with-resources.
-Automatic retry and distributed performance measurement are not
-implemented.
+The single-worker coordinator uses a five-second connection timeout and a
+ten-second blocking read timeout. See [coordinator timeouts](coordinator-timeouts.md)
+and [persistent worker sessions](persistent-worker-server.md) for the configurable
+commands. Read timeouts apply to blocking reads. The worker waits for its first
+connection until a coordinator connects or the process is stopped.
+
+## Regression checks
+
+```powershell
+javac -d out src/cybershield/*.java
+javac -cp out -d out tests/cybershield/*.java
+java -cp out cybershield.WorkerProtocolChecks
+java -cp out cybershield.CoordinatorRetryChecks
+```
+
+The protocol checks compare the actual bytes with the documented field order
+and cover truncated messages, invalid workloads and mismatched task IDs.
