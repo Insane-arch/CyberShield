@@ -60,6 +60,7 @@ final class CudaBenchmarkPanel extends JPanel {
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Measured trials", trialPanel);
         views.addTab("Statistics", summaryPanel);
+        views.addTab("Optimization", new CudaOptimizationPanel());
         add(views, BorderLayout.CENTER);
         status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
         var footer = new JPanel(new BorderLayout(8, 0));
