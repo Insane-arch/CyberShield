@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -25,6 +26,27 @@ public final class SocketBatchBenchmark {
         public Report {
             trials = List.copyOf(trials);
         }
+
+        public Summary summarize() {
+            Timing sequential = timing(trials.stream().mapToLong(Trial::sequentialNanos).toArray());
+            Timing distributed = timing(trials.stream().mapToLong(Trial::distributedNanos).toArray());
+            double distributedMean = distributed.meanNanos();
+            double speedup = distributedMean > 0 ? sequential.meanNanos() / distributedMean : Double.NaN;
+            double efficiency = speedup / configuration.request().endpoints().size();
+            double throughput = distributedMean > 0
+                    ? configuration.request().tasks().size() * 1_000_000_000.0 / distributedMean : Double.NaN;
+            double averageSpread = trials.stream().mapToInt(trial -> trial.distributedReport().completedTaskSpread())
+                    .average().orElseThrow();
+            return new Summary(sequential, distributed, speedup, efficiency, throughput, averageSpread);
+        }
+    }
+
+    public record Timing(long minimumNanos, long maximumNanos, double meanNanos, double medianNanos,
+            double populationDeviationNanos) {
+    }
+
+    public record Summary(Timing sequential, Timing distributed, double speedup, double efficiency,
+            double tasksPerSecond, double averageCompletedTaskSpread) {
     }
 
     private record SequentialRun(List<Integer> totals, long elapsedNanos) {
@@ -34,6 +56,25 @@ public final class SocketBatchBenchmark {
     }
 
     private SocketBatchBenchmark() {
+    }
+
+    private static Timing timing(long[] samples) {
+        Arrays.sort(samples);
+        int size = samples.length;
+        if (size == 0) {
+            throw new IllegalArgumentException("At least one measured trial is required.");
+        }
+        double mean = 0;
+        double squaredDifferences = 0;
+        for (int index = 0; index < size; index++) {
+            double delta = samples[index] - mean;
+            mean += delta / (index + 1);
+            squaredDifferences += delta * (samples[index] - mean);
+        }
+        int middle = size / 2;
+        double median = size % 2 == 0
+                ? samples[middle - 1] / 2.0 + samples[middle] / 2.0 : samples[middle];
+        return new Timing(samples[0], samples[size - 1], mean, median, Math.sqrt(squaredDifferences / size));
     }
 
     public static Report run(Configuration configuration) throws InterruptedException {
