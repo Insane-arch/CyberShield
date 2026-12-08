@@ -208,6 +208,16 @@ struct DeviceBuffers {
     }
 };
 
+// The initial GPU state stays fixed across the four scenarios.
+struct HostStateBuffers {
+    std::vector<DeviceState> initial;
+    std::vector<DeviceState> result;
+
+    explicit HostStateBuffers(int count) : initial(count, 0), result(count) {
+        initial.front() = 1;
+    }
+};
+
 // Execute, measure and verify a simulation scenario.
 bool runScenario(
     const std::string& name,
@@ -218,6 +228,7 @@ bool runScenario(
     int threadsPerBlock,
     ScenarioTiming& timing,
     DeviceBuffers& device,
+    HostStateBuffers& host,
     bool lastScenario
 ) {
     if (isolatedComputer < 0 ||
@@ -237,9 +248,7 @@ bool runScenario(
     std::vector<int> initial(count, 0);
     std::vector<int> isolated(count, 0);
     std::vector<int> protectedNodes(count, 0);
-    std::vector<DeviceState> gpuResult(count);
-    std::vector<DeviceState> gpuInitial(count, 0);
-    gpuInitial[0] = 1;
+    auto& gpuResult = host.result;
 
     initial[0] = 1;
 
@@ -304,7 +313,7 @@ bool runScenario(
     checkCuda(
         cudaMemcpy(
             deviceCurrent,
-            gpuInitial.data(),
+            host.initial.data(),
             bytes,
             cudaMemcpyHostToDevice
         ),
@@ -725,6 +734,7 @@ int main(int argc, char* argv[]) {
         std::vector<ScenarioTiming> timings(4);
 
         DeviceBuffers buffers;
+        HostStateBuffers host(count);
         bool baseline = runScenario(
             "No defence",
             0,
@@ -734,6 +744,7 @@ int main(int argc, char* argv[]) {
             threadsPerBlock,
             timings[0],
             buffers,
+            host,
             false
         );
 
@@ -746,6 +757,7 @@ int main(int argc, char* argv[]) {
             threadsPerBlock,
             timings[1],
             buffers,
+            host,
             false
         );
 
@@ -758,6 +770,7 @@ int main(int argc, char* argv[]) {
             threadsPerBlock,
             timings[2],
             buffers,
+            host,
             false
         );
 
@@ -770,6 +783,7 @@ int main(int argc, char* argv[]) {
             threadsPerBlock,
             timings[3],
             buffers,
+            host,
             true
         );
 
