@@ -5,6 +5,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Locale;
 import javax.swing.JTable;
 import javax.swing.JProgressBar;
@@ -24,7 +26,8 @@ final class CudaBlockSweepTable extends JTable {
         BLOCKS("GPU blocks", Integer.class),
         CONFIGURED("Configured threads", Integer.class),
         ACTIVE("Active threads", Integer.class),
-        UNUSED("Unused threads", Integer.class);
+        UNUSED("Unused threads", Integer.class),
+        WINNER("Lowest measured GPU timing", String.class);
 
         private final String title;
         private final Class<?> type;
@@ -44,7 +47,7 @@ final class CudaBlockSweepTable extends JTable {
         setFillsViewportHeight(true);
         getAccessibleContext().setAccessibleName("CUDA block-size sweep results");
         for (var column : Column.values()) {
-            getColumnModel().getColumn(column.ordinal()).setPreferredWidth(column.type == Double.class ? 145 : 100);
+            getColumnModel().getColumn(column.ordinal()).setPreferredWidth(column.type == String.class ? 200 : column.type == Double.class ? 145 : 105);
         }
         var number = new DefaultTableCellRenderer();
         setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) ->
@@ -78,6 +81,8 @@ final class CudaBlockSweepTable extends JTable {
         private static final Column[] COLUMNS = Column.values();
         private List<CudaBenchmarkSummary> summaries = List.of();
         private List<CudaBlockSweepResult.LaunchGeometry> launches = List.of();
+        private final Set<Integer> fastestTotal = new HashSet<>();
+        private final Set<Integer> fastestSpread = new HashSet<>();
         private final Map<CudaBlockTimingComparison.Chain, EnumMap<Column, Double>> scales = new HashMap<>();
 
         void update(List<CudaBenchmarkSummary> values, List<CudaBlockSweepResult.LaunchGeometry> geometry) {
@@ -90,7 +95,32 @@ final class CudaBlockSweepTable extends JTable {
                 scale.merge(Column.TOTAL, value.gpuTotal().median(), Math::max);
                 scale.merge(Column.SPEEDUP, Math.max(1, value.medianBasedSpeedup()), Math::max);
             }
+            updateLeaders();
             fireTableDataChanged();
+        }
+
+        private void updateLeaders() {
+            fastestTotal.clear();
+            fastestSpread.clear();
+            for (var comparison : CudaBlockTimingComparison.group(summaries)) {
+                var totalBlocks = comparison.fastestGpuTotalBlocks();
+                var spreadBlocks = comparison.fastestGpuPropagationBlocks();
+                for (var candidate : comparison.rankedByGpuTotal()) {
+                    if (totalBlocks.contains(candidate.workload().blockSize())) {
+                        fastestTotal.add(candidate.configurationId());
+                    }
+                    if (spreadBlocks.contains(candidate.workload().blockSize())) {
+                        fastestSpread.add(candidate.configurationId());
+                    }
+                }
+            }
+        }
+
+        private String leader(int configurationId) {
+            if (fastestTotal.contains(configurationId)) {
+                return fastestSpread.contains(configurationId) ? "Total and propagation" : "Total";
+            }
+            return fastestSpread.contains(configurationId) ? "Propagation" : "";
         }
 
         double maximum(Column column, int row) {
@@ -121,6 +151,7 @@ final class CudaBlockSweepTable extends JTable {
                 case CONFIGURED -> launches.get(row).configuredThreads();
                 case ACTIVE -> launches.get(row).activeThreads();
                 case UNUSED -> launches.get(row).unusedThreads();
+                case WINNER -> leader(summary.configurationId());
             };
         }
     }
