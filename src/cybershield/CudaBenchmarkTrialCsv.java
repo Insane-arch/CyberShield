@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 
 final class CudaBenchmarkTrialCsv {
-    private static final List<String> HEADERS = List.of("Configuration", "Computers", "Steps",
+    static final List<String> HEADERS = List.of("Configuration", "Computers", "Steps",
             "BlockSize", "Trial", "CpuMs", "GpuSpreadMs", "GpuTotalMs", "Speedup", "Correctness");
 
     private record TrialKey(int configuration, int trial) {}

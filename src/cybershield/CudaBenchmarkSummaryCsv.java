@@ -7,7 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 
 final class CudaBenchmarkSummaryCsv {
-    private static final List<String> HEADERS = List.of("Configuration", "Computers", "Steps", "BlockSize",
+    static final List<String> HEADERS = List.of("Configuration", "Computers", "Steps", "BlockSize",
             "Warmups", "Trials",
             "CpuMinimumMs", "CpuMaximumMs", "CpuMeanMs", "CpuMedianMs", "CpuStdDevMs",
             "GpuSpreadMinimumMs", "GpuSpreadMaximumMs", "GpuSpreadMeanMs", "GpuSpreadMedianMs", "GpuSpreadStdDevMs",
