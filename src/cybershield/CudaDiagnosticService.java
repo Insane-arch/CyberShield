@@ -1,0 +1,70 @@
+package cybershield;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+
+import static cybershield.CudaDiagnosticResult.Check;
+import static cybershield.CudaDiagnosticResult.Status;
+
+final class CudaDiagnosticService {
+    private final ProjectPaths paths;
+    private final NativeProcessExecutor executor = new NativeProcessExecutor();
+
+    CudaDiagnosticService(ProjectPaths paths) {
+        this.paths = paths;
+    }
+
+    CudaDiagnosticResult run(Check check) throws InterruptedException {
+        long started = System.nanoTime();
+        if (check == Check.ENVIRONMENT) {
+            var environment = CudaEnvironmentStatus.detect(paths);
+            var status = environment.areAllFeaturePrerequisitesAvailable() ? Status.PASSED : Status.UNAVAILABLE;
+            return new CudaDiagnosticResult(check, status, elapsed(started),
+                    environment.getAvailableFeatureCount() + " of " + environment.getFeatureStatuses().size()
+                            + " features have their required components.",
+                    environment.getSummary());
+        }
+
+        List<String> command = command(check);
+        if (!Files.isRegularFile(Path.of(command.get(0)))) {
+            return new CudaDiagnosticResult(check, Status.UNAVAILABLE, elapsed(started),
+                    "Missing executable " + Path.of(command.get(0)).getFileName() + ".", "");
+        }
+        try {
+            var result = executor.executeChecked(command, paths.getProjectRoot(), Duration.ofSeconds(30));
+            return new CudaDiagnosticResult(check, Status.PASSED, result.getDuration(), "Executable completed.",
+                    output(result));
+        } catch (NativeProcessExecutor.NativeProcessException failure) {
+            return new CudaDiagnosticResult(check, Status.FAILED, failure.getResult().getDuration(),
+                    "Native check exited with code " + failure.getExitCode() + ".", output(failure.getResult()));
+        } catch (IOException failure) {
+            return new CudaDiagnosticResult(check, Status.FAILED, elapsed(started),
+                    failure.getMessage(), "");
+        }
+    }
+
+    private List<String> command(Check check) {
+        return switch (check) {
+            case GPU_INVENTORY -> List.of(paths.getCudaDeviceInfoExecutable().toString());
+            case CUDA_SIMULATION -> new CudaCommandBuilder(paths).build(new CudaSimulationConfig(3, 0, 32));
+            case CPU_REFERENCE -> List.of(paths.getCpuReferenceExecutable().toString());
+            case CUDA_UTILITIES -> List.of(paths.getCudaUtilityChecksExecutable().toString());
+            case ENVIRONMENT -> throw new IllegalArgumentException("Environment check does not use a single command.");
+        };
+    }
+
+    private static Duration elapsed(long started) {
+        return Duration.ofNanos(System.nanoTime() - started);
+    }
+
+    private static String output(NativeProcessResult result) {
+        if (!result.hasStandardError()) {
+            return result.getStandardOutput();
+        }
+        return result.getStandardOutput() + System.lineSeparator() + "Standard error"
+                + System.lineSeparator() + result.getStandardError();
+    }
+}

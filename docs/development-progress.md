@@ -75,7 +75,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 235 | Optimization comparison charts | COMPLETED | `16ca96d` | 237 | Verified common-scale baseline and optimized bars using selected GPU median values |
 | 236 | Time reduction and acceleration indicators | COMPLETED | `9348122` | 238 | Swing probe verified signed GPU reductions, acceleration and regressed status |
 | 237 | Automated comparison tests | COMPLETED | `386745f` | 239 | CSV validation, paired calculations, native PowerShell round trip and summary fixtures passed |
-| 238–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 238 | Diagnostic result model | COMPLETED | `735e5cc` | 240 | Verified the immutable result fields and rejected negative elapsed time |
+| 239–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -84,4 +85,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 238, diagnostic result model.
+Next: milestone 239, diagnostic execution service.
