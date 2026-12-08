@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S9 are verified locally. Next is S10 distributed benchmarking and performance metrics.
+- S1 through S9 are verified locally. Current work is S10 phase 2, distributed benchmark timing.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -94,6 +94,7 @@
 | 340 | Recovery statistics and attempt history | COMPLETED | `a8272b3` | A successful reassignment retained the first attempt's endpoint and diagnostic classification. Pushed at 155 reachable commits, 130 Sultan author-email matches |
 | 345 | Distributed recovery regression verification | COMPLETED | `a8272b3` (verified source) | Fresh Java suites passed, including six retry checks and 11 batch check groups. All 85 PowerShell reliability checks passed across the worker, coordinator and persistent worker suites |
 | 346 | Retry and recovery documentation | COMPLETED | `26132d8` | Documented retry delay, bounded behavior and attempt history. Pushed at 156 reachable commits, 131 Sultan author-email matches |
+| 347–350, 352–354, 356, 359–361 | Verified TCP benchmark configuration, trial timing and metrics report | COMPLETED | `440c392` | A real worker completed one warmup and two measured trials, producing 12 verified requests and both trial orders. Pushed at 157 reachable commits, 132 Sultan author-email matches |
 | 351, 357, 371 | MPJ rank selection, execution timing and benchmark export | PREVIOUSLY SATISFIED | `e6631fc` and its benchmark dependencies | A three-rank benchmark verified all 12 task totals and exported six measurement rows |
 | 355, 358 | Separate worker execution and message timing | PENDING | — | Existing TCP timing captures the full request. Worker-local instrumentation and message boundary timing would be required for separate estimates |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

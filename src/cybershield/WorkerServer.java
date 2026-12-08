@@ -115,6 +115,7 @@ public class WorkerServer {
             System.out.println(
                     "Tasks expected: " + taskCount);
 
+            boolean reportTiming = Boolean.getBoolean("cybershield.workerTiming");
             for (int index = 0;
                     index < taskCount;
                     index++) {
@@ -128,7 +129,9 @@ public class WorkerServer {
                         + ", steps=" + task.steps()
                         + ", scenario=" + task.scenario());
 
+                long started = reportTiming ? System.nanoTime() : 0;
                 int result = task.sequentialTotal();
+                long simulationNanos = reportTiming ? System.nanoTime() - started : 0;
 
                 new WorkerResponse(taskId, result).writeTo(output);
                 output.flush();
@@ -137,6 +140,9 @@ public class WorkerServer {
                         "Sent task " + taskId
                         + " result: " + result
                         + " compromised.");
+                if (reportTiming) {
+                    System.out.println("Task " + taskId + " simulation duration: " + simulationNanos + " ns");
+                }
             }
 
             System.out.println(
