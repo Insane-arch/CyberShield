@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -16,16 +17,18 @@ import javax.swing.table.DefaultTableCellRenderer;
 final class HistoryTable extends JPanel {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
             .withZone(ZoneId.systemDefault());
+    private final Set<HistoryRecord.Kind> kinds;
     private final Rows model = new Rows();
     private final JTable table = new JTable(model);
 
-    HistoryTable(String name) {
+    HistoryTable(String name, Set<HistoryRecord.Kind> kinds) {
         super(new BorderLayout());
+        this.kinds = Set.copyOf(kinds);
         table.getAccessibleContext().setAccessibleName(name);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoCreateRowSorter(true);
         table.getColumnModel().getColumn(0).setPreferredWidth(140);
-        table.getColumnModel().getColumn(2).setPreferredWidth(165);
+        table.getColumnModel().getColumn(3).setPreferredWidth(165);
         table.setDefaultRenderer(Instant.class, new DefaultTableCellRenderer() {
             @Override protected void setValue(Object value) {
                 setText(value == null ? "" : DATE.format((Instant) value));
@@ -35,12 +38,12 @@ final class HistoryTable extends JPanel {
     }
 
     void show(List<HistoryRecord> entries) {
-        model.records = entries.stream().filter(entry -> entry.kind() == HistoryRecord.Kind.SIMULATION).toList();
+        model.records = entries.stream().filter(entry -> kinds.contains(entry.kind())).toList();
         model.fireTableDataChanged();
     }
 
     private static final class Rows extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Completed", "Workspace", "Execution", "Result rows"};
+        private static final String[] COLUMNS = {"Completed", "Kind", "Workspace", "Execution", "Result rows"};
         private List<HistoryRecord> records = List.of();
 
         @Override public int getRowCount() { return records.size(); }
@@ -49,7 +52,7 @@ final class HistoryTable extends JPanel {
         @Override public Class<?> getColumnClass(int column) {
             return switch (column) {
                 case 0 -> Instant.class;
-                case 3 -> Integer.class;
+                case 4 -> Integer.class;
                 default -> String.class;
             };
         }
@@ -58,9 +61,10 @@ final class HistoryTable extends JPanel {
             HistoryRecord item = records.get(row);
             return switch (column) {
                 case 0 -> item.completedAt();
-                case 1 -> item.workspace();
-                case 2 -> item.execution();
-                case 3 -> item.resultRows();
+                case 1 -> item.kind().toString();
+                case 2 -> item.workspace();
+                case 3 -> item.execution();
+                case 4 -> item.resultRows();
                 default -> throw new IndexOutOfBoundsException(column);
             };
         }

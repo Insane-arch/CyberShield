@@ -297,7 +297,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 458 | Timestamp management | COMPLETED | `a81fd66` | 458 | Compiled immutable UTC instants with injectable clock and independent per-run UUIDs |
 | 459 | Configuration preservation | COMPLETED | `522187a` | 459 | Compiled ordered configuration snapshots independent of later dashboard edits |
 | 460 | Result storage | COMPLETED | `7b9f187` | 460 | Round-tripped a timestamped record through a new store and preserved quoted Unicode-capable settings and multiline fields |
-| 461–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 461 | Simulation history table | COMPLETED | `d11dc5e` | 461 | Compiled the simulation history view with local display time and stable typed sorting |
+| 462–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–27 are complete. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -310,4 +311,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 461, simulation history table.
+Next: milestone 462, benchmark history table.
