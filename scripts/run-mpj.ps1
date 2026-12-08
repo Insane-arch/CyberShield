@@ -12,6 +12,7 @@ param(
         "MultiRankSimulation",
         "CollectiveSimulation",
         "BatchSimulation",
+        "GraphSimulation",
         "BatchSpeedupBenchmark"
     )]
     [string]$Program = "RankDemo",
@@ -119,6 +120,10 @@ try {
             }
             $ProgramArguments += $batchOptions
         }
+    } elseif ($Program -eq "GraphSimulation") {
+        if ($ProgramArguments.Count -notin @(0, 3)) {
+            throw "GraphSimulation expects no arguments or computers steps scenario."
+        }
     } elseif ($Program -eq "PointToPointDemo") {
         if ($ProgramArguments.Count -gt 0 -and
                 ($ProgramArguments.Count -ne 1 -or $ProgramArguments[0] -cne "--non-blocking")) {
@@ -207,6 +212,7 @@ try {
         MultiRankSimulation { "All 3 MPJ worker results match local and expected totals." }
         CollectiveSimulation { "All 3 gathered results match local and expected totals." }
         BatchSimulation { "All $batchTaskCount batch results match local and expected totals." }
+        GraphSimulation { "GRAPH PASS: Distributed state matches the sequential chain." }
         BatchSpeedupBenchmark {
             "All 12 task totals passed verification*"
             "CSV EXPORT PASS"

@@ -135,4 +135,8 @@ Physical checks remain with the project members.
 - Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
 - Milestone 385's implementation was pushed at `e259f84`, with 180 branch commits and 155 Sultan-authored commits. Batching tests and verified connection savings are recorded above.
 - Milestone 385's measurement and documentation commit `6a6ed2d` was pushed with 181 branch commits and 156 Sultan-authored commits. The unchanged baseline passed all 85 PowerShell checks and the MPJ suite before development resumed.
-- Next is S16, beginning at milestone 482. See the advanced extension in the [roadmap](sultan-development-roadmap.md). Milestones 477–478 retain their user-owned status.
+- S16 is in progress. Partition ownership and topology tests passed at `d4fc843`, pushed with 182 branch commits and 157 Sultan-authored commits. Milestones 477–478 retain their user-owned status.
+
+| Advanced milestone | Status | Supporting revision | Verification |
+| --- | --- | --- | --- |
+| 482–493, 501 | COMPLETED | `d4fc843` | Contiguous ownership, uneven blocks, excess ranks, global/local IDs, and symmetric boundary edges passed across 60 configurations |
