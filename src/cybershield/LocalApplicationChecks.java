@@ -27,6 +27,7 @@ public final class LocalApplicationChecks {
 
     public static void main(String[] args) throws Exception {
         window();
+        history();
         if (args.length > 0) {
             distributed(Path.of(args[0]));
         }
@@ -96,6 +97,38 @@ public final class LocalApplicationChecks {
             require(table.getRowCount() == 12 && records.getLast().simulation().rows().size() == 12, "MPI results and history");
             return null;
         });
+    }
+
+    private static void history() throws Exception {
+        var root = Files.createTempDirectory("cybershield-history-workflow-");
+        var store = new HistoryStore(root.resolve("history"));
+        var view = onEdt(() -> {
+            var report = new RunHistoryPanel(store);
+            var cpu = new CpuDashboardPanel(report::record);
+            button(cpu, "Run CPU simulation").doClick(0);
+            return report;
+        });
+        var name = "Simulation history";
+        await(() -> find(view, JTable.class, table -> name.equals(table.getAccessibleContext().getAccessibleName())).getRowCount() == 1);
+        onEdt(() -> {
+            var table = find(view, JTable.class, grid -> name.equals(grid.getAccessibleContext().getAccessibleName()));
+            table.setRowSelectionInterval(0, 0);
+            require(button(view, "Export CSV…").isEnabled() && button(view, "Save report…").isEnabled(), "Selected run enables export");
+            require(view.selected().simulation().rows().size() > 1, "Completed CPU steps available in the history view");
+            var search = find(view, JTextField.class, input -> "Search runs".equals(input.getAccessibleContext().getAccessibleName()));
+            search.setText("no matching execution");
+            require(table.getRowCount() == 0, "Search filters unmatched runs");
+            search.setText("sequential");
+            require(table.getRowCount() == 1, "Case-insensitive search restores the completed run");
+            return null;
+        });
+        var saved = new HistoryStore(store.directory()).load().records().getFirst();
+        var csv = HistoryExportFile.write(root.resolve("simulation.csv"), HistoryExportFile.Format.CSV, false,
+                writer -> HistoryExports.simulationCsv(writer, saved));
+        var report = HistoryExportFile.write(root.resolve("simulation.md"), HistoryExportFile.Format.MARKDOWN, false,
+                writer -> HistoryReports.markdown(writer, saved, HistoryReportOptions.DEFAULT));
+        require(CsvReader.read(csv).size() == saved.resultRows() + 1, "Export from reopened history");
+        require(Files.readString(report).contains(saved.id().toString()), "Report preserves the saved run identity");
     }
 
     private static JButton button(Container root, String caption) {

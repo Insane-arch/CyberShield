@@ -338,7 +338,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 499 | CPU workspace verification | PREVIOUSLY SATISFIED | `fababaf` | 388 | Reran the real CPU dashboard simulation, scheduling, cancellation, restart and CSV regression |
 | 500 | CUDA workspace verification | COMPLETED | `8163a37` | 484 | Ran the RTX 3060 through the real application tab and gave each GUI regression isolated history storage |
 | 501 | Benchmark workspace verification | PREVIOUSLY SATISFIED | `60bbb90` | 220 | Reran the live CUDA benchmark workspace and its measured trial and summary CSV checks |
-| 502–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 502 | Local distributed workspace verification | COMPLETED | `2b95111` | 485 | Ran live loopback TCP and MPJ from the actual tab and checked three worker rows, twelve rank rows and their history records |
+| 503–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -351,4 +352,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 502, local distributed workspace verification.
+Next: milestone 503, history and reports verification.
