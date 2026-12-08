@@ -94,6 +94,7 @@ final class DistributedDashboardPanel extends JPanel {
         cancel.setEnabled(true);
         active = Thread.ofVirtual().start(() -> {
             String message;
+            String diagnostics = "";
             try {
                 var coordinator = new DistributedCoordinatorService();
                 java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
@@ -103,11 +104,18 @@ final class DistributedDashboardPanel extends JPanel {
             } catch (InterruptedException failure) {
                 message = "Distributed run cancelled.";
                 Thread.currentThread().interrupt();
+            } catch (NativeProcessExecutor.NativeProcessException failure) {
+                message = "Coordinator exited with code " + failure.getExitCode() + ". See the run output.";
+                diagnostics = failure.getStandardError();
             } catch (java.io.IOException | IllegalArgumentException failure) {
                 message = failure.getMessage();
             }
+            String details = diagnostics;
             String completion = message;
             SwingUtilities.invokeLater(() -> {
+                if (!details.isBlank()) {
+                    output.append(System.lineSeparator() + details);
+                }
                 status.setText(completion);
                 active = null;
                 run.setEnabled(true);
