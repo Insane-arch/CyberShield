@@ -146,10 +146,13 @@ public class CyberShieldGUI extends JFrame {
             message.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
             workspaces.addTab("CUDA / GPU", message);
         }
-        workspaces.addTab("CPU parallelism", new CpuDashboardPanel());
+        var runHistory = new RunHistoryPanel(HistoryStore.forUser());
+        workspaces.addTab("CPU parallelism", new CpuDashboardPanel(runHistory::record));
         DistributedDashboardPanel distributed = new DistributedDashboardPanel();
         workspaces.addTab("Distributed", distributed);
-        workspaces.addTab("Performance comparison", new ComparisonDashboardPanel(distributed));
+        workspaces.addTab("Performance comparison", new ComparisonDashboardPanel(distributed, runHistory::record));
+        workspaces.addTab("History and reports", runHistory);
+        runHistory.requestReload();
         setContentPane(workspaces);
 
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));

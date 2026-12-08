@@ -55,8 +55,15 @@ final class CpuDashboardPanel extends JPanel {
     private CpuExecutionResult latestSimulation;
     private CpuBenchmarkResult latestBenchmark;
 
+    private final java.util.function.Consumer<HistoryRecord> historySink;
+
     CpuDashboardPanel() {
+        this(ignored -> {});
+    }
+
+    CpuDashboardPanel(java.util.function.Consumer<HistoryRecord> historySink) {
         super(new BorderLayout(8, 8));
+        this.historySink = historySink;
         setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         getAccessibleContext().setAccessibleName("CPU parallelism workspace");
         addLabeled(controls, "Execution mode", mode);
@@ -151,6 +158,7 @@ final class CpuDashboardPanel extends JPanel {
                 if (outcome.failure() == null && !stopping) {
                     latestSimulation = outcome.result();
                     showSimulation(latestSimulation);
+                    historySink.accept(HistoryCapture.cpuSimulation(latestSimulation));
                 }
                 finish(outcome.failure(), outcome.result() == null ? "" :
                         "CPU simulation finished with " + outcome.result().compromisedCount() + " compromised computers.");
@@ -176,6 +184,7 @@ final class CpuDashboardPanel extends JPanel {
                     timings.showResult(latestBenchmark, CpuTimingSeries.Kind.STEP);
                     scheduling.showResult(latestBenchmark, CpuTimingSeries.Kind.SCENARIO_BATCH);
                     views.setSelectedComponent(timingView);
+                    historySink.accept(HistoryCapture.cpuBenchmark(latestBenchmark));
                 }
                 finish(outcome.failure(), outcome.result() == null ? "" :
                         outcome.result().series().size() + " verified CPU timing series.");

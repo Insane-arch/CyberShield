@@ -8,6 +8,11 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.SwingUtilities;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -23,6 +28,8 @@ final class RunHistoryPanel extends JPanel {
     private static final String ALL_WORKSPACES = "All workspaces";
     private final HistoryStore store;
     private final JButton reload = new JButton("Reload history");
+    private final JButton export = new JButton("Export CSV…");
+    private final JButton report = new JButton("Save report…");
     private final JButton remove = new JButton("Delete selected run");
     private final JLabel status = new JLabel(" ");
     private boolean busy;
@@ -65,11 +72,15 @@ final class RunHistoryPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(reload);
         actions.add(remove);
+        actions.add(export);
+        actions.add(report);
         actions.add(status);
         add(actions, BorderLayout.SOUTH);
-        remove.setEnabled(false);
+        updateActions();
         reload.addActionListener(event -> requestReload());
         remove.addActionListener(event -> deleteSelected());
+        export.addActionListener(event -> exportSelected(false));
+        report.addActionListener(event -> exportSelected(true));
         views.addChangeListener(event -> updateDetails());
         simulations.onSelection(this::updateDetails);
         benchmarks.onSelection(this::updateDetails);
@@ -107,7 +118,10 @@ final class RunHistoryPanel extends JPanel {
 
     private void updateActions() {
         reload.setEnabled(!busy);
-        remove.setEnabled(!busy && selected() != null);
+        boolean hasSelection = !busy && selected() != null;
+        remove.setEnabled(hasSelection);
+        export.setEnabled(hasSelection);
+        report.setEnabled(hasSelection);
     }
 
     void requestReload() {
@@ -121,6 +135,64 @@ final class RunHistoryPanel extends JPanel {
             status.setText(loaded.records().size() + " saved runs" + (unreadable == 0 ? "" : " · " + unreadable + " unreadable"));
             status.setToolTipText(unreadable == 0 ? store.directory().toString() : String.join(" | ", loaded.problems()));
         });
+    }
+
+    void record(HistoryRecord entry) {
+        Thread.ofPlatform().name("CyberShield-history-save").start(() -> {
+            try {
+                store.save(entry);
+                SwingUtilities.invokeLater(this::requestReload);
+            } catch (IOException failure) {
+                SwingUtilities.invokeLater(() -> {
+                    status.setText("Could not save run history.");
+                    status.setToolTipText(failure.getMessage());
+                });
+            }
+        });
+    }
+
+    private void exportSelected(boolean asReport) {
+        var entry = selected();
+        if (entry == null) {
+            return;
+        }
+        try {
+            var options = asReport ? HistoryReportDialog.show(this) : null;
+            if (asReport && options == null) {
+                return;
+            }
+            var format = asReport ? options.format() : HistoryExportFile.Format.CSV;
+            var chooser = new JFileChooser();
+            String extension = format.extension.substring(1);
+            chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(extension.toUpperCase(java.util.Locale.ROOT), extension));
+            chooser.setSelectedFile(new java.io.File("cybershield-" + entry.kind().name().toLowerCase(java.util.Locale.ROOT)
+                    + "-" + entry.id().toString().substring(0, 8) + format.extension));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+            Path destination = HistoryExportFile.validate(chooser.getSelectedFile().toPath(), format);
+            boolean replace = Files.exists(destination);
+            if (replace && JOptionPane.showConfirmDialog(this, "Replace " + destination.getFileName() + "?", "Replace file",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) {
+                return;
+            }
+            HistoryExportFile.Content content = asReport
+                    ? format == HistoryExportFile.Format.MARKDOWN ? writer -> HistoryReports.markdown(writer, entry, options.options())
+                            : writer -> HistoryReports.plain(writer, entry, options.options())
+                    : switch (entry.kind()) {
+                        case SIMULATION -> writer -> HistoryExports.simulationCsv(writer, entry);
+                        case BENCHMARK -> writer -> HistoryExports.benchmarkCsv(writer, entry);
+                        case COMPARISON -> writer -> HistoryExports.comparisonCsv(writer, entry);
+                    };
+            perform("Writing " + destination.getFileName() + "…",
+                    () -> HistoryExportFile.write(destination, format, replace, content), path -> {
+                        status.setText("Saved " + path.getFileName());
+                        status.setToolTipText(path.toString());
+                    });
+        } catch (IOException | IllegalArgumentException failure) {
+            status.setText("Check the export settings.");
+            status.setToolTipText(failure.getMessage());
+        }
     }
 
     private void deleteSelected() {

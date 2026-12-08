@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities;
 
 final class ComparisonDashboardPanel extends JPanel {
     private final DistributedDashboardPanel distributed;
+    private final java.util.function.Consumer<HistoryRecord> historySink;
     private final ComparisonControls modes = new ComparisonControls();
     private final ComparisonService service = new ComparisonService(ProjectPaths::discover);
     private final JComboBox<CpuWorkload.Topology> topology = new JComboBox<>(CpuWorkload.Topology.values());
@@ -36,8 +37,13 @@ final class ComparisonDashboardPanel extends JPanel {
     private Thread active;
 
     ComparisonDashboardPanel(DistributedDashboardPanel distributed) {
+        this(distributed, ignored -> {});
+    }
+
+    ComparisonDashboardPanel(DistributedDashboardPanel distributed, java.util.function.Consumer<HistoryRecord> historySink) {
         super(new BorderLayout(8, 8));
         this.distributed = distributed;
+        this.historySink = historySink;
         JPanel workload = new JPanel(new GridLayout(0, 6, 8, 4));
         field(workload, "Topology", topology);
         field(workload, "Computers", computers);
@@ -148,6 +154,7 @@ final class ComparisonDashboardPanel extends JPanel {
         if (!result.note().isBlank()) {
             output.append(result.note() + System.lineSeparator());
         }
+        historySink.accept(HistoryCapture.comparison(result));
         finish("Finished " + result.rows().size() + " selected modes.");
     }
 
