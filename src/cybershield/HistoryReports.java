@@ -27,6 +27,40 @@ final class HistoryReports {
         }
     }
 
+    static void markdown(Writer output, HistoryRecord record) throws IOException {
+        line(output, "# CyberShield run report");
+        line(output, "");
+        markdownTable(output, List.of("Field", "Value"), summary(record));
+        line(output, "");
+        line(output, "## Settings");
+        line(output, "");
+        markdownTable(output, List.of("Setting", "Value"), record.settings().entrySet().stream()
+                .map(entry -> List.of(entry.getKey(), entry.getValue())).toList());
+        line(output, "");
+        line(output, "## Results");
+        line(output, "");
+        markdownTable(output, columns(record), rows(record));
+    }
+
+    private static void markdownTable(Writer output, List<String> columns, List<List<String>> rows) throws IOException {
+        markdownRow(output, columns);
+        markdownRow(output, java.util.Collections.nCopies(columns.size(), "---"));
+        for (var row : rows) {
+            markdownRow(output, row);
+        }
+    }
+
+    private static void markdownRow(Writer output, List<String> fields) throws IOException {
+        line(output, "| " + String.join(" | ", fields.stream().map(HistoryReports::markdownText).toList()) + " |");
+    }
+
+    private static String markdownText(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\\", "&#92;")
+                .replace("|", "&#124;").replace("`", "&#96;").replace("[", "&#91;").replace("]", "&#93;")
+                .replace("*", "&#42;").replace("_", "&#95;").replace("\r\n", "<br>")
+                .replace("\n", "<br>").replace("\r", "<br>");
+    }
+
     private static List<List<String>> summary(HistoryRecord record) {
         return List.of(List.of("Run ID", record.id().toString()), List.of("Completed (UTC)", record.completedAt().toString()),
                 List.of("Workspace", record.workspace()), List.of("Execution", record.execution()),
