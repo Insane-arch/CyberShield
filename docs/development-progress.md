@@ -311,7 +311,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 472 | Report configuration | COMPLETED | `f6e26f1` | 472 | Compiled title validation and independent settings and result sections for text and Markdown |
 | 473 | File validation | COMPLETED | `7fce86f` | 473 | Verified case-insensitive extensions and clear rejection for wrong extensions or missing directories |
 | 474 | Export error handling | COMPLETED | `2645ac2` | 474 | Verified refusal to overwrite without authorization, successful replacement, rollback after injected write failure and temporary-file cleanup |
-| 475–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 475 | Reporting workspace | COMPLETED | `6f9b821` | 475 | Compiled the application history workspace with real CPU and unified comparison capture, asynchronous loading and export |
+| 476–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–27 are complete. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -324,4 +325,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 475, reporting workspace.
+Next: milestone 476, history tests.
