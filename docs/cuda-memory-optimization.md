@@ -93,6 +93,14 @@ All four profiled workloads had lower median GPU total time. Download medians ro
 
 Use matching settings with [the measurement command](#reproduce-the-original-memory-profile) to capture another pair. A normal [CUDA application build](cuda-application.md#launch-from-powershell) uses the optimized source and leaves the diagnostic profile records disabled.
 
+## Reading the dashboard
+
+Select **CUDA / GPU**, **Benchmarks**, and **Memory optimization**, then choose **Open RTX 3060 report**. The default metric shows end-to-end GPU execution. Select **GPU propagation** for event time or **Host to device** and **Device to host** for the measured transfer intervals. Each row compares one chain size, step count and block size under the same repetition settings.
+
+For the 129-computer full-propagation workload, the table shows 8.559700 ms before and 6.611800 ms after, or a 22.76% reduction. The corresponding 1,000-computer figures are 53.631900 ms and 48.617500 ms, a 9.35% reduction. Switching to **Device to host** shows negative savings for three workloads. The acceleration column divides the baseline median by the optimized median for the selected interval. A ratio of 1 means equal medians. Zero-time denominators appear as unavailable. Hover over the deviation bars for the minimum, maximum and measured trial count.
+
+The archived timings and their variation apply to the measured device, compiler, workloads and run order. Bars share a scale within a selected interval. Use the numeric values when moving between intervals.
+
 ## Repeated-run variation
 
 | Computers | Steps | Baseline GPU total range (ms) | Baseline population SD (ms) | Optimized GPU total range (ms) | Optimized population SD (ms) |
