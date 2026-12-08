@@ -17,9 +17,9 @@ Use `task.sequentialTotal()` to run the same workload against a fresh chain in
 the local sequential simulator. This provides a reference for correctness and
 benchmarking.
 
-Each worker handles one request at a time. The coordinator assigns the next
-pending task when a worker finishes. Start workers with enough sessions for the
-batch. The busiest worker can process every task if the others become unavailable.
+Each worker handles one request at a time. Start workers with enough sessions
+for the batch. A surviving worker may need to process the remaining tasks
+after another endpoint fails.
 Each connection carries one task and uses wire ID 1. The returned task ID in the
 Java report is the task's one-based position in the input list.
 
@@ -45,6 +45,26 @@ Java report is the task's one-based position in the input list.
 The request duration includes connection, worker processing, and the response.
 Batch elapsed time includes dispatch and progress callbacks. Both are measured
 in the coordinator JVM.
+
+## Scheduling policies
+
+| Policy | Initial assignment |
+| --- | --- |
+| `DYNAMIC` (default) | Any idle worker can take the next pending task |
+| `CONTIGUOUS` | Balanced contiguous blocks in endpoint order |
+| `ROUND_ROBIN` | Consecutive tasks cycle through the endpoints |
+| `runWeighted` | Contiguous blocks sized by positive `WorkerCapacity` weights, with remaining tasks assigned by fractional share |
+
+Select a policy with `DistributedBatch.run(request, policy, onResult)`. For
+weighted execution, pass the workload, endpoint weights, options and callback
+to `runWeighted`. Each weight controls the initial task share. The coordinator
+still limits each endpoint to one request in flight.
+
+If an endpoint fails, another worker can receive its unstarted assignments.
+The attempt limit applies to reassignments of tasks already sent to a worker.
+The report's `completedTaskSpread()` subtracts the lowest completed-task
+count from the highest across configured endpoints. This measures differences
+in task counts. Check per-worker request durations to compare time spent.
 
 ## Dependencies and local verification
 

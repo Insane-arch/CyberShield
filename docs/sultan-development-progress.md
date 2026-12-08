@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S6 are verified locally. Current work is S7 phase 2, static worker scheduling.
+- S1 through S7 are verified locally. Next is S8 worker health and monitoring.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -77,6 +77,7 @@
 | 265, 268–270, 277–286, 288–290 | Dynamic TCP scheduling, worker allocation, states, load selection and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | The work-conserving policy dispatches only to idle endpoints, which have the minimum active load. The regression verifies that a faster available worker receives additional work |
 | 267, 273 | Worker capacity representation and weighted allocation | COMPLETED | `db7e20a` | Verified a 3:1 task split for configured capacity weights 2:1, with unchanged simulation totals. Pushed at 143 reachable commits, 118 Sultan author-email matches |
 | 274, 276 | Static assignment validation and regressions | COMPLETED | `532b3ad` | Zero capacity is rejected. A failed static assignment yielded one terminal failure and redistributed unstarted tasks without using a retry. Pushed at 144 reachable commits, 119 Sultan author-email matches |
+| 287, 291 | Completed-task imbalance and static/dynamic verification | COMPLETED | `42b232a` | All tested policies returned identical sequential totals. Static assignment showed zero completed-task spread and the delayed dynamic fixture showed a spread of two. Pushed at 145 reachable commits, 120 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
