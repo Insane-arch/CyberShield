@@ -8,6 +8,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -21,6 +22,8 @@ final class CudaMemoryDashboard extends JPanel {
     private final JButton optimizedButton = new JButton("Select optimized profile");
     private final JButton compareButton = new JButton("Compare memory profiles");
     private final CudaMemoryTimingTable chart = new CudaMemoryTimingTable();
+    private final JComboBox<CudaMemoryComparison.Metric> metrics = new JComboBox<>();
+    private List<CudaMemoryComparison> comparisons = List.of();
     private final JLabel status = new JLabel("Choose two memory profile CSV files.");
     private final ProjectPaths paths;
     private final Consumer<Boolean> busy;
@@ -46,6 +49,9 @@ final class CudaMemoryDashboard extends JPanel {
         controls.add(baselineButton);
         controls.add(optimizedButton);
         controls.add(compareButton);
+        metrics.getAccessibleContext().setAccessibleName("CUDA memory interval");
+        metrics.addActionListener(event -> showMetric());
+        controls.add(metrics);
         add(controls, BorderLayout.NORTH);
         add(new JScrollPane(chart), BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
@@ -106,9 +112,20 @@ final class CudaMemoryDashboard extends JPanel {
     }
 
     void showComparisons(List<CudaMemoryComparison> comparisons) {
-        chart.showMetric(comparisons, CudaMemoryComparison.Metric.ALLOCATION);
-        status.setText(comparisons.size() + " verified memory comparisons · allocation timing.");
+        this.comparisons = List.copyOf(comparisons);
+        metrics.removeAllItems();
+        for (var metric : CudaMemoryComparison.Metric.values()) {
+            if ((metric == CudaMemoryComparison.Metric.ALLOCATION || metric == CudaMemoryComparison.Metric.PROPAGATION)
+                    && comparisons.stream().anyMatch(item -> item.metric() == metric)) {
+                metrics.addItem(metric);
+            }
+        }
+        status.setText(comparisons.size() + " verified memory comparisons.");
         status.setToolTipText(null);
+    }
+
+    private void showMetric() {
+        chart.showMetric(comparisons, (CudaMemoryComparison.Metric) metrics.getSelectedItem());
     }
 
     void setAvailable(boolean available) {
