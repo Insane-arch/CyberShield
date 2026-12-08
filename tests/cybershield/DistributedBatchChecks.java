@@ -163,18 +163,20 @@ public final class DistributedBatchChecks {
         }
     }
 
-    private static void testContiguousAllocation(List<DistributedBatch.Task> tasks) throws Exception {
+    private static void testStaticAllocation(List<DistributedBatch.Task> tasks,
+            DistributedBatch.Scheduling policy, int... expectedWorker) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker first = new Worker(2, ready, false, false);
                 Worker second = new Worker(2, ready, false, false)) {
-            var request = new DistributedBatch.Request(tasks, List.of(first.endpoint(), second.endpoint()), OPTIONS);
-            var report = DistributedBatch.run(request, DistributedBatch.Scheduling.CONTIGUOUS, result -> {});
+            var endpoints = List.of(first.endpoint(), second.endpoint());
+            var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
+            var report = DistributedBatch.run(request, policy, result -> {});
             check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
-                    .equals(List.of(first.endpoint(), first.endpoint(), second.endpoint(), second.endpoint())),
-                    "Contiguous policy did not preserve the assigned blocks");
+                    .equals(IntStream.of(expectedWorker).mapToObj(endpoints::get).toList()),
+                    "Unexpected endpoint assignment under " + policy);
             check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
                     .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
-                    "Contiguous policy changed the simulation totals");
+                    "Unexpected simulation totals under " + policy);
             first.verify();
             second.verify();
         }
@@ -261,8 +263,9 @@ public final class DistributedBatchChecks {
         System.out.println("PASS: Expected totals match the simulator at propagation and protection boundaries");
         testDynamicAllocation(tasks);
         System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
-        testContiguousAllocation(tasks);
-        System.out.println("PASS: Static contiguous allocation retains initial assignment and correct totals");
+        testStaticAllocation(tasks, DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1, 1);
+        testStaticAllocation(tasks, DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0, 1);
+        System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);

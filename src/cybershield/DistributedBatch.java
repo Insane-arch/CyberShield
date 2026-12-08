@@ -68,7 +68,7 @@ public final class DistributedBatch {
         }
     }
 
-    public enum Scheduling { DYNAMIC, CONTIGUOUS }
+    public enum Scheduling { DYNAMIC, CONTIGUOUS, ROUND_ROBIN }
 
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
@@ -140,6 +140,10 @@ public final class DistributedBatch {
         if (scheduling == Scheduling.DYNAMIC) {
             for (int task = 0; task < workload.size(); task++) {
                 shared.addLast(task);
+            }
+        } else if (scheduling == Scheduling.ROUND_ROBIN) {
+            for (int task = 0; task < workload.size(); task++) {
+                assignments.get(task % workers.size()).addLast(task);
             }
         } else {
             int task = 0;

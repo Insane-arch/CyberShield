@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S6 are verified locally. Next is S7 scheduling configuration and static worker assignment.
+- S1 through S6 are verified locally. Current work is S7 phase 2, static worker scheduling.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -72,6 +72,7 @@
 | 262 | MPI batch message regressions | COMPLETED | `076955c` | Source-level checks pass for workload order and incomplete, missing, duplicate, out-of-range and misplaced results. Pushed at 138 reachable commits, 113 Sultan author-email matches |
 | 263 | Workload consistency across allocation policies | COMPLETED | `147e7e3` | Contiguous and round-robin execution both reported 604 across the same 12 tasks. All 11 launcher cases passed. Pushed at 139 reachable commits, 114 Sultan author-email matches |
 | 264 | Messaging and partitioning documentation | COMPLETED | `a598905` | Documented both policies, MPI result ordering, and commands for launch and parser tests. Pushed at 140 reachable commits, 115 Sultan author-email matches |
+| 266, 271, 275 | Configurable static contiguous worker scheduling | COMPLETED | `52753a5` | Configuration, allocation and execution share one entry point. The static and dynamic loopback cases matched the local reference. Pushed at 141 reachable commits, 116 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
