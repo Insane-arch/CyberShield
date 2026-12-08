@@ -45,7 +45,10 @@ public final class CudaApplicationChecks {
         if (args.length == 0 || args[0].equals("memory")) {
             checkMemoryDashboard();
         }
-        System.out.println("CUDA application checks passed.");
+        if (args.length == 0 || args[0].equals("cpu")) {
+            checkCpuDashboard();
+        }
+        System.out.println("CyberShield application checks passed.");
     }
 
     private static void checkWorkloadConsistency() throws Exception {
@@ -239,6 +242,61 @@ public final class CudaApplicationChecks {
                 return null;
             });
         } finally {
+            onEdt(() -> {
+                window.dispose();
+                return null;
+            });
+        }
+    }
+
+    private static void checkCpuDashboard() throws Exception {
+        var window = onEdt(CyberShieldGUI::new);
+        Path directory = Files.createTempDirectory("CyberShield CPU dashboard ");
+        try {
+            var dashboard = onEdt(() -> {
+                var navigation = (JTabbedPane) window.getContentPane();
+                navigation.setSelectedIndex(navigation.indexOfTab("CPU parallelism"));
+                var cpu = (CpuDashboardPanel) tab(navigation, "CPU parallelism");
+                var topology = find(cpu, JLabel.class, label -> "Topology".equals(label.getText()));
+                ((JComboBox<?>) topology.getLabelFor()).setSelectedItem(CpuWorkload.Topology.STAR);
+                var defence = find(cpu, JLabel.class, label -> "Defence".equals(label.getText()));
+                ((JComboBox<?>) defence.getLabelFor()).setSelectedItem(CpuWorkload.Defence.PROTECT);
+                var mode = find(cpu, JLabel.class, label -> "Execution mode".equals(label.getText()));
+                ((JComboBox<?>) mode.getLabelFor()).setSelectedItem(CpuExecutionResult.Mode.POOLED);
+                spinner(cpu, "Computers").setValue(7);
+                spinner(cpu, "Simulation steps").setValue(3);
+                button(cpu, "Run CPU simulation").doClick(0);
+                button(cpu, "Cancel CPU run").doClick(0);
+                return cpu;
+            });
+            await(() -> hasLabel(dashboard, "CPU run cancelled."));
+            onEdt(() -> {
+                button(dashboard, "Run CPU simulation").doClick(0);
+                return null;
+            });
+            await(() -> hasLabel(dashboard, "CPU simulation finished with 6 compromised computers."));
+            onEdt(() -> {
+                require(namedTable(dashboard, "CPU simulation step history").getRowCount() == 4
+                        && namedTable(dashboard, "CPU simulation final states").getRowCount() == 7,
+                        "history and final states are visible after restart");
+                spinner(dashboard, "Benchmark warm-ups").setValue(0);
+                spinner(dashboard, "Measured trials").setValue(1);
+                button(dashboard, "Run CPU benchmark").doClick(0);
+                return null;
+            });
+            await(() -> hasLabel(dashboard, "20 verified CPU timing series."));
+            Path csv = directory.resolve("measured CPU trials.csv");
+            onEdt(() -> {
+                require(namedTable(dashboard, "CPU step benchmark timing").getRowCount() == 7
+                        && namedTable(dashboard, "CPU scenario scheduling benchmarks").getRowCount() == 13,
+                        "step and scheduling tables stay separate");
+                dashboard.exportBenchmark(csv);
+                return null;
+            });
+            await(() -> hasLabel(dashboard, "CPU benchmark CSV exported."));
+            require(CsvReader.read(csv).size() == 21, "CPU workflow exports every verified trial");
+        } finally {
+            cleanWorkspace(directory);
             onEdt(() -> {
                 window.dispose();
                 return null;
