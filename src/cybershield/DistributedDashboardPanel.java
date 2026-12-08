@@ -20,6 +20,9 @@ import javax.swing.SpinnerNumberModel;
 
 final class DistributedDashboardPanel extends JPanel {
     private final JButton run = new JButton("Run distributed comparison");
+    private final JButton runMpi = new JButton("Run local MPI batch");
+    private final JSpinner ranks = new JSpinner(new SpinnerNumberModel(3, MpjConfiguration.MIN_RANKS,
+            MpjConfiguration.MAX_RANKS, 1));
     private final JButton cancel = new JButton("Cancel run");
     private final JTextArea output = new JTextArea(12, 65);
     private Thread active;
@@ -58,10 +61,12 @@ final class DistributedDashboardPanel extends JPanel {
         workerOptions.gridwidth = 4;
         workerOptions.anchor = GridBagConstraints.LINE_START;
         configuration.add(localWorkers, workerOptions);
+        addField(new JLabel("MPI ranks"), ranks, 6, 0);
         add(configuration, BorderLayout.NORTH);
         status.getAccessibleContext().setAccessibleName("Distributed execution status");
         JPanel actions = new JPanel();
         actions.add(run);
+        actions.add(runMpi);
         actions.add(cancel);
         actions.add(status);
         add(actions, BorderLayout.SOUTH);
@@ -69,7 +74,8 @@ final class DistributedDashboardPanel extends JPanel {
         output.getAccessibleContext().setAccessibleName("Coordinator output");
         add(new JScrollPane(output), BorderLayout.CENTER);
         cancel.setEnabled(false);
-        run.addActionListener(event -> start());
+        run.addActionListener(event -> start(false));
+        runMpi.addActionListener(event -> start(true));
         cancel.addActionListener(event -> {
             if (active != null) {
                 cancel.setEnabled(false);
@@ -79,28 +85,36 @@ final class DistributedDashboardPanel extends JPanel {
         });
     }
 
-    private void start() {
+    private void start(boolean mpi) {
         final DistributedConfiguration selected;
+        final MpjConfiguration mpiConfig;
         try {
-            selected = selectedConfiguration();
+            selected = mpi ? null : selectedConfiguration();
+            mpiConfig = mpi ? new MpjConfiguration(selectedClasses(), number(ranks), MpjConfiguration.DEFAULT_TIMEOUT) : null;
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
             return;
         }
         boolean manageWorkers = localWorkers.isSelected();
         output.setText("");
-        status.setText("Contacting the configured workers…");
+        status.setText(mpi ? "Launching local MPI ranks…" : "Contacting the configured workers…");
         run.setEnabled(false);
+        runMpi.setEnabled(false);
         cancel.setEnabled(true);
         active = Thread.ofVirtual().start(() -> {
             String message;
             String diagnostics = "";
             try {
-                var coordinator = new DistributedCoordinatorService();
                 java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
-                DistributedResult result = manageWorkers ? coordinator.executeWithLoopbackWorkers(selected, stream)
-                        : coordinator.execute(selected, stream);
-                message = result.tasks().size() + " worker results match the local reference.";
+                if (mpi) {
+                    new MpjExecutionService().execute(mpiConfig, stream);
+                    message = "MPI process completed. See the run output.";
+                } else {
+                    var coordinator = new DistributedCoordinatorService();
+                    DistributedResult result = manageWorkers ? coordinator.executeWithLoopbackWorkers(selected, stream)
+                            : coordinator.execute(selected, stream);
+                    message = result.tasks().size() + " worker results match the local reference.";
+                }
             } catch (InterruptedException failure) {
                 message = "Distributed run cancelled.";
                 Thread.currentThread().interrupt();
@@ -119,6 +133,7 @@ final class DistributedDashboardPanel extends JPanel {
                 status.setText(completion);
                 active = null;
                 run.setEnabled(true);
+                runMpi.setEnabled(true);
                 cancel.setEnabled(false);
             });
         });
@@ -138,10 +153,14 @@ final class DistributedDashboardPanel extends JPanel {
         configuration.add(control, cells);
     }
 
-    DistributedConfiguration selectedConfiguration() {
+    private Path selectedClasses() {
         if (classes.getText().isBlank()) {
             throw new IllegalArgumentException("Enter the collaborator class directory.");
         }
+        return Path.of(classes.getText().strip());
+    }
+
+    DistributedConfiguration selectedConfiguration() {
         List<DistributedConfiguration.Endpoint> endpoints = new ArrayList<>();
         for (int index = 0; index < hosts.size(); index++) {
             endpoints.add(new DistributedConfiguration.Endpoint(hosts.get(index).getText(), number(ports.get(index))));
@@ -149,7 +168,7 @@ final class DistributedDashboardPanel extends JPanel {
         if (localWorkers.isSelected() && endpoints.stream().anyMatch(endpoint -> !endpoint.host().equals("127.0.0.1"))) {
             throw new IllegalArgumentException("Local workers require 127.0.0.1 for all three hosts.");
         }
-        return new DistributedConfiguration(Path.of(classes.getText().strip()), endpoints,
+        return new DistributedConfiguration(selectedClasses(), endpoints,
                 number(connectTimeout), number(readTimeout));
     }
 
