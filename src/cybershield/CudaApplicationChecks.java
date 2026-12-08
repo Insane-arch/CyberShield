@@ -11,6 +11,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
@@ -35,6 +37,9 @@ public final class CudaApplicationChecks {
         }
         if (args.length == 0 || args[0].equals("errors")) {
             checkFailureRecovery();
+        }
+        if (args.length == 0 || args[0].equals("sweep")) {
+            checkBlockSweepWorkspace();
         }
         System.out.println("CUDA application checks passed.");
     }
@@ -127,6 +132,49 @@ public final class CudaApplicationChecks {
             }
         } finally {
             cleanWorkspace(directory);
+        }
+    }
+
+    private static void checkBlockSweepWorkspace() throws Exception {
+        var window = onEdt(CyberShieldGUI::new);
+        try {
+            var sweep = onEdt(() -> {
+                var navigation = (JTabbedPane) window.getContentPane();
+                navigation.setSelectedIndex(navigation.indexOfTab("CUDA / GPU"));
+                var cuda = (Container) tab(navigation, "CUDA / GPU");
+                var benchmarks = find(cuda, CudaBenchmarkPanel.class, panel -> true);
+                var tabs = find(benchmarks, JTabbedPane.class, pane -> pane.indexOfTab("Block sizes") >= 0);
+                tabs.setSelectedIndex(tabs.indexOfTab("Block sizes"));
+                var panel = (CudaBlockSweepPanel) tab(tabs, "Block sizes");
+                var label = find(panel, JLabel.class, item -> item.getText().equals("Chain sizes"));
+                ((JTextField) label.getLabelFor()).setText("3, 33");
+                spinner(panel, "Sweep warm-ups").setValue(0);
+                spinner(panel, "Sweep measured trials").setValue(1);
+                for (String size : List.of("128", "256", "512", "1024")) {
+                    find(panel, JCheckBox.class, box -> box.getText().equals(size)).setSelected(false);
+                }
+                var run = button(panel, "Run block-size sweep");
+                run.doClick(0);
+                require(!button(cuda, "Run CUDA").isEnabled(), "sweep owns the CUDA execution controls");
+                require(button(panel, "Cancel sweep").isEnabled(), "sweep exposes cancellation");
+                return panel;
+            });
+            await(() -> button(sweep, "Run block-size sweep").isEnabled());
+            onEdt(() -> {
+                require(hasLabel(sweep, "Block-size sweep verified."), "sweep completion");
+                var table = namedTable(sweep, "CUDA block-size sweep results");
+                require(table.getRowCount() == 4 && table.getValueAt(2, 0).equals(33)
+                        && table.getValueAt(2, 2).equals(32)
+                        && table.getValueAt(2, 8).equals(2) && table.getValueAt(2, 9).equals(64)
+                        && table.getValueAt(2, 11).equals(31), "sweep workload and measured launch results");
+                require(button(sweep, "Export CSV bundle").isEnabled(), "export available for a completed sweep");
+                return null;
+            });
+        } finally {
+            onEdt(() -> {
+                window.dispose();
+                return null;
+            });
         }
     }
 
