@@ -102,6 +102,9 @@
 | 370 | Socket benchmark CSV export | COMPLETED | `055a0d6` | A live benchmark exported two paired trials. A second write to the same destination preserved the existing file. Pushed at 161 reachable commits, 136 Sultan author-email matches |
 | 372 | Benchmark calculation and export regressions | COMPLETED | `51239b1` | Known samples verified timings, ratios, CSV metadata, retry cost fields, and preservation of existing measurements. Pushed at 162 reachable commits, 137 Sultan author-email matches |
 | 373 | Local distributed benchmark | COMPLETED | `8a1df11` | One and two real worker JVMs each verified two warmup and five measured pairs. Both CSVs contain five measured rows. Pushed at 163 reachable commits, 138 Sultan author-email matches |
+| 374 | Socket performance documentation | COMPLETED | `d3c4d7a` | Recorded verified timings, environment, timing boundaries and run commands. Pushed at 164 reachable commits, 139 Sultan author-email matches |
+| 375–384, 386–388 | Configurable workload, endpoint validation and resource limits | PREVIOUSLY SATISFIED | `e708b72`, `f13e5b0`, `52753a5`, `14dc203`, `fb47dbd` | The scheduler limits each worker to one active request. Workload and endpoint counts are validated, workers reuse processes between sessions, and attempt timings and cancellation expose connection costs and cleanup |
+| 385 | Combine several dynamic tasks per connection | PENDING | — | The legacy fixed coordinator supports multi-task sessions. Dynamic scheduling uses one request per connection for worker-level reassignment and cancellation |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
