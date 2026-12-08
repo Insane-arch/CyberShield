@@ -32,6 +32,17 @@ if ($LASTEXITCODE -eq 0) {
 4. Open **Benchmarks** and set the warm-ups from 0 to 20 and measured trials from 1 to 100. The benchmark uses the selected computer count and block size with its full propagation budget. Successful runs write distinct trial and summary CSV filenames to `out`. The **Measured trials**, **Statistics**, and **Optimization** views also accept CSV files from the checkout's scripts.
 5. Open **GPU information** to retrieve the device inventory. In **Diagnostics**, choose a single check or **Run all checks**, then select a result to read the native diagnostic details.
 
+## Verification
+
+```powershell
+.\scripts\check-cuda-application.ps1
+.\scripts\check-cuda-application.ps1 -Native
+```
+
+The default command checks CPU containment, CUDA configuration and parsing, benchmark and CSV fixtures, and the missing-executable path. The hardware mode runs the native process, GPU environment, device inventory, simulation, benchmark, CSV and Swing integration checks. Each mode creates fresh Java classes in the temporary directory and leaves the checkout's `out` intact.
+
+The hardware suite passed on the local NVIDIA GeForce RTX 3060 Laptop GPU with 6 GiB of memory, compute capability 8.6, and CUDA runtime 12.8. It included six CPU containment checks, 22 native process checks, 30 environment checks, 30 GPU information checks, and the CUDA fixture and Swing integration suites. The optimization export test compared two copies of the same measured summary and verified an unchanged result. Historical performance measurements and their workload settings are documented in the [CUDA timing notes](cuda-performance-timing.md), [benchmark export guide](cuda-benchmark-export.md) and [optimization notes](cuda-synchronization-optimization.md).
+
 ## Architecture
 
 | Layer | Responsibility |
