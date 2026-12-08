@@ -10,6 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -27,6 +28,8 @@ final class ComparisonDashboardPanel extends JPanel {
     private final JButton compare = new JButton("Run comparison");
     private final JButton cancel = new JButton("Cancel comparison");
     private final JLabel status = new JLabel("Ready");
+    private final JTabbedPane views = new JTabbedPane();
+    private final ComparisonResultTable results = new ComparisonResultTable();
     private final JTextArea output = new JTextArea(12, 60);
     private Thread active;
 
@@ -49,7 +52,9 @@ final class ComparisonDashboardPanel extends JPanel {
 
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Comparison run output");
-        add(new JScrollPane(output), BorderLayout.CENTER);
+        views.addTab("Results", results);
+        views.addTab("Run output", new JScrollPane(output));
+        add(views, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(compare);
         actions.add(cancel);
@@ -96,9 +101,12 @@ final class ComparisonDashboardPanel extends JPanel {
             request = request();
         } catch (ParseException | IllegalArgumentException failure) {
             status.setText("Check the comparison settings.");
+            views.setSelectedIndex(1);
             output.setText(failure.getMessage());
             return;
         }
+        results.clear();
+        views.setSelectedIndex(1);
         output.setText("");
         status.setText("Comparing " + request.workload().tasks() + " tasks per mode…");
         compare.setEnabled(false);
@@ -112,6 +120,8 @@ final class ComparisonDashboardPanel extends JPanel {
     }
 
     private void complete(ComparisonRun result) {
+        results.update(result, ComparisonTiming.COMPUTE);
+        views.setSelectedIndex(0);
         if (!result.note().isBlank()) {
             output.append(result.note() + System.lineSeparator());
         }
