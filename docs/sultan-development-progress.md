@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 is verified locally. The next work is reconciliation of S2 phase 1, starting with the structured socket message.
+- S1 is verified locally. Current work is S2 phase 3, socket protocol regression checks.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -33,6 +33,9 @@
 | 129 | Shared binary task encoder | COMPLETED | `627c4c6` | Both coordinator paths use the typed encoder. The retry and batch fixtures accepted the current wire format. Pushed at 116 reachable commits, 91 Sultan author-email matches |
 | 130 | Validated binary task decoder | COMPLETED | `2a80b7f` | The real worker decoded existing protocol clients and all 35 persistent session checks passed. Pushed at 117 reachable commits, 92 Sultan author-email matches |
 | 131–132 | Structured worker response and binary encoding | COMPLETED | `1d27b06` | Response and its serializer share one worker call site. A model-only commit would add no independent behavior. All 35 persistent session checks passed. Pushed at 118 reachable commits, 93 Sultan author-email matches |
+| 133 | Shared response decoder | COMPLETED | `eb0e17a` | Containment, coordinator retry and batch cases passed. Pushed at 119 reachable commits, 94 Sultan author-email matches |
+| 134–142 | Response ID validation, socket options, lifecycle, transport, and endpoint diagnostics | PREVIOUSLY SATISFIED | `d5b66bd`, `4698a78`, `ac79159`, `c6a5b18` | Timeouts, interruption cleanup, transport retries, malformed IDs and invalid totals covered by current Java and PowerShell checks |
+| 143–144 | Wire compatibility and bounded messages | PREVIOUSLY SATISFIED | `d5b66bd`, `2a80b7f` | Existing sessions use a bounded task count followed by fixed-size records. Compatibility checks continue in S2 phase 3 |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
