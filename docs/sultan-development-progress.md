@@ -76,6 +76,7 @@
 | 272 | Round-robin TCP scheduling | COMPLETED | `e90f1e7` | Two loopback workers processed alternating tasks and matched all sequential totals. Pushed at 142 reachable commits, 117 Sultan author-email matches |
 | 265, 268–270, 277–286, 288–290 | Dynamic TCP scheduling, worker allocation, states, load selection and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | The work-conserving policy dispatches only to idle endpoints, which have the minimum active load. The regression verifies that a faster available worker receives additional work |
 | 267, 273 | Worker capacity representation and weighted allocation | COMPLETED | `db7e20a` | Verified a 3:1 task split for configured capacity weights 2:1, with unchanged simulation totals. Pushed at 143 reachable commits, 118 Sultan author-email matches |
+| 274, 276 | Static assignment validation and regressions | COMPLETED | `532b3ad` | Zero capacity is rejected. A failed static assignment yielded one terminal failure and redistributed unstarted tasks without using a retry. Pushed at 144 reachable commits, 119 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 

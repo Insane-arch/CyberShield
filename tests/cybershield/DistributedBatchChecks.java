@@ -144,6 +144,7 @@ public final class DistributedBatchChecks {
                     "Distributed totals disagree with the sequential reference");
             check(report.workers().get(0).completed() == 1 && report.workers().get(1).completed() == 3,
                     "Wrong worker allocation");
+            check(report.completedTaskSpread() == 2, "Incorrect dynamic worker task spread");
             slow.verify();
             fast.verify();
         } finally {
@@ -177,6 +178,7 @@ public final class DistributedBatchChecks {
             check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
                     .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
                     "Unexpected simulation totals under " + policy);
+            check(report.completedTaskSpread() == 0, "Expected equal static worker task counts");
             first.verify();
             second.verify();
         }

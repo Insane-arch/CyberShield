@@ -95,6 +95,12 @@ public final class DistributedBatch {
             results = List.copyOf(results);
             workers = List.copyOf(workers);
         }
+
+        /** Difference between the highest and lowest completed-task counts for configured workers. */
+        public int completedTaskSpread() {
+            var counts = workers.stream().mapToInt(WorkerStats::completed).summaryStatistics();
+            return counts.getCount() == 0 ? 0 : counts.getMax() - counts.getMin();
+        }
     }
 
     private record Active(int taskIndex, int workerIndex, Socket socket) {
