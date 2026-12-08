@@ -55,7 +55,15 @@ Each task constructs a fresh Network object.
 
 ## Task Allocation
 
-Tasks are assigned in contiguous blocks.
+Tasks are assigned in contiguous blocks by default. Pass `--round-robin` as
+the fourth application argument to cycle through ranks in task order.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program BatchSimulation -Ranks 5 -ProgramArguments @('100', '99', '12', '--round-robin')
+```
+
+Both policies partition independent simulation tasks. Each task creates
+its own full chain.
 
 Each rank receives:
 
@@ -81,10 +89,10 @@ Rank 0 also executes its assigned tasks.
 
 ### Broadcast
 
-Rank 0 broadcasts four integers:
+Rank 0 broadcasts five integers:
 
 ```text
-[status, computer count, step count, task count]
+[status, computer count, step count, task count, round-robin flag]
 ```
 
 Unexpected application arguments cause rank 0 to broadcast a
@@ -117,7 +125,9 @@ The result displacement is twice its task displacement.
 Gatherv collects the pairs at rank 0 in their assigned buffer
 positions.
 
-The output displays one-based task numbers.
+Rank 0 verifies each result against its assigned slot and rejects missing,
+duplicate, or unexpected task IDs. Output rows appear in workload order using
+one-based task numbers.
 
 ### Reduce
 
@@ -244,3 +254,11 @@ After building, run the bounded MPJ suite from Windows PowerShell 5.1.
 The suite exercises rank validation, blocking and non-blocking point-to-point,
 zero-step collective execution, uneven batches, idle ranks, and rejection of
 invalid workloads. The default timeout is 30 seconds for each invocation.
+
+The batch result parser can also be checked independently of the launcher.
+
+```powershell
+$classPath = "out\mpi;out;$env:MPJ_HOME\lib\mpj.jar"
+javac -cp $classPath -d out\mpi tests/cybershieldmpi/BatchResultChecks.java
+java -cp $classPath cybershieldmpi.BatchResultChecks
+```

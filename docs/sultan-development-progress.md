@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S5 are verified locally. Current work is S6 phase 3, result validation after partitioning.
+- S1 through S6 are verified locally. Next is S7 scheduling configuration and static worker assignment.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -70,6 +70,7 @@
 | 259 | Balanced contiguous partitioning regression | COMPLETED | `d960041` | Three ranks each processed four tasks, producing the verified sum 604. Pushed at 137 reachable commits, 112 Sultan author-email matches |
 | 260–261 | Uneven allocation and small workloads | PREVIOUSLY SATISFIED | `c15d494` | Five-rank runs cover excess ranks and 12-task remainders; the three-rank fixed case covers zero steps |
 | 262 | MPI batch message regressions | COMPLETED | `076955c` | Source-level checks pass for workload order and incomplete, missing, duplicate, out-of-range and misplaced results. Pushed at 138 reachable commits, 113 Sultan author-email matches |
+| 263 | Workload consistency across allocation policies | COMPLETED | `147e7e3` | Contiguous and round-robin execution both reported 604 across the same 12 tasks. All 11 launcher cases passed. Pushed at 139 reachable commits, 114 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
