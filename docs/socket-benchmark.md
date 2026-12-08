@@ -65,3 +65,33 @@ by the configured worker count.
 - Failed and retried request durations are also summed per trial. A failed
   retry appears in both columns. Measuring the effect of recovery on wall-clock
   time requires a controlled comparison.
+
+## Scaling sweeps
+
+Run these commands after building the core and MPJ classes. The socket script
+starts and cleans up its loopback workers. The MPJ script uses the verified
+local multicore launcher.
+
+```powershell
+& ./scripts/run-socket-scaling.ps1 -WorkerCounts 1,2,4 -TaskCounts 12,24
+& ./scripts/run-socket-scaling.ps1 -Scaling Weak -WorkerCounts 1,2,4 -TaskCounts 6
+& ./scripts/run-mpj-scaling.ps1 -Ranks 1,3,5
+```
+
+The socket strong sweep holds task count fixed. In the weak sweep, `TaskCounts`
+specifies tasks per worker. Each script writes trial CSVs and a summary under
+`out/benchmarks` by default. Ratios use the smallest configured worker or rank
+count as the baseline. Strong scaling efficiency divides relative speedup by
+relative worker count. Weak scaling efficiency compares elapsed time at the
+same number of tasks per worker.
+
+Four socket workers also verified 24 tasks with 300 computers and 299 steps
+each. Across two measured trials on the same laptop, the sequential mean was
+132.604 ms and the TCP mean was 69.064 ms. This workload differed from the
+one- and two-worker run above. [Four-worker trial data](results/socket-loopback-2026-12-08-workers-4-large.csv)
+
+MPJ Express 0.44 verified 12 tasks of 500 computers and 499 steps on the same
+laptop. Six measured pairs followed three warmup pairs at each rank count.
+Mean MPJ time was 281.652 ms at one rank, 128.947 ms at three ranks, and
+99.782 ms at five ranks. Relative efficiency against the one-rank MPJ time was
+72.8% at three ranks and 56.5% at five ranks. [MPJ sweep data](results/mpj-loopback-2026-12-08/scaling-summary.csv)
