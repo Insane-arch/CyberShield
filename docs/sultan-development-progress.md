@@ -82,6 +82,7 @@
 | 293, 297 | Observed availability and last successful request | COMPLETED | `d3d3b56` | The scheduler records status and success time from completed requests. The reassignment case verified both failed and healthy worker observations. Pushed at 147 reachable commits, 122 Sultan author-email matches |
 | 295–296, 298 | Endpoint registration, status collection and diagnostics | PREVIOUSLY SATISFIED | `e708b72`, `c6a5b18` | Explicitly configured endpoints and immutable report records already carry the latest observed result and task diagnostics |
 | 294, 299–304 | Worker lifecycle and versioned health protocol | COMPLETED | `1551922` | A real worker reported ready and busy on a separate configured port. Multiple observations preserved its single simulation session and it closed both ports after a verified task. All 53 existing worker checks passed. Pushed at 148 reachable commits, 123 Sultan author-email matches |
+| 305–311 | Monitoring refresh, counts, diagnostics and recovery | COMPLETED | `f241847` | A live worker became available after a failed observation, and removal preserved its last successful response. Pushed at 149 reachable commits, 124 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
