@@ -8,38 +8,46 @@ import java.util.Locale;
 final class HistoryReports {
     private HistoryReports() {}
 
-    static void plain(Writer output, HistoryRecord record) throws IOException {
-        line(output, "CyberShield run report");
+    static void plain(Writer output, HistoryRecord record, HistoryReportOptions options) throws IOException {
+        line(output, options.title());
         line(output, "");
         for (var item : summary(record)) {
             line(output, item.getFirst() + "  " + item.getLast());
         }
-        line(output, "");
-        line(output, "Settings");
-        for (var entry : record.settings().entrySet()) {
-            line(output, entry.getKey() + "  " + entry.getValue());
+        if (options.settings()) {
+            line(output, "");
+            line(output, "Settings");
+            for (var entry : record.settings().entrySet()) {
+                line(output, entry.getKey() + "  " + entry.getValue());
+            }
         }
-        line(output, "");
-        line(output, "Results");
-        line(output, String.join("  |  ", columns(record)));
-        for (var row : rows(record)) {
-            line(output, String.join("  |  ", row));
+        if (options.resultRows()) {
+            line(output, "");
+            line(output, "Results");
+            line(output, String.join("  |  ", columns(record)));
+            for (var row : rows(record)) {
+                line(output, String.join("  |  ", row));
+            }
         }
     }
 
-    static void markdown(Writer output, HistoryRecord record) throws IOException {
-        line(output, "# CyberShield run report");
+    static void markdown(Writer output, HistoryRecord record, HistoryReportOptions options) throws IOException {
+        line(output, "# " + markdownText(options.title()));
         line(output, "");
         markdownTable(output, List.of("Field", "Value"), summary(record));
-        line(output, "");
-        line(output, "## Settings");
-        line(output, "");
-        markdownTable(output, List.of("Setting", "Value"), record.settings().entrySet().stream()
-                .map(entry -> List.of(entry.getKey(), entry.getValue())).toList());
-        line(output, "");
-        line(output, "## Results");
-        line(output, "");
-        markdownTable(output, columns(record), rows(record));
+        if (options.settings()) {
+            line(output, "");
+            line(output, "## Settings");
+            line(output, "");
+            markdownTable(output, List.of("Setting", "Value"), record.settings().entrySet().stream()
+                    .map(entry -> List.of(entry.getKey(), entry.getValue())).toList());
+        }
+        if (options.resultRows()) {
+            line(output, "");
+            line(output, "## Results");
+            line(output, "");
+            markdownTable(output, columns(record), rows(record));
+        }
     }
 
     private static void markdownTable(Writer output, List<String> columns, List<List<String>> rows) throws IOException {
