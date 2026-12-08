@@ -94,13 +94,14 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 254 | CUDA application architecture documentation | COMPLETED | `6e6fee6` | 256 | Checked architecture and source references against the verified implementation |
 | 255 | GUI technical usage instructions | COMPLETED | `f9f4a86` | 257 | Verified documented GUI entry with Java 21 target classes on the local JDK |
 | 256 | Automated verification documentation | COMPLETED | `ed2ea87` | 258 | Verified the default documented command and recorded the previously observed RTX 3060 results |
-| 257–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 257 | Technical documentation consistency review | COMPLETED | `0cf19ad` | 259 | Verified README and CUDA application documentation links and current workflow references |
+| 258–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
-Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–16 are complete. Phase 17 adds the application build, usage, architecture and verification references.
+Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 257, technical documentation consistency review.
+Next: milestone 258, block-size benchmark configuration.
