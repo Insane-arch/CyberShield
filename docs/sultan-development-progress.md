@@ -115,6 +115,8 @@
 | 419 | Configurable Java MPI process and error adapter | COMPLETED | `6391d85` | The Java process adapter verified a real five-rank batch and reported expiry of a deliberately short process timeout. Pushed at 170 reachable commits, 145 Sultan author-email matches |
 | 420 | Dashboard TCP integration test | PREVIOUSLY SATISFIED | `b42ca26` on Hamza's branch | Hamza's isolated integration test passed against the current worker and coordinator, and Sultan's Java loopback checks cover the configurable batch API |
 | 421–422 | Configurable MPJ adapter and result contract verification | COMPLETED | `d6ed14e` | The adapter matched the shared sequential workload, streamed complete diagnostics and rejected incomplete or timed-out runs. TCP and MPI CSV field mappings were confirmed against the recorded trial data. Pushed at 171 reachable commits, 146 Sultan author-email matches |
+| 423 | Application integration contract documentation | COMPLETED | `fe8de00` | Documented the existing Swing process path and configurable Java APIs. Pushed at 172 reachable commits, 147 Sultan author-email matches |
+| 424, 426–427, 429 | Build configuration, MPJ dependency validation and error reporting | PREVIOUSLY SATISFIED | `04bfdd5` | The full PowerShell build validates the JDK, MPJ jars and separate core/MPJ outputs |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.

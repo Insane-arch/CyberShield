@@ -4,12 +4,21 @@
 #
 # Implementation: Sultan Majeed
 
+param(
+    [string]$OutputDirectory = "out",
+    [switch]$CoreOnly
+)
+
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $coreSourceDirectory = Join-Path $projectRoot "src\cybershield"
 $mpjSourceDirectory = Join-Path $projectRoot "mpi-java\src"
-$coreOutput = Join-Path $projectRoot "out"
+$coreOutput = if ([IO.Path]::IsPathRooted($OutputDirectory)) {
+    [IO.Path]::GetFullPath($OutputDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $projectRoot $OutputDirectory))
+}
 $mpjOutput = Join-Path $coreOutput "mpi"
 
 Write-Host "CyberShield - Java and MPJ Build"
@@ -26,19 +35,21 @@ try {
         throw "javac was not found. Add your JDK bin directory to PATH."
     }
 
-    if ([string]::IsNullOrWhiteSpace($env:MPJ_HOME)) {
-        throw "MPJ_HOME is not set. Set it to your MPJ Express folder."
-    }
+    if (!$CoreOnly) {
+        if ([string]::IsNullOrWhiteSpace($env:MPJ_HOME)) {
+            throw "MPJ_HOME is not set. Set it to your MPJ Express folder."
+        }
 
-    $mpjJar = Join-Path $env:MPJ_HOME "lib\mpj.jar"
-    $starterJar = Join-Path $env:MPJ_HOME "lib\starter.jar"
+        $mpjJar = Join-Path $env:MPJ_HOME "lib\mpj.jar"
+        $starterJar = Join-Path $env:MPJ_HOME "lib\starter.jar"
 
-    if (-not (Test-Path -LiteralPath $mpjJar -PathType Leaf)) {
-        throw "MPJ library not found: $mpjJar"
-    }
+        if (-not (Test-Path -LiteralPath $mpjJar -PathType Leaf)) {
+            throw "MPJ library not found: $mpjJar"
+        }
 
-    if (-not (Test-Path -LiteralPath $starterJar -PathType Leaf)) {
-        throw "MPJ launcher not found: $starterJar"
+        if (-not (Test-Path -LiteralPath $starterJar -PathType Leaf)) {
+            throw "MPJ launcher not found: $starterJar"
+        }
     }
 
     $coreSources = @(
@@ -48,25 +59,11 @@ try {
             Select-Object -ExpandProperty FullName
     )
 
-    $mpjSources = @(
-        Get-ChildItem -LiteralPath $mpjSourceDirectory `
-            -Filter "*.java" -File -Recurse |
-            Sort-Object FullName |
-            Select-Object -ExpandProperty FullName
-    )
-
     if ($coreSources.Count -eq 0) {
         throw "No core Java source files were found."
     }
 
-    if ($mpjSources.Count -eq 0) {
-        throw "No MPJ Java source files were found."
-    }
-
     New-Item -ItemType Directory -Force -Path $coreOutput |
-        Out-Null
-
-    New-Item -ItemType Directory -Force -Path $mpjOutput |
         Out-Null
 
     Write-Host "Compiling core Java sources: $($coreSources.Count)"
@@ -76,6 +73,25 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Core Java compilation failed with exit code $LASTEXITCODE."
     }
+
+    if ($CoreOnly) {
+        Write-Host "BUILD PASS: Core Java sources compiled successfully."
+        Write-Host "Core output: $coreOutput"
+        exit 0
+    }
+
+    $mpjSources = @(
+        Get-ChildItem -LiteralPath $mpjSourceDirectory `
+            -Filter "*.java" -File -Recurse |
+            Sort-Object FullName |
+            Select-Object -ExpandProperty FullName
+    )
+
+    if ($mpjSources.Count -eq 0) {
+        throw "No MPJ Java source files were found."
+    }
+    New-Item -ItemType Directory -Force -Path $mpjOutput |
+        Out-Null
 
     Write-Host "Compiling MPJ Java sources: $($mpjSources.Count)"
 

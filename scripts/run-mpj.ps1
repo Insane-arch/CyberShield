@@ -19,7 +19,9 @@ param(
     [ValidateRange(1, 12)]
     [int]$Ranks = 4,
 
-    [string[]]$ProgramArguments = @()
+    [string[]]$ProgramArguments = @(),
+
+    [string]$ClassDirectory = "out"
 )
 
 $ErrorActionPreference = "Stop"
@@ -126,7 +128,11 @@ try {
         throw "$Program does not accept application arguments in this launcher."
     }
 
-    $coreOutput = Join-Path $projectRoot "out"
+    $coreOutput = if ([IO.Path]::IsPathRooted($ClassDirectory)) {
+        [IO.Path]::GetFullPath($ClassDirectory)
+    } else {
+        [IO.Path]::GetFullPath((Join-Path $projectRoot $ClassDirectory))
+    }
     $mpjOutput = Join-Path $coreOutput "mpi"
     $classFile = Join-Path $mpjOutput "cybershieldmpi\$Program.class"
 
@@ -184,7 +190,7 @@ try {
     Write-Host "Application arguments: $($ProgramArguments -join ' ')"
 
     if ($Program -eq "BatchSpeedupBenchmark") {
-        Write-Host "Benchmark CSV folder: $(Join-Path $coreOutput 'benchmarks')"
+        Write-Host "Benchmark CSV folder: $(Join-Path $projectRoot 'out/benchmarks')"
         Write-Host "Check both result verification and CSV EXPORT PASS."
     }
 
