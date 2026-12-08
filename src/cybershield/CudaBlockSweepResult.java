@@ -21,6 +21,10 @@ record CudaBlockSweepResult(CudaBlockSweepPlan plan, List<CudaBenchmarkTrial> me
         return List.copyOf(launches);
     }
 
+    List<CudaBlockTimingComparison> timingComparisons() {
+        return CudaBlockTimingComparison.group(summaries());
+    }
+
     List<CudaBenchmarkSummary> summaries() {
         var summaries = new ArrayList<CudaBenchmarkSummary>(plan.workloads().size());
         for (int index = 0; index < plan.workloads().size(); index++) {
