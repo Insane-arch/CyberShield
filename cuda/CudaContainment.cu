@@ -2,6 +2,7 @@
 #include "CudaUtils.h"
 #include "CpuSimulation.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,7 @@ using cybershield::cuda::calculateBlocks;
 using cybershield::cuda::isPowerOfTwo;
 
 using Clock = std::chrono::steady_clock;
+using DeviceState = unsigned char;
 
 constexpr int DEFAULT_BLOCK_SIZE = 128;
 constexpr int MIN_BLOCK_SIZE = 32;
@@ -89,8 +91,8 @@ int parseNumber(
 
 // One GPU thread processes one simulated computer.
 __global__ void spreadOneStep(
-    const int* current,
-    int* next,
+    const DeviceState* current,
+    DeviceState* next,
     int isolatedIndex,
     int protectedIndex,
     int count
@@ -200,8 +202,8 @@ std::vector<int> expectedStates(
 
 // Device capacity is shared by the sequential scenarios in one executable run.
 struct DeviceBuffers {
-    int* current = nullptr;
-    int* next = nullptr;
+    DeviceState* current = nullptr;
+    DeviceState* next = nullptr;
 
     DeviceBuffers() = default;
     DeviceBuffers(const DeviceBuffers&) = delete;
@@ -247,12 +249,14 @@ bool runScenario(
     timing.name = name;
 
     size_t bytes =
-        static_cast<size_t>(count) * sizeof(int);
+        static_cast<size_t>(count) * sizeof(DeviceState);
 
     std::vector<int> initial(count, 0);
     std::vector<int> isolated(count, 0);
     std::vector<int> protectedNodes(count, 0);
-    std::vector<int> gpuResult(count, 0);
+    std::vector<DeviceState> gpuResult(count);
+    std::vector<DeviceState> gpuInitial(count, 0);
+    gpuInitial[0] = 1;
 
     initial[0] = 1;
 
@@ -306,8 +310,8 @@ bool runScenario(
     auto gpuStart = Clock::now();
 
     device.allocate(bytes);
-    int* deviceCurrent = device.current;
-    int* deviceNext = device.next;
+    DeviceState* deviceCurrent = device.current;
+    DeviceState* deviceNext = device.next;
 
 #ifdef CYBERSHIELD_PROFILE_MEMORY
     auto allocationFinish = Clock::now();
@@ -317,7 +321,7 @@ bool runScenario(
     checkCuda(
         cudaMemcpy(
             deviceCurrent,
-            initial.data(),
+            gpuInitial.data(),
             bytes,
             cudaMemcpyHostToDevice
         ),
@@ -373,7 +377,7 @@ bool runScenario(
         // Previously submitted kernels retain their original
         // pointer arguments. The next kernel receives the
         // swapped buffer addresses.
-        int* temporary = deviceCurrent;
+        DeviceState* temporary = deviceCurrent;
 
         deviceCurrent = deviceNext;
         deviceNext = temporary;
@@ -464,11 +468,11 @@ bool runScenario(
     );
 
     // Compare complete CPU and GPU state arrays.
-    bool match = cpuResult == gpuResult;
+    bool match = std::equal(cpuResult.begin(), cpuResult.end(), gpuResult.begin(), gpuResult.end());
 
     bool expectedMatch =
         cpuResult == expected &&
-        gpuResult == expected;
+        std::equal(expected.begin(), expected.end(), gpuResult.begin(), gpuResult.end());
 
     int cpuTotal = std::accumulate(
         cpuResult.begin(),

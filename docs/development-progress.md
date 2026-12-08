@@ -144,7 +144,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 304 | Reproducible performance baseline | COMPLETED | `0b5b24b` | 306 | Archived 48 verified scenario profiles across zero-step and full workloads on RTX 3060 using an isolated build |
 | 305 | Allocation reuse investigation | COMPLETED | `7ba7b72` | 307 | Analyzed observed allocation/release cost and identified same-size sequential scenarios as the reuse boundary |
 | 306 | Device buffer management | COMPLETED | `faef264` | 308 | Isolated profiling build verified zero-step/full cases and charged allocation to the first case and release to the last |
-| 307–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 307 | Host-to-device transfer reduction | COMPLETED | `53f7877` | 309 | Verified one remaining upload and correct zero, partial and full propagation on small odd/even and boundary chains |
+| 308–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -153,4 +154,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 307, host-to-device transfer reduction.
+Next: milestone 308, device-to-host transfer reduction.
