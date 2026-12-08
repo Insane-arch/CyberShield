@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -46,6 +47,37 @@ public final class MpjGraphExecutionChecks {
         } catch (IOException expected) {
             check(expected.getMessage().contains("timeout"), "Wrong graph timeout error");
         }
+        verifyBenchmark(config, run);
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyBenchmark(MpjGraphExecution.Configuration config, MpjGraphExecution.Run run)
+            throws IOException {
+        check(GraphBenchmark.amdahlSpeedup(4, 0) == 4 && GraphBenchmark.amdahlSpeedup(4, 1) == 1
+                && Math.abs(GraphBenchmark.amdahlSpeedup(4, 0.25) - 16.0 / 7) < 1e-12, "Incorrect Amdahl ratio");
+        check(GraphBenchmark.karpFlatt(1, 1).isEmpty() && GraphBenchmark.karpFlatt(4, 0).isEmpty()
+                && GraphBenchmark.karpFlatt(4, Double.NaN).isEmpty()
+                && Math.abs(GraphBenchmark.karpFlatt(4, 2).orElseThrow() - 1.0 / 3) < 1e-12,
+                "Incorrect Karp-Flatt ratio or zero/one boundary");
+        var benchmark = new GraphBenchmark.Report(new GraphBenchmark.Configuration(config, 0, 1), List.of(run));
+        check(benchmark.summarize().propagation().meanNanos() == run.result().maxRankPropagationNanos(),
+                "Incorrect single-trial summary");
+        Path directory = Files.createTempDirectory("cybershield-graph-export-");
+        Path csv = directory.resolve("graph.csv");
+        try {
+            benchmark.exportCsv(csv);
+            List<String> rows = Files.readAllLines(csv);
+            check(rows.size() == 2 && rows.getLast().contains("1|1|1|0|0") && rows.getLast().endsWith(",12,96,3,true"),
+                    "CSV lost correctly verified measurements");
+            try {
+                benchmark.exportCsv(csv);
+                throw new AssertionError("Graph benchmark overwrote existing measurements");
+            } catch (java.nio.file.FileAlreadyExistsException expected) {
+                check(Files.readAllLines(csv).equals(rows), "Second export changed existing data");
+            }
+        } finally {
+            Files.deleteIfExists(csv);
+            Files.delete(directory);
+        }
     }
 }

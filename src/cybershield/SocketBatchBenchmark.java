@@ -133,7 +133,7 @@ public final class SocketBatchBenchmark {
         return new RequestCosts(failed, retried, connected, written, read);
     }
 
-    private static Timing timing(long[] samples) {
+    static Timing timing(long[] samples) {
         Arrays.sort(samples);
         int size = samples.length;
         if (size == 0) {
