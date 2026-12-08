@@ -2,6 +2,8 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.util.Locale;
+import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
@@ -18,6 +20,10 @@ final class CudaSimulationPanel extends JPanel {
             CudaSimulationConfig.DEFAULT_STEPS, CudaSimulationConfig.MIN_STEPS,
             CudaSimulationConfig.MAX_STEPS, 1));
     private final JCheckBox automaticSteps = new JCheckBox("Automatic steps", true);
+    private final JComboBox<Integer> blockSize = new JComboBox<>(
+            CudaSimulationConfig.SUPPORTED_BLOCK_SIZES.toArray(Integer[]::new));
+    private final JLabel geometry = new JLabel();
+
     private final JTabbedPane views = new JTabbedPane();
 
     private void updateSteps() {
@@ -27,6 +33,17 @@ final class CudaSimulationPanel extends JPanel {
         }
         steps.setEnabled(!automatic);
     }
+    private CudaSimulationConfig configuration() {
+        return new CudaSimulationConfig((int) computers.getValue(), (int) steps.getValue(),
+                (int) blockSize.getSelectedItem());
+    }
+
+    private void updateGeometry() {
+        var config = configuration();
+        geometry.setText(String.format(Locale.ROOT, "%d blocks, %d unused threads",
+                config.gpuBlocks(), config.unusedThreads()));
+    }
+
     CudaSimulationPanel(ProjectPaths paths) {
         super(new BorderLayout());
         JLabel computerLabel = new JLabel("Computers");
@@ -41,6 +58,15 @@ final class CudaSimulationPanel extends JPanel {
         automaticSteps.addActionListener(event -> updateSteps());
         computers.addChangeListener(event -> updateSteps());
         updateSteps();
+        blockSize.setSelectedItem(CudaSimulationConfig.DEFAULT_BLOCK_SIZE);
+        JLabel blockLabel = new JLabel("Threads per block");
+        blockLabel.setLabelFor(blockSize);
+        controls.add(blockLabel);
+        controls.add(blockSize);
+        controls.add(geometry);
+        computers.addChangeListener(event -> updateGeometry());
+        blockSize.addActionListener(event -> updateGeometry());
+        updateGeometry();
         add(controls, BorderLayout.NORTH);
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
         add(views, BorderLayout.CENTER);
