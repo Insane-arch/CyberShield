@@ -119,6 +119,7 @@
 | 424, 426–427, 429 | Build configuration, MPJ dependency validation and error reporting | PREVIOUSLY SATISFIED | `04bfdd5` | The full PowerShell build validates the JDK, MPJ jars and separate core/MPJ outputs |
 | 425, 428 | Core-only and isolated Java/MPJ builds | COMPLETED | `b9fbd00` | Core-only build passed without MPJ. Full build and a five-rank launch passed with spaces in the output path. Pushed at 173 reachable commits, 148 Sultan author-email matches |
 | 431, 435–436, 440 | Managed loopback workers, MPI and benchmark launchers, and scoped cleanup | PREVIOUSLY SATISFIED | `5d76bdf`, `b90deda`, `2181498` | Existing launchers and sweep scripts start and clean up only their owned processes |
+| 430, 432–434 | Worker, coordinator and managed socket demo launch | COMPLETED | `9a1ed71` | Demo returned 100, 1 and 50. The worker and coordinator wrappers preserve Java's configuration error exit code. Pushed at 174 reachable commits, 149 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
