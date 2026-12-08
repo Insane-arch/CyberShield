@@ -60,9 +60,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 220 | CSV reader | COMPLETED | `90f0dd9` | 221 | Verified BOM, escapes, embedded CRLF, trailing empty fields and malformed quotes |
 | 221 | Benchmark trial data model | COMPLETED | `50cd510` | 222 | Checked workload identity and rejection of contradictory GPU timings |
 | 222 | Trial CSV schema validation | COMPLETED | `38a8ed2` | 223 | Imported two real measured trials and rejected a duplicate native row |
-| 223–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 223 | Trial results table | COMPLETED | `b8c7482` | 224 | Swing verified all ten typed columns and a read-only measured row |
+| 224–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 223, trial results table.
+Next: milestone 224, CSV import and filtering.
