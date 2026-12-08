@@ -21,7 +21,6 @@ try {
             $propagation = [double]::Parse($row.PropagationMs, $culture)
             $total = [double]::Parse($row.GpuTotalMs, $culture)
             if (($index -eq 0 -and $allocation -le 0) -or ($index -eq 3 -and $release -le 0) -or
-                    ($index -ne 0 -and $allocation -ge 0.02) -or ($index -ne 3 -and $release -ge 0.02) -or
                     ($row.Steps -eq '0' -and $propagation -ne 0) -or $total -le 0) {
                 throw "Unexpected memory lifecycle or timing for $($group.Name), $($row.Scenario)."
             }

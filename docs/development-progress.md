@@ -158,7 +158,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 318 | Overall timing analysis | COMPLETED | `18665f1` | 321 | Reported measured GPU total and propagation medians, keeping zero-step and full-propagation workloads distinct |
 | 319 | Statistical comparison | COMPLETED | `cf4143c` | 322 | Verified native per-workload median bounds and reported range and population deviation from both repeated profiles |
 | 320 | Memory-related automated tests | COMPLETED | `668468c` | 323 | Verified first/last allocation and release, zero-step event timing and all state outcomes on 16 isolated profiles |
-| 321–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 321 | Native CUDA regression tests | COMPLETED | `1749342` | 324 | Verified the isolated 88-check native build plus propagation regression against the optimized source |
+| 322–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -169,4 +170,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 321, native CUDA regression tests.
+Next: milestone 322, performance comparison tests.
