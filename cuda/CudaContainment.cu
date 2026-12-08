@@ -91,8 +91,8 @@ int parseNumber(
 
 // One GPU thread processes one simulated computer.
 __global__ void spreadOneStep(
-    const DeviceState* current,
-    DeviceState* next,
+    const DeviceState* __restrict__ current,
+    DeviceState* __restrict__ next,
     int isolatedIndex,
     int protectedIndex,
     int count
@@ -103,31 +103,14 @@ __global__ void spreadOneStep(
         return;
     }
 
-    next[index] = current[index];
-
-    if (current[index] != 0 ||
-        index == isolatedIndex ||
-        index == protectedIndex) {
-        return;
+    DeviceState state = current[index];
+    if (state == 0 && index != isolatedIndex && index != protectedIndex) {
+        bool spreadFromLeft = index > 0 && index - 1 != isolatedIndex && current[index - 1] != 0;
+        if (spreadFromLeft || (index + 1 < count && index + 1 != isolatedIndex && current[index + 1] != 0)) {
+            state = 1;
+        }
     }
-
-    bool receivesAttack = false;
-
-    // Check left neighbour.
-    if (index > 0 &&
-        current[index - 1] != 0 &&
-        index - 1 != isolatedIndex) {
-        receivesAttack = true;
-    }
-
-    // Check right neighbour.
-    if (index + 1 < count &&
-        current[index + 1] != 0 &&
-        index + 1 != isolatedIndex) {
-        receivesAttack = true;
-    }
-
-    next[index] = receivesAttack ? 1 : 0;
+    next[index] = state;
 }
 
 // Validate GPU block configuration.

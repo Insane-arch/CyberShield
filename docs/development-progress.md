@@ -146,6 +146,7 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 306 | Device buffer management | COMPLETED | `faef264` | 308 | Isolated profiling build verified zero-step/full cases and charged allocation to the first case and release to the last |
 | 307 | Host-to-device transfer reduction | COMPLETED | `53f7877` | 309 | Verified one remaining upload and correct zero, partial and full propagation on small odd/even and boundary chains |
 | 308 | Device-to-host transfer reduction | COMPLETED | `a7a9686` | 310 | Verified byte-sized states retained full CPU and expected-state comparisons at zero, odd, and even iteration counts |
+| 308 | Device-to-host transfer reduction | COMPLETED | `b9b13d7` | 311 | Verified byte-sized states retained full CPU and expected-state comparisons at zero, odd, and even iteration counts |
 | 309–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
