@@ -1,0 +1,57 @@
+param(
+    [ValidateRange(5, 300)]
+    [int]$TimeoutSeconds = 30
+)
+
+$ErrorActionPreference = "Stop"
+$projectRoot = Split-Path -Parent $PSScriptRoot
+
+function Assert-MpjRun {
+    param(
+        [string]$Name,
+        [string]$LauncherArguments,
+        [bool]$ShouldSucceed,
+        [string[]]$ExpectedOutput
+    )
+
+    $command = "& .\scripts\run-mpj.ps1 $LauncherArguments"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo.FileName = Join-Path $PSHOME "powershell.exe"
+    $process.StartInfo.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    $process.StartInfo.WorkingDirectory = $projectRoot
+    $process.StartInfo.UseShellExecute = $false
+    $process.StartInfo.CreateNoWindow = $true
+    $process.StartInfo.RedirectStandardOutput = $true
+    $process.StartInfo.RedirectStandardError = $true
+
+    try {
+        [void]$process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
+            & taskkill.exe /PID $process.Id /T /F | Out-Null
+            throw "$Name exceeded the ${TimeoutSeconds}s deadline."
+        }
+
+        $output = $stdout.GetAwaiter().GetResult() + "`n" + $stderr.GetAwaiter().GetResult()
+        if (($process.ExitCode -eq 0) -ne $ShouldSucceed) {
+            throw "$Name returned exit code $($process.ExitCode).`n$output"
+        }
+        foreach ($marker in $ExpectedOutput) {
+            if (!$output.Contains($marker)) {
+                throw "$Name did not report '$marker'.`n$output"
+            }
+        }
+        Write-Host "PASS: $Name"
+    } finally {
+        $process.Dispose()
+    }
+}
+
+Assert-MpjRun -Name "Valid communicator size" -LauncherArguments "-Program RankDemo -Ranks 2" `
+    -ShouldSucceed $true -ExpectedOutput @("Hello from rank 0 of 2", "Hello from rank 1 of 2")
+Assert-MpjRun -Name "Invalid rank range" -LauncherArguments "-Program RankDemo -Ranks 0" `
+    -ShouldSucceed $false -ExpectedOutput @("Ranks")
+Assert-MpjRun -Name "Invalid rank count for point-to-point" -LauncherArguments "-Program PointToPointDemo -Ranks 3" `
+    -ShouldSucceed $false -ExpectedOutput @("PointToPointDemo requires exactly 2 ranks.")
