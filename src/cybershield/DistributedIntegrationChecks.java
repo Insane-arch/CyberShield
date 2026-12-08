@@ -4,6 +4,11 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 
 public final class DistributedIntegrationChecks {
@@ -14,12 +19,48 @@ public final class DistributedIntegrationChecks {
             throw new IllegalArgumentException("Supply the collaborator out class directory and optional --mpi.");
         }
         Path classes = Path.of(args[0]);
+        verifySingleWorker(classes);
         runLoopback(classes);
         verifyCoordinatorContract(classes);
         if (args.length == 2) {
             verifyMpi(classes);
         }
         System.out.println("Distributed integration checks passed.");
+    }
+
+    private static void verifySingleWorker(Path classes) throws Exception {
+        var endpoint = reserveEndpoints().getFirst();
+        var ready = new CompletableFuture<Void>();
+        var output = new StringBuffer();
+        var executor = Executors.newVirtualThreadPerTaskExecutor();
+        try {
+            var worker = executor.submit(() -> {
+                try {
+                    new DistributedWorkerService().runLoopback(classes, endpoint.port(), 2000, 1, chunk -> {
+                        output.append(chunk);
+                        if (output.indexOf("Waiting for coordinator on " + endpoint.label()) >= 0) {
+                            ready.complete(null);
+                        }
+                    });
+                    return null;
+                } catch (IOException | InterruptedException | RuntimeException failure) {
+                    ready.completeExceptionally(failure);
+                    throw failure;
+                }
+            });
+            ready.get(10, TimeUnit.SECONDS);
+            var command = new ArrayList<>(DistributedPrograms.javaCommand(classes, "cybershield.CoordinatorClient"));
+            command.addAll(List.of(endpoint.host(), Integer.toString(endpoint.port())));
+            var result = new NativeProcessExecutor().executeChecked(command, classes, Duration.ofSeconds(10));
+            worker.get(5, TimeUnit.SECONDS);
+            require(result.getStandardOutput().contains("All 3 task totals match over one TCP connection."),
+                    "Collaborator single-connection batch passed");
+            require(output.indexOf("Tasks in successful sessions: 3") >= 0 && output.indexOf("ALL SESSIONS SUCCESSFUL") >= 0,
+                    "Worker reports all three tasks in one successful session");
+        } finally {
+            executor.shutdownNow();
+            executor.close();
+        }
     }
 
     private static void runLoopback(Path classes) throws Exception {

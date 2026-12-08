@@ -348,7 +348,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 509 | Missing dependency testing | COMPLETED | `b2731cd` | 488 | Ran the dependency checks with MPJ_HOME unset in an isolated JVM and verified missing coordinator bytecode fails before network activity |
 | 510 | Error recovery testing | COMPLETED | `f388874` | 489 | Reproduced a missing-worker-class failure, checked diagnostics and history behavior, then reran TCP and MPI successfully |
 | 511 | GUI responsiveness | COMPLETED | `a03e8be` | 490 | Processed a real Swing event while comparison work was held on a background thread and verified controlled completion |
-| 512–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 512 | Accessibility and layout improvements | COMPLETED | `417e313` | 491 | Verified typed invalid controls remain visible, CPU limits track the workload, and workspace status regions have accessible names |
+| 513–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -361,4 +362,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 512, accessibility and layout improvements.
+Next: milestone 513, local worker connectivity testing.
