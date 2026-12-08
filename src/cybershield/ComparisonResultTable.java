@@ -7,24 +7,27 @@ import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
 final class ComparisonResultTable extends JPanel {
-    private final DefaultTableModel rows = new DefaultTableModel(new String[]{"Mode", "Tasks", "Parallelism", "Compute (ms)", "CUDA total (ms)", "Details"}, 0) {
-        @Override public boolean isCellEditable(int row, int column) { return false; }
-        @Override public Class<?> getColumnClass(int column) {
-            return switch (column) {
-                case 1, 2 -> Integer.class;
-                case 3, 4 -> Double.class;
-                default -> String.class;
-            };
-        }
-    };
+    private final ComparisonTiming scope;
+    private final DefaultTableModel rows;
 
-    ComparisonResultTable() {
+    ComparisonResultTable(ComparisonTiming scope) {
         super(new BorderLayout());
+        this.scope = scope;
+        rows = new DefaultTableModel(columns(scope), 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) {
+                return switch (column) {
+                    case 1, 2 -> Integer.class;
+                    case 3, 4 -> column == 3 || scope == ComparisonTiming.COMPUTE ? Double.class : String.class;
+                    default -> String.class;
+                };
+            }
+        };
         JTable table = new JTable(rows);
         table.setAutoCreateRowSorter(true);
-        table.getAccessibleContext().setAccessibleName("Comparison results");
+        table.getAccessibleContext().setAccessibleName(scope + " comparison results");
         table.getColumnModel().getColumn(0).setPreferredWidth(150);
-        table.getColumnModel().getColumn(5).setPreferredWidth(240);
+        table.getColumnModel().getColumn(table.getColumnCount() - 1).setPreferredWidth(240);
         add(new JScrollPane(table), BorderLayout.CENTER);
     }
 
@@ -32,16 +35,36 @@ final class ComparisonResultTable extends JPanel {
         rows.setRowCount(0);
     }
 
-    void update(ComparisonRun run, ComparisonTiming scope) {
+    private static String[] columns(ComparisonTiming scope) {
+        return scope == ComparisonTiming.PROCESS
+                ? new String[]{"Mode", "Tasks", "Workers / ranks", "Process wall (ms)", "Details"}
+                : new String[]{"Mode", "Tasks", "Workers", "Compute (ms)", "CUDA total (ms)", "Details"};
+    }
+
+    static boolean inScope(ComparisonMode mode, ComparisonTiming scope) {
+        boolean collaborative = mode == ComparisonMode.TCP_WORKERS || mode == ComparisonMode.MPI_RANKS;
+        return mode == ComparisonMode.SEQUENTIAL_CPU || collaborative == (scope == ComparisonTiming.PROCESS);
+    }
+
+    void update(ComparisonRun run) {
         clear();
         for (var candidate : run.rows()) {
+            if (!inScope(candidate.mode(), scope)) {
+                continue;
+            }
             var result = candidate.result();
             var measured = result == null ? null : result.timings().get(scope);
             var gpuTotal = result == null ? null : result.timings().get(ComparisonTiming.GPU_TOTAL);
-            rows.addRow(new Object[]{candidate.mode().toString(), result == null ? null : result.tasks().size(),
-                    result == null || candidate.mode() == ComparisonMode.CUDA_GPU ? null : result.parallelism(),
-                    measured == null ? null : scope.milliseconds(measured),
-                    gpuTotal == null ? null : ComparisonTiming.GPU_TOTAL.milliseconds(gpuTotal), candidate.failure()});
+            var cells = new java.util.ArrayList<Object>();
+            cells.add(candidate.mode().toString());
+            cells.add(result == null ? null : result.tasks().size());
+            cells.add(result == null || candidate.mode() == ComparisonMode.CUDA_GPU ? null : result.parallelism());
+            cells.add(measured == null ? null : scope.milliseconds(measured));
+            if (scope == ComparisonTiming.COMPUTE) {
+                cells.add(gpuTotal == null ? null : ComparisonTiming.GPU_TOTAL.milliseconds(gpuTotal));
+            }
+            cells.add(candidate.failure());
+            rows.addRow(cells.toArray());
         }
     }
 }

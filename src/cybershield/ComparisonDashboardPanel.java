@@ -29,7 +29,8 @@ final class ComparisonDashboardPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel comparison");
     private final JLabel status = new JLabel("Ready");
     private final JTabbedPane views = new JTabbedPane();
-    private final ComparisonResultTable results = new ComparisonResultTable();
+    private final ComparisonResultTable results = new ComparisonResultTable(ComparisonTiming.COMPUTE);
+    private final ComparisonResultTable processResults = new ComparisonResultTable(ComparisonTiming.PROCESS);
     private final JTextArea output = new JTextArea(12, 60);
     private Thread active;
 
@@ -52,7 +53,8 @@ final class ComparisonDashboardPanel extends JPanel {
 
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Comparison run output");
-        views.addTab("Results", results);
+        views.addTab("CPU and GPU", results);
+        views.addTab("Distributed and MPI", processResults);
         views.addTab("Run output", new JScrollPane(output));
         add(views, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
@@ -101,12 +103,13 @@ final class ComparisonDashboardPanel extends JPanel {
             request = request();
         } catch (ParseException | IllegalArgumentException failure) {
             status.setText("Check the comparison settings.");
-            views.setSelectedIndex(1);
+            views.setSelectedIndex(2);
             output.setText(failure.getMessage());
             return;
         }
         results.clear();
-        views.setSelectedIndex(1);
+        processResults.clear();
+        views.setSelectedIndex(2);
         output.setText("");
         status.setText("Comparing " + request.workload().tasks() + " tasks per mode…");
         compare.setEnabled(false);
@@ -120,7 +123,8 @@ final class ComparisonDashboardPanel extends JPanel {
     }
 
     private void complete(ComparisonRun result) {
-        results.update(result, ComparisonTiming.COMPUTE);
+        results.update(result);
+        processResults.update(result);
         views.setSelectedIndex(0);
         if (!result.note().isBlank()) {
             output.append(result.note() + System.lineSeparator());
