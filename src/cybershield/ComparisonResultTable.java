@@ -1,12 +1,14 @@
 package cybershield;
 
 import java.awt.BorderLayout;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 
 final class ComparisonResultTable extends JPanel {
+    private final JLabel fastest = new JLabel();
     private final ComparisonTiming scope;
     private final DefaultTableModel rows;
 
@@ -29,10 +31,12 @@ final class ComparisonResultTable extends JPanel {
         table.getColumnModel().getColumn(0).setPreferredWidth(150);
         table.getColumnModel().getColumn(table.getColumnCount() - 1).setPreferredWidth(240);
         add(new JScrollPane(table), BorderLayout.CENTER);
+        add(fastest, BorderLayout.SOUTH);
     }
 
     void clear() {
         rows.setRowCount(0);
+        fastest.setText("");
     }
 
     private static String[] columns(ComparisonTiming scope) {
@@ -48,6 +52,11 @@ final class ComparisonResultTable extends JPanel {
 
     void update(ComparisonRun run) {
         clear();
+        var best = ComparisonMetrics.fastest(run, scope);
+        var workload = run.request().workload();
+        String summary = workload.topology() + " · " + workload.computers() + " computers · " + workload.steps() + " steps";
+        fastest.setText(best.isEmpty() ? summary : summary + "   |   Fastest in this run: "
+                + String.join(", ", best.stream().map(ComparisonMode::toString).toList()));
         for (var candidate : run.rows()) {
             if (!inScope(candidate.mode(), scope)) {
                 continue;
