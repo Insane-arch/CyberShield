@@ -33,13 +33,13 @@ final class CudaPerformancePanel extends JPanel {
     }
 
     void showData(CudaPerformanceData data) {
-        charts.setComponentAt(0, chart(data, 0,
+        charts.setComponentAt(0, chart(data, 0, true,
                 new Metric("CPU (ms)", CPU, 6, s -> OptionalDouble.of(s.cpuMilliseconds())),
                 new Metric("GPU total (ms)", GPU, 6, s -> OptionalDouble.of(s.gpuTotalMilliseconds()))));
-        charts.setComponentAt(1, chart(data, 0,
+        charts.setComponentAt(1, chart(data, 0, false,
                 new Metric("CUDA event propagation time (ms)", GPU, 6,
                         s -> OptionalDouble.of(s.gpuSpreadMilliseconds()))));
-        charts.setComponentAt(2, chart(data, 1,
+        charts.setComponentAt(2, chart(data, 1, false,
                 new Metric("Speedup (CPU time ÷ GPU total time, 1× means equal)", GPU, 4,
                         CudaPerformanceData.Sample::speedup)));
     }
@@ -47,7 +47,8 @@ final class CudaPerformancePanel extends JPanel {
     private record Metric(String title, Color color, int decimalPlaces,
                           Function<CudaPerformanceData.Sample, OptionalDouble> value) {}
 
-    private static JScrollPane chart(CudaPerformanceData data, double minimumScale, Metric... metrics) {
+    private static JScrollPane chart(CudaPerformanceData data, double minimumScale,
+                                     boolean showFasterDevice, Metric... metrics) {
         JPanel rows = new JPanel(new GridBagLayout());
         rows.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         double maximum = minimumScale;
@@ -60,6 +61,9 @@ final class CudaPerformancePanel extends JPanel {
         for (int column = 0; column < metrics.length; column++) {
             addCell(rows, new JLabel(metrics[column].title()), column + 1, 0);
         }
+        if (showFasterDevice) {
+            addCell(rows, new JLabel("Faster"), metrics.length + 1, 0);
+        }
         List<CudaPerformanceData.Sample> samples = data.samples();
         for (int row = 0; row < samples.size(); row++) {
             var sample = samples.get(row);
@@ -68,6 +72,9 @@ final class CudaPerformancePanel extends JPanel {
                 Metric metric = metrics[column];
                 var value = metric.value().apply(sample);
                 addCell(rows, bar(sample.label(), metric, value, maximum), column + 1, row + 1);
+            }
+            if (showFasterDevice) {
+                addCell(rows, new JLabel(sample.fasterDevice()), metrics.length + 1, row + 1);
             }
         }
         JPanel content = new JPanel(new BorderLayout());

@@ -10,7 +10,15 @@ record CudaPerformanceData(List<Sample> samples) {
     }
 
     record Sample(String label, double cpuMilliseconds, double gpuSpreadMilliseconds,
-                  double gpuTotalMilliseconds, OptionalDouble speedup) {}
+                  double gpuTotalMilliseconds, OptionalDouble speedup) {
+        String fasterDevice() {
+            if (speedup.isEmpty()) {
+                return "Unavailable";
+            }
+            int ordering = Double.compare(cpuMilliseconds, gpuTotalMilliseconds);
+            return ordering < 0 ? "CPU" : ordering > 0 ? "GPU" : "Equal";
+        }
+    }
 
     static CudaPerformanceData from(CudaSimulationResult result) {
         List<Sample> samples = new ArrayList<>();
