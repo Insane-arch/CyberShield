@@ -4,6 +4,7 @@ import cybershield.Network;
 import cybershield.NetworkFactory;
 import cybershield.ScenarioTask;
 import mpi.MPI;
+import mpi.Request;
 
 // Project members:
 // Muhammad Hamza Naseer - 247121
@@ -26,7 +27,7 @@ public class PointToPointDemo {
     }
 
     public static void main(String[] args) throws Exception {
-        MPI.Init(args);
+        String[] applicationArgs = MPI.Init(args);
 
         try {
             int rank = MPI.COMM_WORLD.Rank();
@@ -39,6 +40,15 @@ public class PointToPointDemo {
                     System.out.println("Run with -np 2.");
                 }
 
+                return;
+            }
+
+            boolean nonBlocking = applicationArgs.length == 1
+                    && "--non-blocking".equals(applicationArgs[0]);
+            if (applicationArgs.length != 0 && !nonBlocking) {
+                if (rank == 0) {
+                    System.err.println("Expected no arguments or --non-blocking.");
+                }
                 return;
             }
 
@@ -62,16 +72,25 @@ public class PointToPointDemo {
                 System.out.println("Steps: " + taskData[2]);
                 System.out.println("Defence: Protect Computer 51");
 
-                MPI.COMM_WORLD.Send(
-                        taskData, 0, taskData.length,
-                        MPI.INT, 1, TASK_TAG);
-
                 // Response: task ID, compromised total.
                 int[] resultData = new int[2];
-
-                MPI.COMM_WORLD.Recv(
-                        resultData, 0, resultData.length,
-                        MPI.INT, 1, RESULT_TAG);
+                int localResult;
+                int computers = taskData[1];
+                int steps = taskData[2];
+                int scenario = taskData[3];
+                if (nonBlocking) {
+                    System.out.println("Communication mode: non-blocking");
+                    Request receive = MPI.COMM_WORLD.Irecv(
+                            resultData, 0, resultData.length, MPI.INT, 1, RESULT_TAG);
+                    Request send = MPI.COMM_WORLD.Isend(
+                            taskData, 0, taskData.length, MPI.INT, 1, TASK_TAG);
+                    localResult = runSimulation(computers, steps, scenario);
+                    Request.Waitall(new Request[] {send, receive});
+                } else {
+                    MPI.COMM_WORLD.Send(taskData, 0, taskData.length, MPI.INT, 1, TASK_TAG);
+                    MPI.COMM_WORLD.Recv(resultData, 0, resultData.length, MPI.INT, 1, RESULT_TAG);
+                    localResult = runSimulation(computers, steps, scenario);
+                }
 
                 if (resultData[0] != taskData[0]) {
                     throw new IllegalStateException(
@@ -83,8 +102,6 @@ public class PointToPointDemo {
                             "Worker returned an invalid compromised total.");
                 }
 
-                int localResult = runSimulation(
-                        taskData[1], taskData[2], taskData[3]);
 
                 System.out.println("\nReturned task ID: " + resultData[0]);
                 System.out.println("Local total: " + localResult);
@@ -100,9 +117,11 @@ public class PointToPointDemo {
             } else {
                 int[] taskData = new int[4];
 
-                MPI.COMM_WORLD.Recv(
-                        taskData, 0, taskData.length,
-                        MPI.INT, 0, TASK_TAG);
+                if (nonBlocking) {
+                    MPI.COMM_WORLD.Irecv(taskData, 0, taskData.length, MPI.INT, 0, TASK_TAG).Wait();
+                } else {
+                    MPI.COMM_WORLD.Recv(taskData, 0, taskData.length, MPI.INT, 0, TASK_TAG);
+                }
 
                 int compromisedCount = runSimulation(
                         taskData[1], taskData[2], taskData[3]);
@@ -112,9 +131,11 @@ public class PointToPointDemo {
                     compromisedCount
                 };
 
-                MPI.COMM_WORLD.Send(
-                        resultData, 0, resultData.length,
-                        MPI.INT, 0, RESULT_TAG);
+                if (nonBlocking) {
+                    MPI.COMM_WORLD.Isend(resultData, 0, resultData.length, MPI.INT, 0, RESULT_TAG).Wait();
+                } else {
+                    MPI.COMM_WORLD.Send(resultData, 0, resultData.length, MPI.INT, 0, RESULT_TAG);
+                }
             }
         } finally {
             MPI.Finalize();

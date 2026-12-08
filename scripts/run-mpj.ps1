@@ -96,6 +96,11 @@ try {
                 throw "Step count must be between 0 and 1000."
             }
         }
+    } elseif ($Program -eq "PointToPointDemo") {
+        if ($ProgramArguments.Count -gt 0 -and
+                ($ProgramArguments.Count -ne 1 -or $ProgramArguments[0] -cne "--non-blocking")) {
+            throw "PointToPointDemo expects no arguments or --non-blocking."
+        }
     } elseif ($ProgramArguments.Count -gt 0) {
         throw "$Program does not accept application arguments in this launcher."
     }

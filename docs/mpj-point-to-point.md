@@ -155,3 +155,15 @@ simulation and the expected total.
 Figure 1: Rank 0 receives task 1's result from rank 1.
 The worker and local simulations both report 50 compromised
 computers, matching the expected total in local multicore mode.
+## Non-blocking execution
+
+The default run uses `Send` and `Recv`. Pass `--non-blocking` to post an
+`Irecv` for the result and an `Isend` for the task. The coordinator computes
+the local reference while those requests are outstanding and waits for both
+before reading the result. The worker waits for the receive before computing
+and for the send before finalizing. Both modes verify the task ID and expected
+result of 50 compromised computers.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program PointToPointDemo -Ranks 2 -ProgramArguments @('--non-blocking')
+```
