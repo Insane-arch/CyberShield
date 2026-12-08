@@ -48,4 +48,5 @@ monitoring, worker scheduling and local MPJ Express execution.
 - [Persistent workers and health checks](docs/persistent-worker-server.md)
 - [Local MPJ batches and verification](docs/mpj-batch-simulation.md)
 - [Socket benchmark method and results](docs/socket-benchmark.md)
+- [Build and local verification](docs/distributed-verification.md)
 - [Sultan development checkpoint](docs/sultan-development-progress.md)
