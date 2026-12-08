@@ -1,0 +1,7 @@
+run,first_mode,execution_mode,ranks,tasks,computers_per_task,steps_per_task,warmup_pairs,measured_pairs,sequential_ms,mpj_ms,run_speedup,run_efficiency_percent
+1,MPJ,local_multicore,1,12,500,499,3,6,281.420000,287.477700,0.978928,97.892810
+2,Sequential,local_multicore,1,12,500,499,3,6,296.072500,280.146600,1.056848,105.684845
+3,MPJ,local_multicore,1,12,500,499,3,6,280.282000,281.411500,0.995986,99.598630
+4,Sequential,local_multicore,1,12,500,499,3,6,291.572800,280.080400,1.041033,104.103250
+5,MPJ,local_multicore,1,12,500,499,3,6,279.833600,281.234400,0.995019,99.501910
+6,Sequential,local_multicore,1,12,500,499,3,6,291.315500,279.561100,1.042046,104.204591

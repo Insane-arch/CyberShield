@@ -105,6 +105,7 @@
 | 374 | Socket performance documentation | COMPLETED | `d3c4d7a` | Recorded verified timings, environment, timing boundaries and run commands. Pushed at 164 reachable commits, 139 Sultan author-email matches |
 | 375–384, 386–388 | Configurable workload, endpoint validation and resource limits | PREVIOUSLY SATISFIED | `e708b72`, `f13e5b0`, `52753a5`, `14dc203`, `fb47dbd` | The scheduler limits each worker to one active request. Workload and endpoint counts are validated, workers reuse processes between sessions, and attempt timings and cancellation expose connection costs and cleanup |
 | 385 | Combine several dynamic tasks per connection | PENDING | — | The legacy fixed coordinator supports multi-task sessions. Dynamic scheduling uses one request per connection for worker-level reassignment and cancellation |
+| 389, 391–396 | TCP worker and workload sweeps, strong and weak scaling, and CSV summaries | COMPLETED | `b90deda` | Strong sweeps used one, two and four workers for two workloads. A weak sweep increased tasks with the worker count. All eight cases verified locally. Pushed at 165 reachable commits, 140 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
