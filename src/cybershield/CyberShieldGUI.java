@@ -98,7 +98,7 @@ public class CyberShieldGUI extends JFrame {
     private static final class SimulationSession implements AutoCloseable {
         private final Network network;
         private final String topology;
-        private final TargetSequentialSimulator sequential;
+        private final CpuStepExecution sequential;
         private final PooledDataParallelSimulator parallel;
 
         private SimulationSession(
@@ -112,7 +112,7 @@ public class CyberShieldGUI extends JFrame {
                 parallel = new PooledDataParallelSimulator(network, workers);
                 sequential = null;
             } else {
-                sequential = new TargetSequentialSimulator(network);
+                sequential = CpuStepExecution.sequential(network);
                 parallel = null;
             }
         }

@@ -181,10 +181,11 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 341 | GUI integration tests | COMPLETED | `5c1131b` | 344 | Verified nested navigation, asynchronous profile comparison, actual medians and the measured negative download change |
 | 342 | Actual benchmark visualization | COMPLETED | `5720c12` | 345 | Opened the saved measurements through the dashboard action and verified the documented GPU medians |
 | 343 | Performance interpretation | COMPLETED | `5546b17` | 346 | Cross-checked full-workload GPU medians, signed transfer regressions and timing interpretation against the archived comparison |
-| 344–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 344 | Technical Markdown documentation | COMPLETED | `14412cd` | 347 | Checked links and action names and documented compatible inputs, background calculation and reproducible GUI checks |
+| 345–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
-Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–23 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. Stage 24 adds the memory comparison dashboard.
+Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
@@ -192,4 +193,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 344, technical Markdown documentation.
+Next: milestone 345, sequential execution adapter.
