@@ -8,7 +8,10 @@ import java.util.Locale;
 import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
@@ -29,6 +32,8 @@ final class CudaSimulationPanel extends JPanel {
     private final JButton run = new JButton("Run CUDA");
     private final JButton cancel = new JButton("Cancel");
     private final JLabel status = new JLabel("Ready");
+    private final JProgressBar progress = new JProgressBar();
+    private final JTextArea output = new JTextArea();
     private final CudaExecutionController controller;
 
     private final JTabbedPane views = new JTabbedPane();
@@ -81,9 +86,17 @@ final class CudaSimulationPanel extends JPanel {
         cancel.addActionListener(event -> cancelSimulation());
         updateControls(true);
         add(controls, BorderLayout.NORTH);
+        output.setEditable(false);
+        output.getAccessibleContext().setAccessibleName("CUDA process output");
+        views.addTab("Run output", new JScrollPane(output));
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
         add(views, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout(8, 0));
+        footer.add(status, BorderLayout.CENTER);
+        progress.setVisible(false);
+        progress.getAccessibleContext().setAccessibleName("CUDA execution in progress");
+        footer.add(progress, BorderLayout.LINE_END);
+        add(footer, BorderLayout.SOUTH);
     }
 
     private void runSimulation() {
@@ -93,16 +106,27 @@ final class CudaSimulationPanel extends JPanel {
                 steps.commitEdit();
             }
             var config = configuration();
-            controller.start(config, (result, failure) -> {
+            output.setText("");
+            views.setSelectedIndex(0);
+            controller.start(config, output::append, (result, failure) -> {
+                progress.setIndeterminate(false);
+                progress.setVisible(false);
                 status.setText(switch (controller.state()) {
                     case SUCCEEDED -> "CPU/GPU verification passed.";
                     case CANCELLED -> "CUDA simulation cancelled.";
                     default -> "CUDA simulation failed. " + failure.getMessage();
                 });
+                if (failure != null && controller.state() == CudaExecutionController.State.FAILED) {
+                    output.append(System.lineSeparator() + failure.getMessage());
+                    status.setToolTipText(failure.getMessage());
+                }
                 updateControls(true);
             });
             updateControls(false);
             status.setText("Running CUDA simulation...");
+            status.setToolTipText(null);
+            progress.setVisible(true);
+            progress.setIndeterminate(true);
         } catch (ParseException | IllegalArgumentException failure) {
             status.setText("Enter valid computer and step counts.");
         }
