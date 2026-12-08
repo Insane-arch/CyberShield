@@ -15,6 +15,7 @@ import javax.swing.SpinnerNumberModel;
 
 final class DistributedDashboardPanel extends JPanel {
     private final JPanel configuration = new JPanel(new GridBagLayout());
+    private final JLabel status = new JLabel("Workers have not been contacted.");
     private final JTextField classes = new JTextField(28);
     private final List<JTextField> hosts = new ArrayList<>();
     private final List<JSpinner> ports = new ArrayList<>();
@@ -43,6 +44,8 @@ final class DistributedDashboardPanel extends JPanel {
         addField(new JLabel("Connection timeout (ms)"), connectTimeout, 4, 0);
         addField(new JLabel("Read timeout (ms)"), readTimeout, 4, 2);
         add(configuration, BorderLayout.NORTH);
+        status.getAccessibleContext().setAccessibleName("Distributed execution status");
+        add(status, BorderLayout.SOUTH);
     }
 
     private void addField(JLabel label, java.awt.Component control, int row, int column) {

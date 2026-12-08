@@ -233,7 +233,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 393 | Compatible integration interfaces | COMPLETED | `f711c5c` | 394 | Compiled the Java launcher contract with explicit collaborator class directory and UTF-8 output |
 | 394 | Distributed configuration models | COMPLETED | `bafe65f` | 395 | Compiled configuration validation for endpoint count and uniqueness, IPv6 labels and timeout limits |
 | 395 | Shared result formats | COMPLETED | `a5bdb5f` | 396 | Compiled immutable aggregate records with sequential task IDs, count bounds and match status |
-| 396–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 396 | Worker endpoint configuration | COMPLETED | `ef6918e` | 397 | Compiled labelled Swing inputs with loopback defaults and editable ports, classpath and timeouts |
+| 397–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -246,4 +247,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 396, worker endpoint configuration.
+Next: milestone 397, connection status presentation.
