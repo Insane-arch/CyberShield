@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -70,6 +71,15 @@ public final class DistributedBatch {
 
     public enum Scheduling { DYNAMIC, CONTIGUOUS, ROUND_ROBIN }
 
+    public record WorkerCapacity(InetSocketAddress endpoint, int weight) {
+        public WorkerCapacity {
+            Objects.requireNonNull(endpoint, "endpoint");
+            if (weight < 1) {
+                throw new IllegalArgumentException("Worker capacity weight must be positive.");
+            }
+        }
+    }
+
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
     public record Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
@@ -122,6 +132,40 @@ public final class DistributedBatch {
     /** Runs the batch with the requested initial assignment policy. */
     public static Report run(Request batch, Scheduling scheduling, Consumer<Result> onResult)
             throws InterruptedException {
+        return run(batch, scheduling, null, onResult);
+    }
+
+    /** Assigns contiguous blocks in proportion to the workers' configured weights. */
+    public static Report runWeighted(List<Task> tasks, List<WorkerCapacity> workers, Options options,
+            Consumer<Result> onResult) throws InterruptedException {
+        List<WorkerCapacity> capacities = List.copyOf(workers);
+        Request batch = new Request(tasks, capacities.stream().map(WorkerCapacity::endpoint).toList(), options);
+        int[] counts = weightedTaskCounts(batch.tasks().size(), capacities);
+        return run(batch, Scheduling.CONTIGUOUS, counts, onResult);
+    }
+
+    private static int[] weightedTaskCounts(int taskCount, List<WorkerCapacity> capacities) {
+        long totalWeight = capacities.stream().mapToLong(WorkerCapacity::weight).sum();
+        int[] counts = new int[capacities.size()];
+        long[] remainders = new long[capacities.size()];
+        List<Integer> order = new ArrayList<>(capacities.size());
+        int unassigned = taskCount;
+        for (int worker = 0; worker < capacities.size(); worker++) {
+            long weightedTasks = (long) taskCount * capacities.get(worker).weight();
+            counts[worker] = (int) (weightedTasks / totalWeight);
+            remainders[worker] = weightedTasks % totalWeight;
+            order.add(worker);
+            unassigned -= counts[worker];
+        }
+        order.sort(Comparator.comparingLong((Integer worker) -> remainders[worker]).reversed());
+        for (int index = 0; index < unassigned; index++) {
+            counts[order.get(index)]++;
+        }
+        return counts;
+    }
+
+    private static Report run(Request batch, Scheduling scheduling, int[] weightedCounts,
+            Consumer<Result> onResult) throws InterruptedException {
         List<Task> workload = batch.tasks();
         List<InetSocketAddress> workers = batch.endpoints();
         Options options = batch.options();
@@ -148,7 +192,9 @@ public final class DistributedBatch {
         } else {
             int task = 0;
             for (int worker = 0; worker < workers.size(); worker++) {
-                int count = workload.size() / workers.size() + (worker < workload.size() % workers.size() ? 1 : 0);
+                int count = weightedCounts == null
+                        ? workload.size() / workers.size() + (worker < workload.size() % workers.size() ? 1 : 0)
+                        : weightedCounts[worker];
                 for (int index = 0; index < count; index++) {
                     assignments.get(worker).addLast(task++);
                 }

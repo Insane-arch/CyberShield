@@ -198,6 +198,24 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void testWeightedAllocation(List<DistributedBatch.Task> tasks) throws Exception {
+        CountDownLatch ready = new CountDownLatch(0);
+        try (Worker fast = new Worker(3, ready, false, false);
+                Worker slow = new Worker(1, ready, false, false)) {
+            var workers = List.of(new DistributedBatch.WorkerCapacity(fast.endpoint(), 2),
+                    new DistributedBatch.WorkerCapacity(slow.endpoint(), 1));
+            var report = DistributedBatch.runWeighted(tasks, workers, OPTIONS, result -> {});
+            check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
+                    .equals(List.of(fast.endpoint(), fast.endpoint(), fast.endpoint(), slow.endpoint())),
+                    "Weighted allocation did not assign the remainder to the strongest worker");
+            check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
+                    .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
+                    "Weighted allocation changed simulation totals");
+            fast.verify();
+            slow.verify();
+        }
+    }
+
     private static void testTerminalStates(List<DistributedBatch.Task> tasks) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker invalid = new Worker(1, ready, false, true)) {
@@ -266,6 +284,8 @@ public final class DistributedBatchChecks {
         testStaticAllocation(tasks, DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1, 1);
         testStaticAllocation(tasks, DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0, 1);
         System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
+        testWeightedAllocation(tasks);
+        System.out.println("PASS: Weighted capacity allocation preserves totals");
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);

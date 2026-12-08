@@ -73,6 +73,7 @@
 | 263 | Workload consistency across allocation policies | COMPLETED | `147e7e3` | Contiguous and round-robin execution both reported 604 across the same 12 tasks. All 11 launcher cases passed. Pushed at 139 reachable commits, 114 Sultan author-email matches |
 | 264 | Messaging and partitioning documentation | COMPLETED | `a598905` | Documented both policies, MPI result ordering, and commands for launch and parser tests. Pushed at 140 reachable commits, 115 Sultan author-email matches |
 | 266, 271, 275 | Configurable static contiguous worker scheduling | COMPLETED | `52753a5` | Configuration, allocation and execution share one entry point. The static and dynamic loopback cases matched the local reference. Pushed at 141 reachable commits, 116 Sultan author-email matches |
+| 272 | Round-robin TCP scheduling | COMPLETED | `e90f1e7` | Two loopback workers processed alternating tasks and matched all sequential totals. Pushed at 142 reachable commits, 117 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
