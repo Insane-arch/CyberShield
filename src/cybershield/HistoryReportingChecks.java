@@ -16,6 +16,7 @@ public final class HistoryReportingChecks {
     public static void main(String[] args) throws Exception {
         storage();
         csvExports();
+        reports();
         System.out.println("History and reporting checks passed.");
     }
 
@@ -92,6 +93,23 @@ public final class HistoryReportingChecks {
         } catch (java.io.IOException expected) {
             require(CsvReader.read(simulationCsv).equals(rows), "Failed replacement preserved the original CSV");
         }
+    }
+
+    private static void reports() throws Exception {
+        var complete = new java.io.StringWriter();
+        HistoryReports.markdown(complete, simulation(), new HistoryReportOptions("Local | run", true, true));
+        String markdown = complete.toString();
+        require(markdown.contains("# Local &#124; run") && markdown.contains("<br>newline &lt;text&gt;")
+                && markdown.contains("## Results") && markdown.contains("| Chain | 1 | 8 | 1 | 2 | 6 | Completed |"),
+                "Markdown title, escaped settings and transcribed simulation row");
+        var summary = new java.io.StringWriter();
+        HistoryReports.plain(summary, benchmark(true), new HistoryReportOptions("Summary", false, false));
+        require(summary.toString().startsWith("Summary") && summary.toString().contains("COMPARISON")
+                && !summary.toString().contains("Timing scope") && !summary.toString().contains("Topology"),
+                "Summary excludes deselected sections");
+        var detail = new java.io.StringWriter();
+        HistoryReports.plain(detail, benchmark(false), HistoryReportOptions.DEFAULT);
+        require(detail.toString().contains("1.250000") && detail.toString().contains("100.00%"), "Plain report human-readable units");
     }
 
     private static void require(boolean condition, String message) {
