@@ -1,0 +1,24 @@
+package cybershield;
+
+import java.io.IOException;
+import java.time.Duration;
+
+record DistributedComparison(DistributedResult result, Duration localCompute) {
+    static DistributedComparison verify(DistributedResult result) throws IOException, InterruptedException {
+        long elapsed = 0;
+        for (var row : result.tasks()) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Distributed comparison cancelled.");
+            }
+            var workload = new CpuWorkload(CpuWorkload.Topology.CHAIN, result.computers(), result.steps(), row.defence(), 1);
+            var task = new ScenarioTask(workload.createNetwork(), workload.steps());
+            long start = System.nanoTime();
+            task.run();
+            elapsed += System.nanoTime() - start;
+            if (!row.matches() || task.getCompromisedCount() != row.remote()) {
+                throw new IOException("Local and remote totals differ for task " + row.id() + ".");
+            }
+        }
+        return new DistributedComparison(result, Duration.ofNanos(elapsed));
+    }
+}

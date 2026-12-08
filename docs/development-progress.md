@@ -248,7 +248,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 408 | Background MPI execution | COMPLETED | `c868ad6` | 409 | Compiled shared single-run lifecycle, rank input, streamed output and interruption for local MPI |
 | 409 | Output parsing | COMPLETED | `b660770` | 410 | Parsed and validated all 12 actual tasks from a five-rank local run with uneven allocation |
 | 410 | Result presentation | COMPLETED | `b11a6db` | 411 | Compiled dashboard summary driven by validated batch results and selected local rank count |
-| 411–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 411 | Failure handling | COMPLETED | `4dcf507` | 412 | Compiled mode-specific cancellation and failed-run reporting while preserving launcher diagnostic text |
+| 412–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -261,4 +262,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 411, failure handling.
+Next: milestone 412, local versus worker comparisons.
