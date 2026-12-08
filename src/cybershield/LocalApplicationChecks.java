@@ -33,12 +33,43 @@ public final class LocalApplicationChecks {
             return;
         }
         missingDependencies();
+        responsiveComparison();
         window();
         history();
         if (args.length > 0) {
             distributed(Path.of(args[0]));
         }
         System.out.println("Local desktop checks passed.");
+    }
+
+    private static void responsiveComparison() throws Exception {
+        var engineStarted = new java.util.concurrent.CountDownLatch(1);
+        var releaseEngine = new java.util.concurrent.CountDownLatch(1);
+        var outcome = new java.util.concurrent.CompletableFuture<ComparisonRun>();
+        var request = new ComparisonRequest(new ComparisonWorkload(CpuWorkload.Topology.CHAIN, 8, 2, 1),
+                java.util.Set.of(ComparisonMode.CUDA_GPU), 2, 128, null, false, null);
+        var service = new ComparisonService(() -> {
+            engineStarted.countDown();
+            try {
+                if (!releaseEngine.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new AssertionError("The UI did not release the simulated dependency.");
+                }
+            } catch (InterruptedException failure) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException("Controlled dependency unavailable");
+        });
+        var thread = onEdt(() -> service.start(request, ignored -> {}, outcome::complete, outcome::completeExceptionally));
+        try {
+            require(engineStarted.await(10, java.util.concurrent.TimeUnit.SECONDS), "Background dependency was reached");
+            require(onEdt(() -> SwingUtilities.isEventDispatchThread() && !outcome.isDone()),
+                    "EDT handles events while dependency remains blocked");
+        } finally {
+            releaseEngine.countDown();
+        }
+        require(outcome.get(10, java.util.concurrent.TimeUnit.SECONDS).rows().getLast().failure().contains("Controlled"),
+                "Failure completes the asynchronous run");
+        thread.join();
     }
 
     private static void missingDependencies() throws Exception {
