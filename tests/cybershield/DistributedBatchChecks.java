@@ -216,6 +216,29 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void testStaticRecovery(List<DistributedBatch.Task> tasks) throws Exception {
+        CountDownLatch ready = new CountDownLatch(0);
+        try (Worker lost = new Worker(1, ready, true, false);
+                Worker healthy = new Worker(3, ready, false, false)) {
+            var request = new DistributedBatch.Request(tasks, List.of(lost.endpoint(), healthy.endpoint()),
+                    new DistributedBatch.Options(1000, 2000, 0));
+            List<Integer> callbacks = new ArrayList<>();
+            var report = DistributedBatch.run(request, DistributedBatch.Scheduling.CONTIGUOUS,
+                    result -> callbacks.add(result.taskId()));
+            var failed = report.results().get(0);
+            check(failed.status() == DistributedBatch.Status.TRANSPORT_FAILURE && failed.attempts() == 1,
+                    "A started task must respect the disabled retry setting");
+            var recovered = report.results().get(1);
+            check(recovered.status() == DistributedBatch.Status.COMPLETED && recovered.attempts() == 1
+                    && recovered.endpoint().equals(healthy.endpoint()), "An unstarted task must move without a retry");
+            check(report.workers().get(1).completed() == 3, "The healthy worker did not finish all available tasks");
+            check(callbacks.stream().sorted().toList().equals(List.of(1, 2, 3, 4)),
+                    "Each task must produce one terminal callback");
+            lost.verify();
+            healthy.verify();
+        }
+    }
+
     private static void testTerminalStates(List<DistributedBatch.Task> tasks) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker invalid = new Worker(1, ready, false, true)) {
@@ -269,6 +292,8 @@ public final class DistributedBatchChecks {
         testConfiguration();
         System.out.println("PASS: Execution options and task configuration bounds");
         testEndpointValidation();
+        expectInvalid(() -> new DistributedBatch.WorkerCapacity(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 5000), 0), "zero worker capacity");
         System.out.println("PASS: Resolved worker endpoint validation and limits");
         List<DistributedBatch.Task> tasks = List.of(new DistributedBatch.Task(100, 99, 0),
                 new DistributedBatch.Task(3, 0, 1), new DistributedBatch.Task(5, 10, 2),
@@ -286,6 +311,8 @@ public final class DistributedBatchChecks {
         System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
         testWeightedAllocation(tasks);
         System.out.println("PASS: Weighted capacity allocation preserves totals");
+        testStaticRecovery(tasks);
+        System.out.println("PASS: Static scheduling recovers unstarted tasks without charging a retry");
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);

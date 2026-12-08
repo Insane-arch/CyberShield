@@ -74,7 +74,8 @@
 | 264 | Messaging and partitioning documentation | COMPLETED | `a598905` | Documented both policies, MPI result ordering, and commands for launch and parser tests. Pushed at 140 reachable commits, 115 Sultan author-email matches |
 | 266, 271, 275 | Configurable static contiguous worker scheduling | COMPLETED | `52753a5` | Configuration, allocation and execution share one entry point. The static and dynamic loopback cases matched the local reference. Pushed at 141 reachable commits, 116 Sultan author-email matches |
 | 272 | Round-robin TCP scheduling | COMPLETED | `e90f1e7` | Two loopback workers processed alternating tasks and matched all sequential totals. Pushed at 142 reachable commits, 117 Sultan author-email matches |
-| 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
+| 265, 268–270, 277–286, 288–290 | Dynamic TCP scheduling, worker allocation, states, load selection and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | The work-conserving policy dispatches only to idle endpoints, which have the minimum active load. The regression verifies that a faster available worker receives additional work |
+| 267, 273 | Worker capacity representation and weighted allocation | COMPLETED | `db7e20a` | Verified a 3:1 task split for configured capacity weights 2:1, with unchanged simulation totals. Pushed at 143 reachable commits, 118 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
