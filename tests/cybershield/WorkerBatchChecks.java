@@ -6,7 +6,10 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -147,6 +150,81 @@ public final class WorkerBatchChecks {
         }
     }
 
+    private static void verifyCheckpointRestart() throws Exception {
+        var tasks = DistributedBatch.chainWorkload(20, 19, 5);
+        var directory = Files.createTempDirectory("cybershield-checkpoint-checks-");
+        var start = new CheckpointedBatch.Configuration(directory, 1, false);
+        var resume = new CheckpointedBatch.Configuration(directory, 3, true);
+        var options = new DistributedBatch.Options(1000, 1500, 0);
+        try (Worker first = new Worker(Reply.HEALTHY, 1);
+                Worker restarted = new Worker(Reply.HEALTHY, 2, 2)) {
+            var request = new DistributedBatch.Request(tasks, List.of(first.endpoint()), options);
+            var next = new DistributedBatch.Request(tasks, List.of(restarted.endpoint()),
+                    new DistributedBatch.Options(1000, 1500, 0, 2));
+            assertCheckpointRejected(request, resume, "existing checkpoint");
+            Files.writeString(start.checkpointFile(), "unrelated");
+            assertCheckpointRejected(request, start, "tasks.cscp");
+            check(Files.readString(start.checkpointFile()).equals("unrelated"), "Overwrote an unrelated file");
+            Files.delete(start.checkpointFile());
+            try {
+                CheckpointedBatch.run(request, start, progress -> {
+                    check(progress.taskId() == 1 && !progress.restored(), "Wrong first checkpoint result");
+                    Thread.currentThread().interrupt();
+                });
+                throw new AssertionError("Expected interruption after checkpointing task 1");
+            } catch (InterruptedException expected) {
+                first.verify();
+            }
+
+            byte[] valid = Files.readAllBytes(resume.checkpointFile());
+            var reordered = new ArrayList<>(tasks);
+            java.util.Collections.swap(reordered, 0, 1);
+            assertCheckpointRejected(new DistributedBatch.Request(reordered, next.endpoints(), next.options()),
+                    resume, "different workload");
+            byte[] corrupt = valid.clone();
+            corrupt[corrupt.length - 1] ^= 1;
+            Files.write(resume.checkpointFile(), corrupt);
+            assertCheckpointRejected(next, resume, "integrity");
+            byte[] unknownVersion = valid.clone();
+            unknownVersion[7] = 2;
+            int digestOffset = valid.length - 32;
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Arrays.copyOf(unknownVersion, digestOffset));
+            System.arraycopy(digest, 0, unknownVersion, digestOffset, digest.length);
+            Files.write(resume.checkpointFile(), unknownVersion);
+            assertCheckpointRejected(next, resume, "schema");
+            Files.write(resume.checkpointFile(), valid);
+
+            var callbacks = new ArrayList<Integer>();
+            var results = CheckpointedBatch.run(next, resume, progress -> callbacks.add(progress.taskId()));
+            restarted.verify();
+            check(callbacks.equals(List.of(1, 2, 3, 4, 5)), "Restart lost original IDs");
+            for (int index = 0; index < tasks.size(); index++) {
+                var result = results.get(index);
+                check(result.taskId() == index + 1 && result.restored() == (index == 0)
+                        && result.compromisedCount() == tasks.get(index).sequentialTotal(), "Restart changed a result");
+            }
+            var restored = CheckpointedBatch.run(request, resume, result -> {});
+            check(restored.size() == tasks.size() && restored.stream().allMatch(CheckpointedBatch.Progress::restored),
+                    "Final checkpoint is missing completed results");
+        } finally {
+            Files.deleteIfExists(start.checkpointFile());
+            Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
+            Files.delete(directory);
+        }
+    }
+
+    private static void assertCheckpointRejected(DistributedBatch.Request request,
+            CheckpointedBatch.Configuration configuration, String expectedMessage) throws Exception {
+        try {
+            CheckpointedBatch.run(request, configuration, progress -> {
+                throw new AssertionError("Rejected run should have no progress");
+            });
+            throw new AssertionError("Invalid checkpoint configuration was accepted");
+        } catch (java.io.IOException failure) {
+            check(failure.getMessage().contains(expectedMessage), "Unexpected checkpoint error: " + failure);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         for (int size : new int[] {0, 101}) {
             try {
@@ -160,6 +238,7 @@ public final class WorkerBatchChecks {
         verifyPrefix(Reply.LOST_SECOND, 0, 1);
         verifyPrefix(Reply.WRONG_SECOND, 5, 1);
         verifyCancellation();
+        verifyCheckpointRestart();
         System.out.println("PASS: Multi-task prefixes, lost replies, retry limits and invalid response handling");
     }
 }

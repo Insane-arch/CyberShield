@@ -144,3 +144,5 @@ Physical checks remain with the project members.
 | 502–505 | COMPLETED | Graph verification and guide commit | 17 bounded launcher cases passed, including uneven and idle partitions, boundary propagation, zero steps, isolation and protection |
 | 506–522 | COMPLETED | `e96c8b2` | Versioned step payloads, reusable boundary buffers, neighbour exchange, and optional collective convergence passed on five local ranks |
 | 523–527 | COMPLETED | Boundary verification and comparison commit | 22 bounded launcher cases passed. Twelve measured five-rank trials across three modes independently verified all 101 node states |
+| 528–532, 534–542, 544–549 | COMPLETED | Independent checkpoint and restart commit | Fresh core and 85 PowerShell cases passed. An interrupted batch resumed with replacement endpoints and batching, replaying only four unfinished tasks. Tests rejected corruption, unknown schema, changed workload order, and an existing unrelated file |
+| 533, 543 | DEFERRED | [Checkpoint guide](distributed-checkpoints.md) | The verified fallback restarts independent TCP tasks. Graph snapshot and restore require rank-wide snapshot coordination and a fresh MPJ job |
