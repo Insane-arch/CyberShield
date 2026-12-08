@@ -1,5 +1,19 @@
 # MPJ Batch Simulation
 
+## Configurable workload
+
+The default is twelve scenarios on chains of 100 nodes for 99 steps. The
+launcher also accepts a computer count (3 to 1000), step count (0 to 1000),
+and task count (1 to 100) as `-ProgramArguments`. Task order cycles through
+no defence, isolation, and protection. Ranks with zero tasks still join
+the collectives. For example, this command assigns two tasks to five ranks.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program BatchSimulation -Ranks 5 -ProgramArguments @('3', '0', '2')
+```
+
+The launcher verifies the completion message for the requested task count.
+
 ## Project Members
 
 - Muhammad Hamza Naseer — 247121

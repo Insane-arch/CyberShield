@@ -69,12 +69,14 @@ try {
         }
     }
 
-    if ($Program -eq "CollectiveSimulation") {
-        if ($ProgramArguments.Count -notin @(0, 2)) {
-            throw "CollectiveSimulation accepts no arguments or two: computers steps."
+    $batchTaskCount = 12
+    if ($Program -in @("CollectiveSimulation", "BatchSimulation")) {
+        $argumentCount = if ($Program -eq "BatchSimulation") { 3 } else { 2 }
+        if ($ProgramArguments.Count -notin @(0, $argumentCount)) {
+            throw "$Program expects no arguments or $argumentCount workload arguments."
         }
 
-        if ($ProgramArguments.Count -eq 2) {
+        if ($ProgramArguments.Count -eq $argumentCount) {
             $computerCount = 0
             $stepCount = 0
 
@@ -94,6 +96,15 @@ try {
 
             if ($stepCount -lt 0 -or $stepCount -gt 1000) {
                 throw "Step count must be between 0 and 1000."
+            }
+            if ($Program -eq "BatchSimulation" -and (
+                    ![int]::TryParse($ProgramArguments[2], [ref]$batchTaskCount) -or
+                    $batchTaskCount -lt 1 -or $batchTaskCount -gt 100)) {
+                throw "Task count must be a whole number between 1 and 100."
+            }
+            $ProgramArguments = @([string]$computerCount, [string]$stepCount)
+            if ($Program -eq "BatchSimulation") {
+                $ProgramArguments += [string]$batchTaskCount
             }
         }
     } elseif ($Program -eq "PointToPointDemo") {
@@ -179,7 +190,7 @@ try {
         PointToPointDemo { "PASS: Worker result matches local and expected totals." }
         MultiRankSimulation { "All 3 MPJ worker results match local and expected totals." }
         CollectiveSimulation { "All 3 gathered results match local and expected totals." }
-        BatchSimulation { "All 12 batch results match local and expected totals." }
+        BatchSimulation { "All $batchTaskCount batch results match local and expected totals." }
         BatchSpeedupBenchmark {
             "All 12 task totals passed verification*"
             "CSV EXPORT PASS"

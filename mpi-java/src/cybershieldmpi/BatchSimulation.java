@@ -12,6 +12,22 @@ import mpi.MPI;
 // Implementation: Sultan Majeed
 public class BatchSimulation {
 
+    private static int[] readConfiguration(String[] args) {
+        if (args.length == 0) {
+            return new int[] {1, 100, 99, 12};
+        }
+        if (args.length != 3) {
+            throw new IllegalArgumentException("Use no arguments or three: computers steps tasks.");
+        }
+        int size = Integer.parseInt(args[0]);
+        int steps = Integer.parseInt(args[1]);
+        int tasks = Integer.parseInt(args[2]);
+        if (size < 3 || size > 1000 || steps < 0 || steps > 1000 || tasks < 1 || tasks > 100) {
+            throw new IllegalArgumentException("Use 3 to 1000 computers, 0 to 1000 steps, and 1 to 100 tasks.");
+        }
+        return new int[] {1, size, steps, tasks};
+    }
+
     private static int scenarioForTask(int taskId) {
         switch (taskId % 3) {
             case 0:
@@ -85,16 +101,10 @@ public class BatchSimulation {
                 System.out.println("Muhammad Hamza Naseer - 247121");
                 System.out.println("Sultan Majeed - 247187");
 
-                configuration[0] = applicationArgs.length == 0 ? 1 : 0;
-                configuration[1] = 100;
-                configuration[2] = 99;
-                configuration[3] = 12;
-
-                if (configuration[0] == 0) {
-                    System.out.println(
-                            "This version accepts no application arguments.");
-                    System.out.println(
-                            "Choose the rank count through the launcher -np option.");
+                try {
+                    configuration = readConfiguration(applicationArgs);
+                } catch (IllegalArgumentException failure) {
+                    System.err.println("Configuration error: " + failure.getMessage());
                 }
             }
 
@@ -229,7 +239,7 @@ public class BatchSimulation {
                 }
 
                 System.out.println(
-                        "\nAll 12 batch results match local and expected totals.");
+                        "\nAll " + taskCount + " batch results match local and expected totals.");
                 System.out.println(
                         "Collectives: Broadcast, Scatterv, Gatherv.");
                 System.out.println(
