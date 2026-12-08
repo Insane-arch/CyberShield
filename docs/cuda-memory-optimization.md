@@ -28,6 +28,12 @@ The archived baseline instrumented [commit `aa07755`](../cuda/CudaContainment.cu
 
 The command builds a profiling executable in a fresh temporary directory using the selected source. For historical source, pass `-SourceDirectory` with the baseline CUDA sources and headers. The CSV records the SHA-256 of the source, architecture, workload, scenario, execution number, measured intervals and correctness.
 
+## Allocation reuse decision
+
+Across the original 129-computer zero-step scenarios, mean allocation took 0.154508 ms and mean release took 0.361592 ms. With 1,000 computers and 999 steps, those means were 0.184525 ms and 0.555333 ms. These are observed scenario means across the three measured repetitions. Every case in one run uses the same chain size and executes serially, so it can reuse device capacity. The four verified scenarios still need independent input state and a complete final-state download.
+
+The reuse design charges allocation to the first scenario and release to the last. The combined GPU total therefore measures the whole sequence's allocation, transfers, propagation and cleanup. The resulting per-scenario totals carry these different lifetime costs.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
