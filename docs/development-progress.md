@@ -85,7 +85,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 245 | Improved input validation | COMPLETED | `ed4c4ea` | 247 | Swing input probe rejected incomplete, fractional, blank and out-of-range text |
 | 246 | GUI responsiveness improvements | COMPLETED | `c295c3f` | 248 | Swing verified lazy GPU panel initialization on selection |
 | 247 | Usability and accessibility improvements | COMPLETED | `1de2837` | 249 | Verified two control rows fit the minimum window and keyboard/label bindings are present |
-| 248–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 248 | GUI and native CUDA integration tests | COMPLETED | `54ed830` | 250 | The unified GUI ran the native simulation and displayed four verified scenario rows |
+| 249–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -94,4 +95,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 248, GUI and native CUDA integration tests.
+Next: milestone 249, configuration and result consistency tests.

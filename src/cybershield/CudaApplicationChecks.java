@@ -15,8 +15,31 @@ public final class CudaApplicationChecks {
     private CudaApplicationChecks() {}
 
     public static void main(String[] args) throws Exception {
-        checkSimulationWorkspace();
+        if (args.length == 0 || args[0].equals("gui")) {
+            checkSimulationWorkspace();
+        }
+        if (args.length == 0 || args[0].equals("config")) {
+            checkWorkloadConsistency();
+        }
         System.out.println("CUDA application checks passed.");
+    }
+
+    private static void checkWorkloadConsistency() throws Exception {
+        var service = new CudaSimulationService(ProjectPaths.discover());
+        var workloads = new CudaSimulationConfig[]{
+                new CudaSimulationConfig(3, 0, 32),
+                new CudaSimulationConfig(33, 9, 32),
+                new CudaSimulationConfig(65, 64, 64)
+        };
+        for (var workload : workloads) {
+            var result = service.run(workload);
+            require(result.configuration().equals(workload), "native configuration must match request");
+            require(result.geometry().threadsPerBlock() == workload.blockSize()
+                    && result.geometry().blockCount() == workload.gpuBlocks(), "native launch geometry");
+            require(result.scenarios().get(0).gpuCompromised() == Math.min(workload.steps() + 1, workload.computers()),
+                    "step budget must limit baseline propagation");
+            require(result.scenarios().size() == result.scenarioTimings().size(), "scenario timing alignment");
+        }
     }
 
     private static void checkSimulationWorkspace() throws Exception {
