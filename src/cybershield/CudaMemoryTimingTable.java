@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JProgressBar;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.table.AbstractTableModel;
 
@@ -13,7 +14,8 @@ final class CudaMemoryTimingTable extends JTable {
         STEPS("Steps", Integer.class),
         BLOCK_SIZE("Threads per block", Integer.class),
         BEFORE("Baseline median (ms)", Double.class),
-        AFTER("Optimized median (ms)", Double.class);
+        AFTER("Optimized median (ms)", Double.class),
+        ACCELERATION("Baseline / optimized (×)", Double.class);
 
         private final String title;
         private final Class<?> type;
@@ -37,6 +39,7 @@ final class CudaMemoryTimingTable extends JTable {
         }
         addChart(Column.BEFORE, new Color(47, 91, 159), "%.6g");
         addChart(Column.AFTER, new Color(12, 125, 115), "%.6g");
+        addChart(Column.ACCELERATION, new Color(111, 72, 162), "%.4f×");
     }
 
     void showMetric(List<CudaMemoryComparison> comparisons, CudaMemoryComparison.Metric metric) {
@@ -48,8 +51,11 @@ final class CudaMemoryTimingTable extends JTable {
         bar.setStringPainted(true);
         bar.setForeground(color);
         getColumnModel().getColumn(column.ordinal()).setCellRenderer((table, value, selected, focus, row, index) -> {
+            if (value == null) {
+                return new JLabel("Unavailable");
+            }
             double measurement = (double) value;
-            double maximum = memoryModel.maximum;
+            double maximum = column == Column.ACCELERATION ? memoryModel.accelerationMaximum : memoryModel.maximum;
             bar.setValue(maximum == 0 ? 0 : (int) Math.round(1000 * (measurement / maximum)));
             bar.setString(String.format(Locale.ROOT, format, measurement));
             bar.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
@@ -61,11 +67,14 @@ final class CudaMemoryTimingTable extends JTable {
         private static final Column[] COLUMNS = Column.values();
         private List<CudaMemoryComparison> rows = List.of();
         private double maximum;
+        private double accelerationMaximum;
 
         void update(List<CudaMemoryComparison> data) {
             rows = List.copyOf(data);
             maximum = rows.stream().mapToDouble(row -> Math.max(row.baseline().median(), row.optimized().median()))
                     .max().orElse(0);
+            accelerationMaximum = Math.max(1, rows.stream().mapToDouble(row -> row.acceleration().orElse(0))
+                    .max().orElse(0));
             fireTableDataChanged();
         }
 
@@ -83,6 +92,7 @@ final class CudaMemoryTimingTable extends JTable {
                 case BLOCK_SIZE -> workload.blockSize();
                 case BEFORE -> row.baseline().median();
                 case AFTER -> row.optimized().median();
+                case ACCELERATION -> row.acceleration().isPresent() ? row.acceleration().getAsDouble() : null;
             };
         }
     }

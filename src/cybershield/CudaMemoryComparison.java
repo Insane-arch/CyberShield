@@ -62,6 +62,11 @@ record CudaMemoryComparison(Workload workload, Metric metric, Timing baseline, T
         return baseline.median() - optimized.median();
     }
 
+    OptionalDouble acceleration() {
+        double ratio = baseline.median() / optimized.median();
+        return Double.isFinite(ratio) ? OptionalDouble.of(ratio) : OptionalDouble.empty();
+    }
+
     OptionalDouble reductionPercent() {
         return baseline.median() == 0 ? OptionalDouble.empty()
                 : OptionalDouble.of(100 * savedMilliseconds() / baseline.median());
