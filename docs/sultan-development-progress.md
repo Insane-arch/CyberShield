@@ -142,3 +142,5 @@ Physical checks remain with the project members.
 | 482–493, 501 | COMPLETED | `d4fc843` | Contiguous ownership, uneven blocks, excess ranks, global/local IDs, and symmetric boundary edges passed across 60 configurations |
 | 494–500 | COMPLETED | `1ecd81f` | One synthetic chain ran across MPI ranks. Rank-local propagation, final per-node verification and global reduction passed on one, three and five ranks. Pushed with 183 branch commits and 158 Sultan-authored commits |
 | 502–505 | COMPLETED | Graph verification and guide commit | 17 bounded launcher cases passed, including uneven and idle partitions, boundary propagation, zero steps, isolation and protection |
+| 506–522 | COMPLETED | `e96c8b2` | Versioned step payloads, reusable boundary buffers, neighbour exchange, and optional collective convergence passed on five local ranks |
+| 523–527 | COMPLETED | Boundary verification and comparison commit | 22 bounded launcher cases passed. Twelve measured five-rank trials across three modes independently verified all 101 node states |

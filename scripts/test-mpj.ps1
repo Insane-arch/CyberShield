@@ -99,3 +99,16 @@ Assert-MpjRun -Name "Isolated graph source" `
 Assert-MpjRun -Name "Protection blocks graph propagation" `
     -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,10,2)" `
     -ShouldSucceed $true -ExpectedOutput @("scenario: 2", "Compromised computers: 5")
+
+foreach ($mode in @("collective", "blocking", "nonblocking")) {
+    Assert-MpjRun -Name "Graph convergence with $mode exchange" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 5 -ProgramArguments @(11,30,0,'$mode','--converge')" `
+        -ShouldSucceed $true -ExpectedOutput @("Boundary exchange: $mode", "Simulated steps: 11",
+            "Compromised computers: 11", "GRAPH PASS")
+}
+foreach ($mode in @("blocking", "nonblocking")) {
+    Assert-MpjRun -Name "Idle graph ranks with $mode exchange" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 5 -ProgramArguments @(3,2,0,'$mode')" `
+        -ShouldSucceed $true -ExpectedOutput @("Boundary exchange: $mode", "Partition sizes: [1, 1, 1, 0, 0]",
+            "Compromised computers: 3", "GRAPH PASS")
+}

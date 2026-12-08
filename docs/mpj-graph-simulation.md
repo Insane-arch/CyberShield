@@ -21,3 +21,32 @@ sequential simulator.
 The bounded MPJ suite checks a single rank, cross-boundary propagation, uneven
 blocks, idle ranks, zero steps, isolation and protection. The independent
 `BatchSimulation` command still runs separate full-chain scenarios on ranks.
+
+## Boundary exchange
+
+Pass `collective`, `blocking` or `nonblocking` as the fourth launcher
+argument. The default collective mode exchanges each rank's edge state for
+every step. Blocking mode uses matched send/receive operations with active
+neighbours. Non-blocking mode posts receives first, then sends, computes the
+local interior, and completes the requests before applying boundary updates.
+The step number in each payload is checked before its state is consumed.
+
+Add `--converge` after the exchange mode to stop at the first step with no
+changes on any rank. The rank-wide decision uses an all-reduce. The final
+state is still compared against the full requested sequential run.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 5 -ProgramArguments @('11','30','0','nonblocking','--converge')
+```
+
+The bounded launcher suite verified all exchange modes on this workload.
+They converged at step 11. Both neighbour modes also passed with two idle ranks.
+
+A local MPJ Express 0.44 multicore run used five ranks, 101 computers, 100
+steps and no defence. The run rotated mode order and discarded one warmup
+per mode. All twelve measured trials verified every state. Mean maximum-rank
+propagation time was 5.070 s for collective, 2.053 s for blocking and 1.917 s
+for non-blocking. This interval includes the step computation and exchange.
+It excludes launcher startup, gathering the final state and verifying the
+reference. These aggregate times do not establish how much computation
+overlapped communication. See the [raw trials](results/mpi-boundary-exchange-2026-12-09.csv).
