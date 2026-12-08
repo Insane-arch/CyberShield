@@ -11,6 +11,7 @@ public final class ComparisonChecks {
     public static void main(String[] args) throws Exception {
         workloads();
         metrics();
+        archivedResults();
         System.out.println("Comparison checks passed.");
     }
 
@@ -69,6 +70,47 @@ public final class ComparisonChecks {
         require(ComparisonMetrics.fastest(new ComparisonRun(request, reference, rows, ""), scope)
                 .equals(List.of(ComparisonMode.THREAD_POOL_CPU, ComparisonMode.CUDA_GPU)), "Verified ties preserve both winners");
         require(ComparisonTiming.fromMilliseconds(1.25).equals(Duration.ofNanos(1_250_000)), "Milliseconds to nanoseconds");
+    }
+
+    private static void archivedResults() throws java.io.IOException {
+        var evidence = ProjectPaths.discover().getDocumentationDirectory().resolve("benchmarks/unified-comparison-local.csv");
+        var csv = CsvReader.read(evidence);
+        require(csv.size() == 28, "Three complete archived trials");
+        require(csv.getFirst().equals(List.of("trial", "topology", "computers", "steps", "repetitions", "tasks", "mode", "scope",
+                "elapsed_ns", "parallelism_used", "speedup", "efficiency", "correctness")), "Archive schema and timing units");
+        for (int trial = 1; trial <= 3; trial++) {
+            String index = Integer.toString(trial);
+            var rows = csv.subList(1, csv.size()).stream().filter(row -> row.getFirst().equals(index)).toList();
+            require(rows.size() == 9, "Complete timing scopes for archived trial " + trial);
+            var identities = new java.util.HashSet<List<String>>();
+            var baseline = new java.util.EnumMap<ComparisonTiming, Long>(ComparisonTiming.class);
+            for (var row : rows) {
+                if (row.get(6).equals(ComparisonMode.SEQUENTIAL_CPU.name())) {
+                    baseline.put(ComparisonTiming.valueOf(row.get(7)), Long.parseLong(row.get(8)));
+                }
+            }
+            require(baseline.keySet().equals(java.util.Set.of(ComparisonTiming.COMPUTE, ComparisonTiming.PROCESS)), "Matched baseline scopes");
+            for (var row : rows) {
+                require(row.subList(1, 6).equals(List.of("CHAIN", "100", "99", "4", "12")), "Same archived workload in every timing row");
+                require(identities.add(row.subList(6, 8)), "Unique mode and scope per trial");
+                require(ComparisonCorrectness.Level.valueOf(row.get(12)) != ComparisonCorrectness.Level.MISMATCH, "Verified archived result");
+                var scope = ComparisonTiming.valueOf(row.get(7));
+                long nanos = Long.parseLong(row.get(8));
+                require(nanos > 0, "Recorded timing is positive");
+                if (scope == ComparisonTiming.GPU_TOTAL) {
+                    require(row.get(10).isBlank() && row.get(11).isBlank(), "Transfer-inclusive GPU clock stays in its own timing scope");
+                } else {
+                    double ratio = (double) baseline.get(scope) / nanos;
+                    require(Math.abs(Double.parseDouble(row.get(10)) - ratio) < 1e-10, "Archived speedup uses the matching baseline");
+                    if (row.get(6).equals(ComparisonMode.CUDA_GPU.name())) {
+                        require(row.get(9).isBlank() && row.get(11).isBlank(), "CUDA efficiency remains unavailable");
+                    } else {
+                        int parallelism = Integer.parseInt(row.get(9));
+                        require(Math.abs(Double.parseDouble(row.get(11)) - ratio / parallelism) < 1e-10, "Archived efficiency uses recorded parallelism");
+                    }
+                }
+            }
+        }
     }
 
     private static ComparisonResult timed(ComparisonResult source, ComparisonMode mode, ComparisonTiming scope,
