@@ -46,6 +46,42 @@ The request duration includes connection, worker processing, and the response.
 Batch elapsed time includes dispatch and progress callbacks. Both are measured
 in the coordinator JVM.
 
+## Dependencies and local verification
+
+`DistributedBatch` is a core Java API. It schedules tasks through
+`WorkerExchange` and `WorkerServer`. Both the worker and the local reference use
+the chain built by `NetworkFactory` and the simulation run by `ScenarioTask`.
+The TCP coordinator and workers require the compiled core classes and a
+compatible JDK. MPJ Express is a separate dependency for the MPI entry points.
+
+To reproduce the 100-computer, 99-step loopback comparison, compile the core and
+start a worker with three sessions in one terminal.
+
+```powershell
+javac -d out src/cybershield/*.java
+java -cp out cybershield.WorkerServer 127.0.0.1 5001 2000 3
+```
+
+In another terminal, start `jshell --class-path out` and run:
+
+```java
+import cybershield.*;
+import java.net.*;
+import java.util.*;
+var tasks = List.of(new DistributedBatch.Task(100, 99, NetworkFactory.NO_DEFENCE),
+    new DistributedBatch.Task(100, 99, NetworkFactory.ISOLATION),
+    new DistributedBatch.Task(100, 99, NetworkFactory.PROTECTION));
+var request = new DistributedBatch.Request(tasks, List.of(new InetSocketAddress("127.0.0.1", 5001)),
+    new DistributedBatch.Options(1000, 2000, 0));
+var report = DistributedBatch.run(request, result -> {});
+report.results().stream().map(DistributedBatch.Result::compromisedCount).toList();
+tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList();
+```
+
+Both lists should be `[100, 1, 50]`. The local integration run produced these
+totals and the worker reported three successful sessions before exiting with
+code 0.
+
 ## Regression checks
 
 ```powershell
