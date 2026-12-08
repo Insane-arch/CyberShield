@@ -3,12 +3,13 @@ package cybershield;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** One native simulation at a time, with lifecycle state owned by the Swing event thread. */
 public final class CudaExecutionController {
-    public enum State { IDLE, RUNNING, SUCCEEDED, FAILED }
+    public enum State { IDLE, RUNNING, CANCELLING, SUCCEEDED, FAILED, CANCELLED }
 
     private final CudaSimulationService service;
     private State state = State.IDLE;
@@ -34,7 +35,7 @@ public final class CudaExecutionController {
         Objects.requireNonNull(configuration);
         Objects.requireNonNull(output);
         Objects.requireNonNull(completion);
-        if (state == State.RUNNING) {
+        if (worker != null) {
             throw new IllegalStateException("A CUDA simulation is already running.");
         }
         state = State.RUNNING;
@@ -52,16 +53,30 @@ public final class CudaExecutionController {
                 finish(null, failure, completion);
             }
         }, "CyberShield-CUDA");
-        worker.setDaemon(true);
         worker.start();
+    }
+
+    public boolean cancel() {
+        requireEventThread();
+        if (state != State.RUNNING) {
+            return false;
+        }
+        state = State.CANCELLING;
+        worker.interrupt();
+        return true;
     }
 
     private void finish(CudaSimulationResult result, Exception failure,
                         BiConsumer<CudaSimulationResult, Exception> completion) {
         SwingUtilities.invokeLater(() -> {
             worker = null;
-            state = failure == null ? State.SUCCEEDED : State.FAILED;
-            completion.accept(result, failure);
+            if (state == State.CANCELLING) {
+                state = State.CANCELLED;
+                completion.accept(null, new CancellationException("CUDA simulation cancelled."));
+            } else {
+                state = failure == null ? State.SUCCEEDED : State.FAILED;
+                completion.accept(result, failure);
+            }
         });
     }
 
