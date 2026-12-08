@@ -146,6 +146,7 @@ public class CyberShieldGUI extends JFrame {
             message.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
             workspaces.addTab("CUDA / GPU", message);
         }
+        workspaces.addTab("CPU parallelism", new CpuDashboardPanel());
         setContentPane(workspaces);
 
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
