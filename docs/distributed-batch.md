@@ -1,7 +1,7 @@
 # Dynamic TCP simulation batches
 
 `cybershield.DistributedBatch` runs independent chain simulations on a configured
-list of workers. It uses the existing `WorkerServer` binary protocol. Hamza's
+list of workers. It uses the existing `WorkerServer` binary protocol. The
 fixed `MultiWorkerCoordinator` command continues to provide the three-scenario
 comparison and its existing result table.
 
@@ -9,7 +9,8 @@ comparison and its existing result table.
 var tasks = List.of(new DistributedBatch.Task(100, 99, NetworkFactory.NO_DEFENCE));
 var workers = List.of(new InetSocketAddress("127.0.0.1", 5001));
 var options = new DistributedBatch.Options(5000, 10000, 1);
-var report = DistributedBatch.run(tasks, workers, options, System.out::println);
+var request = new DistributedBatch.Request(tasks, workers, options);
+var report = DistributedBatch.run(request, System.out::println);
 ```
 
 Each worker handles one request at a time. The coordinator assigns the next
@@ -18,7 +19,8 @@ batch. The busiest worker can process every task if the others become unavailabl
 Each connection carries one task and uses wire ID 1. The returned task ID in the
 Java report is the task's one-based position in the input list.
 
-- The API takes 1 to 64 distinct resolved endpoints. Tasks take 3 to 1000
+- The request takes immutable snapshots of the task and endpoint lists. The API
+  takes 1 to 64 distinct resolved endpoints. Tasks take 3 to 1000
   computers, 0 to 1000 steps, and one of the three `NetworkFactory` defence IDs.
 - Each result reports its endpoint, attempt count, status, and either the
   verified total or a diagnostic. Reports preserve input order. The progress

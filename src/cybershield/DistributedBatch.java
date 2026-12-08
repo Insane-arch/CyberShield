@@ -45,6 +45,20 @@ public final class DistributedBatch {
         }
     }
 
+    public record Request(List<Task> tasks, List<InetSocketAddress> endpoints, Options options) {
+        public Request {
+            tasks = List.copyOf(tasks);
+            endpoints = List.copyOf(endpoints);
+            Objects.requireNonNull(options, "options");
+            if (endpoints.isEmpty() || endpoints.size() > 64
+                    || new HashSet<>(endpoints).size() != endpoints.size()
+                    || endpoints.stream().anyMatch(endpoint -> endpoint.isUnresolved() || endpoint.getPort() == 0)) {
+                throw new IllegalArgumentException(
+                        "Supply 1 to 64 distinct resolved worker endpoints with valid ports.");
+            }
+        }
+    }
+
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
     public record Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
@@ -71,17 +85,17 @@ public final class DistributedBatch {
     private DistributedBatch() {
     }
 
-    /** Delivers one progress result per finished task on the caller's thread. */
     public static Report run(List<Task> tasks, List<InetSocketAddress> endpoints, Options options,
             Consumer<Result> onResult) throws InterruptedException {
-        List<Task> workload = List.copyOf(tasks);
-        List<InetSocketAddress> workers = List.copyOf(endpoints);
-        Objects.requireNonNull(options, "options");
+        return run(new Request(tasks, endpoints, options), onResult);
+    }
+
+    /** Delivers one progress result per finished task on the caller's thread. */
+    public static Report run(Request batch, Consumer<Result> onResult) throws InterruptedException {
+        List<Task> workload = batch.tasks();
+        List<InetSocketAddress> workers = batch.endpoints();
+        Options options = batch.options();
         Objects.requireNonNull(onResult, "onResult");
-        if (workers.isEmpty() || workers.size() > 64 || new HashSet<>(workers).size() != workers.size()
-                || workers.stream().anyMatch(endpoint -> endpoint.isUnresolved() || endpoint.getPort() == 0)) {
-            throw new IllegalArgumentException("Supply 1 to 64 distinct resolved worker endpoints with valid ports.");
-        }
 
         ArrayDeque<Integer> pending = new ArrayDeque<>();
         for (int task = 0; task < workload.size(); task++) {

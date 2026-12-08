@@ -75,7 +75,12 @@ public final class DistributedBatchChecks {
         try (Worker slow = new Worker(1, releaseSlow, false, false);
                 Worker fast = new Worker(3, ready, false, false)) {
             List<Integer> progress = new ArrayList<>();
-            var report = DistributedBatch.run(tasks, List.of(slow.endpoint(), fast.endpoint()), OPTIONS, result -> {
+            List<DistributedBatch.Task> submittedTasks = new ArrayList<>(tasks);
+            List<InetSocketAddress> endpoints = new ArrayList<>(List.of(slow.endpoint(), fast.endpoint()));
+            var request = new DistributedBatch.Request(submittedTasks, endpoints, OPTIONS);
+            submittedTasks.clear();
+            endpoints.clear();
+            var report = DistributedBatch.run(request, result -> {
                 progress.add(result.taskId());
                 if (result.taskId() == 4) {
                     releaseSlow.countDown();
