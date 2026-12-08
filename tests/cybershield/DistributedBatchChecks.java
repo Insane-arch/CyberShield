@@ -201,6 +201,10 @@ public final class DistributedBatchChecks {
             check(report.workers().get(1).availability() == DistributedBatch.Availability.AVAILABLE
                     && report.workers().get(1).lastSuccessfulRequest() != null,
                     "A worker with a verified response must keep its last successful request time");
+            check(report.recoveredTasks() == 1 && report.retryAttempts() == 1
+                    && report.attempts().get(0).outcome().endpoint().equals(lost.endpoint())
+                    && report.attempts().get(0).outcome().failureKind() == DistributedBatch.FailureKind.CONNECTION_CLOSED,
+                    "Retry history must retain the first failure after successful reassignment");
             lost.verify();
             healthy.verify();
         }

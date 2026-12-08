@@ -88,6 +88,8 @@
 | 314 | Health monitoring documentation | COMPLETED | `749a745` | Documented how to configure separate health ports and use the monitoring API. Pushed at 152 reachable commits, 127 Sultan author-email matches |
 | 315–320 | Structured transport, timeout, protocol and result classification | COMPLETED | `bdf3dc0` | The batch report distinguishes connection closure from result mismatch. The coordinator passed all 32 timeout/configuration checks. Pushed at 153 reachable commits, 128 Sultan author-email matches |
 | 321–322, 324–328 | Retry options, limit, fresh connections, diagnostics and recovery | PREVIOUSLY SATISFIED | `ac79159`, `c6a5b18` | Five fixed retry cases and the dynamic reassignment scenario pass with unchanged defaults |
+| 323, 329 | Validated and interruptible fixed-coordinator retry delay | COMPLETED | `bc68f7f` | Negative CLI delay returned code 2. An interrupted delay cancelled the next attempt and preserved interruption. Pushed at 154 reachable commits, 129 Sultan author-email matches |
+| 331–339, 343 | Failed task tracking, safe reassignment and unique terminal results | PREVIOUSLY SATISFIED | `c6a5b18`, `532b3ad` | On transport failure the batch reassigns eligible independent tasks to a healthy worker. Tests verify bounded attempts, input order, one callback per task and recovery of unstarted tasks |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 

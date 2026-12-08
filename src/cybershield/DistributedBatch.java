@@ -124,16 +124,32 @@ public final class DistributedBatch {
         }
     }
 
-    public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos) {
+    public record Attempt(Result outcome, long elapsedNanos) {
+    }
+
+    public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos, List<Attempt> attempts) {
+        public Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos) {
+            this(results, workers, elapsedNanos, List.of());
+        }
+
         public Report {
             results = List.copyOf(results);
             workers = List.copyOf(workers);
+            attempts = List.copyOf(attempts);
         }
 
         /** Difference between the highest and lowest completed-task counts for configured workers. */
         public int completedTaskSpread() {
             var counts = workers.stream().mapToInt(WorkerStats::completed).summaryStatistics();
             return counts.getCount() == 0 ? 0 : counts.getMax() - counts.getMin();
+        }
+
+        public long recoveredTasks() {
+            return results.stream().filter(result -> result.status() == Status.COMPLETED && result.attempts() > 1).count();
+        }
+
+        public long retryAttempts() {
+            return attempts.stream().filter(attempt -> attempt.outcome().attempts() > 1).count();
         }
     }
 
@@ -243,6 +259,7 @@ public final class DistributedBatch {
         Result[] results = new Result[workload.size()];
         Result[] lastFailures = new Result[workload.size()];
         int[] attempts = new int[workload.size()];
+        List<Attempt> history = new ArrayList<>();
         Map<Future<Outcome>, Active> active = new HashMap<>();
         ExecutorService pool = Executors.newFixedThreadPool(workers.size());
         ExecutorCompletionService<Outcome> completions = new ExecutorCompletionService<>(pool);
@@ -286,6 +303,7 @@ public final class DistributedBatch {
                         completed ? Instant.now() : previous.lastSuccessfulRequest());
                 Result result = new Result(task + 1, previous.endpoint(), attempts[task],
                         outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
+                history.add(new Attempt(result, outcome.nanos()));
 
                 if (completed) {
                     available.addLast(worker);
@@ -317,7 +335,7 @@ public final class DistributedBatch {
                 results[task] = result;
                 onResult.accept(result);
             }
-            return new Report(Arrays.asList(results), Arrays.asList(stats), System.nanoTime() - start);
+            return new Report(Arrays.asList(results), Arrays.asList(stats), System.nanoTime() - start, history);
         } catch (ExecutionException failure) {
             throw new IllegalStateException("Unexpected worker request failure.", failure.getCause());
         } finally {
