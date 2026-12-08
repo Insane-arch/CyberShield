@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 
 final class CudaBlockSweepCsv {
@@ -12,6 +14,34 @@ final class CudaBlockSweepCsv {
     static final String SUMMARY_FILE = "summary.csv";
 
     private CudaBlockSweepCsv() {}
+
+    static CudaBlockSweepResult readBundle(Path directory) throws IOException {
+        var trials = CudaBenchmarkTrialCsv.read(directory.resolve(TRIAL_FILE)).stream()
+                .sorted(Comparator.comparingInt(CudaBenchmarkTrial::configurationId)
+                        .thenComparingInt(CudaBenchmarkTrial::trialNumber)).toList();
+        var summaries = CudaBenchmarkSummaryCsv.read(directory.resolve(SUMMARY_FILE)).stream()
+                .sorted(Comparator.comparingInt(CudaBenchmarkSummary::configurationId)).toList();
+        if (summaries.isEmpty()) {
+            throw new IOException("The block-size bundle contains no configurations.");
+        }
+        var first = summaries.get(0);
+        var workloads = summaries.stream().map(CudaBenchmarkSummary::workload).toList();
+        if (new HashSet<>(workloads).size() != workloads.size()
+                || summaries.stream().anyMatch(summary -> summary.trials() != first.trials()
+                        || summary.warmups() != first.warmups())) {
+            throw new IOException("The block-size bundle has duplicate workloads or inconsistent repetition counts.");
+        }
+        try {
+            var plan = new CudaBlockSweepPlan(workloads, first.warmups(), first.trials());
+            var result = new CudaBlockSweepResult(plan, trials);
+            if (!result.summaries().equals(summaries)) {
+                throw new IOException("The bundle summary does not match its measured trials.");
+            }
+            return result;
+        } catch (IllegalArgumentException | IllegalStateException failure) {
+            throw new IOException("Invalid block-size bundle. " + failure.getMessage(), failure);
+        }
+    }
 
     /** Publish both files together in a new directory. An existing directory is preserved. */
     static void writeBundle(Path output, CudaBlockSweepResult result) throws IOException {

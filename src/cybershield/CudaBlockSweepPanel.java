@@ -7,8 +7,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.List;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -18,6 +22,7 @@ import javax.swing.JProgressBar;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.JTextField;
 
 final class CudaBlockSweepPanel extends JPanel {
@@ -27,6 +32,8 @@ final class CudaBlockSweepPanel extends JPanel {
     private final Map<Integer, JCheckBox> blockChoices = new LinkedHashMap<>();
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CudaBenchmarkConfig.MAX_WARMUPS, 1));
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CudaBenchmarkConfig.MAX_TRIALS, 1));
+    private final JButton open = new JButton("Import CSV bundle");
+    private final JButton export = new JButton("Export CSV bundle");
     private final JButton cancel = new JButton("Cancel sweep");
     private final JButton run = new JButton("Run block-size sweep");
     private final JProgressBar progress = new JProgressBar();
@@ -42,6 +49,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private Thread worker;
     private boolean cancelRequested;
     private CompletedSweep latest;
+    private SwingWorker<CompletedSweep, Void> fileWorker;
 
     private record CompletedSweep(CudaBlockSweepResult result, List<CudaBenchmarkSummary> summaries) {
         CompletedSweep(CudaBlockSweepResult result) {
@@ -62,8 +70,14 @@ final class CudaBlockSweepPanel extends JPanel {
         controls.add(computerCounts);
         addSpinner(warmups, "Sweep warm-ups");
         addSpinner(trials, "Sweep measured trials");
-        controls.add(run);
-        controls.add(cancel);
+        var actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
+        actions.add(run);
+        actions.add(cancel);
+        actions.add(open);
+        actions.add(export);
+        export.setEnabled(false);
+        open.addActionListener(event -> chooseImport());
+        export.addActionListener(event -> chooseExport());
         cancel.setEnabled(false);
         cancel.addActionListener(event -> cancel());
         run.addActionListener(event -> start());
@@ -76,6 +90,7 @@ final class CudaBlockSweepPanel extends JPanel {
         var header = new JPanel(new GridLayout(0, 1));
         header.add(controls);
         header.add(blockControls);
+        header.add(actions);
         add(header, BorderLayout.NORTH);
         errors.setEditable(false);
         errors.getAccessibleContext().setAccessibleName("Block-size benchmark failure details");
@@ -152,10 +167,7 @@ final class CudaBlockSweepPanel extends JPanel {
             showResult(result);
             status.setText("Block-size sweep verified.");
         } else {
-            status.setText("Sweep failed. " + CudaFailureFeedback.summary(failure));
-            errors.setText(CudaFailureFeedback.detail(failure));
-            errors.setCaretPosition(0);
-            errorView.setVisible(true);
+            showFailure("Sweep failed.", failure);
         }
         setAvailable(true);
         busy.accept(false);
@@ -169,13 +181,90 @@ final class CudaBlockSweepPanel extends JPanel {
     }
 
     void setAvailable(boolean available) {
-        boolean editable = available && worker == null;
+        boolean editable = available && worker == null && fileWorker == null;
         run.setEnabled(editable);
+        open.setEnabled(editable);
+        export.setEnabled(editable && latest != null);
         cancel.setEnabled(worker != null && !cancelRequested);
         computerCounts.setEnabled(editable);
         warmups.setEnabled(editable);
         trials.setEnabled(editable);
         blockChoices.values().forEach(choice -> choice.setEnabled(editable));
+    }
+
+    private void chooseImport() {
+        var chooser = new JFileChooser(paths.getOutputDirectory().toFile());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            importBundle(chooser.getSelectedFile().toPath());
+        }
+    }
+
+    private void chooseExport() {
+        var chooser = new JFileChooser(paths.getOutputDirectory().toFile());
+        chooser.setSelectedFile(paths.getOutputDirectory().resolve("block-size-sweep").toFile());
+        chooser.setDialogTitle("Save a new directory for the CSV bundle");
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            exportBundle(chooser.getSelectedFile().toPath());
+        }
+    }
+
+    void importBundle(Path directory) {
+        useBundle("Reading CSV bundle...", "CSV bundle imported.",
+                () -> new CompletedSweep(CudaBlockSweepCsv.readBundle(directory)));
+    }
+
+    void exportBundle(Path directory) {
+        if (latest == null) {
+            return;
+        }
+        var snapshot = latest.result();
+        useBundle("Writing CSV bundle...", "CSV bundle exported.", () -> {
+            CudaBlockSweepCsv.writeBundle(directory, snapshot);
+            return null;
+        });
+    }
+
+    private void useBundle(String working, String success, Callable<CompletedSweep> operation) {
+        if (worker != null || fileWorker != null) {
+            return;
+        }
+        errorView.setVisible(false);
+        status.setText(working);
+        fileWorker = new SwingWorker<>() {
+            @Override protected CompletedSweep doInBackground() throws Exception {
+                return operation.call();
+            }
+
+            @Override protected void done() {
+                try {
+                    var result = get();
+                    if (result != null) {
+                        showResult(result);
+                    }
+                    status.setText(success);
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    showFailure("CSV operation interrupted.", failure);
+                } catch (ExecutionException failure) {
+                    showFailure("CSV operation failed.", failure.getCause());
+                } finally {
+                    fileWorker = null;
+                    setAvailable(true);
+                    busy.accept(false);
+                }
+            }
+        };
+        setAvailable(false);
+        busy.accept(true);
+        fileWorker.execute();
+    }
+
+    private void showFailure(String context, Throwable failure) {
+        status.setText(context + " " + CudaFailureFeedback.summary(failure));
+        errors.setText(CudaFailureFeedback.detail(failure));
+        errors.setCaretPosition(0);
+        errorView.setVisible(true);
     }
 
     private void cancel() {
