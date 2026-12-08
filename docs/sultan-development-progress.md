@@ -85,6 +85,7 @@
 | 305–311 | Monitoring refresh, counts, diagnostics and recovery | COMPLETED | `f241847` | A live worker became available after a failed observation, and removal preserved its last successful response. Pushed at 149 reachable commits, 124 Sultan author-email matches |
 | 312 | Worker monitoring regressions | COMPLETED | `5ec24f8` | Loopback cases verified version rejection, timeout, recovery, counts and last-response history. Pushed at 150 reachable commits, 125 Sultan author-email matches |
 | 313 | Monitoring and simulation compatibility | COMPLETED | `2a9351b` | A real worker reported ready and busy, processed one verified simulation and shut down both connections without changing its session limit. Pushed at 151 reachable commits, 126 Sultan author-email matches |
+| 314 | Health monitoring documentation | COMPLETED | `749a745` | Documented how to configure separate health ports and use the monitoring API. Pushed at 152 reachable commits, 127 Sultan author-email matches |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 

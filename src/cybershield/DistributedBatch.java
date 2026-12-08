@@ -83,10 +83,29 @@ public final class DistributedBatch {
 
     public enum Status { COMPLETED, TRANSPORT_FAILURE, INVALID_RESPONSE, NO_WORKER }
 
+    public enum FailureKind {
+        CONNECTION_REFUSED(true), CONNECT_TIMEOUT(true), READ_TIMEOUT(true), CONNECTION_CLOSED(true),
+        TRANSPORT(true), PROTOCOL(false), RESULT_MISMATCH(false), NO_WORKER(false);
+
+        private final boolean retryable;
+
+        FailureKind(boolean retryable) {
+            this.retryable = retryable;
+        }
+
+        public boolean retryable() {
+            return retryable;
+        }
+    }
+
     public enum Availability { UNOBSERVED, AVAILABLE, UNAVAILABLE }
 
     public record Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
-            Integer compromisedCount, String error) {
+            Integer compromisedCount, String error, FailureKind failureKind) {
+        public Result(int taskId, InetSocketAddress endpoint, int attempts, Status status,
+                Integer compromisedCount, String error) {
+            this(taskId, endpoint, attempts, status, compromisedCount, error, null);
+        }
     }
 
     public record WorkerStats(InetSocketAddress endpoint, int attempts, int completed,
@@ -121,7 +140,7 @@ public final class DistributedBatch {
     private record Active(int taskIndex, int workerIndex, Socket socket) {
     }
 
-    private record Outcome(Status status, Integer count, String error, long nanos) {
+    private record Outcome(Status status, Integer count, String error, FailureKind failureKind, long nanos) {
     }
 
     private DistributedBatch() {
@@ -266,7 +285,7 @@ public final class DistributedBatch {
                         previous.requestNanos() + outcome.nanos(), outcome.status(),
                         completed ? Instant.now() : previous.lastSuccessfulRequest());
                 Result result = new Result(task + 1, previous.endpoint(), attempts[task],
-                        outcome.status(), outcome.count(), outcome.error());
+                        outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
 
                 if (completed) {
                     available.addLast(worker);
@@ -293,7 +312,7 @@ public final class DistributedBatch {
                 Result result = lastFailures[task];
                 if (result == null) {
                     result = new Result(task + 1, null, 0, Status.NO_WORKER, null,
-                            "No worker remains available.");
+                            "No worker remains available.", FailureKind.NO_WORKER);
                 }
                 results[task] = result;
                 onResult.accept(result);
@@ -321,13 +340,13 @@ public final class DistributedBatch {
             if (count != task.expectedTotal()) {
                 return new Outcome(Status.INVALID_RESPONSE, null,
                         "Expected " + task.expectedTotal() + " compromised computers, received " + count,
-                        System.nanoTime() - started);
+                        FailureKind.RESULT_MISMATCH, System.nanoTime() - started);
             }
-            return new Outcome(Status.COMPLETED, count, null, System.nanoTime() - started);
+            return new Outcome(Status.COMPLETED, count, null, null, System.nanoTime() - started);
         } catch (IOException failure) {
-            Status status = WorkerExchange.isTransportFailure(failure)
-                    ? Status.TRANSPORT_FAILURE : Status.INVALID_RESPONSE;
-            return new Outcome(status, null, failure.toString(), System.nanoTime() - started);
+            FailureKind kind = WorkerExchange.classify(failure);
+            Status status = kind.retryable() ? Status.TRANSPORT_FAILURE : Status.INVALID_RESPONSE;
+            return new Outcome(status, null, failure.toString(), kind, System.nanoTime() - started);
         }
     }
 }

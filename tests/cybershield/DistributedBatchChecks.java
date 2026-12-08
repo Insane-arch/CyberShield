@@ -253,6 +253,8 @@ public final class DistributedBatchChecks {
             var report = DistributedBatch.run(tasks, List.of(invalid.endpoint()), OPTIONS, result -> {});
             check(report.results().get(0).status() == DistributedBatch.Status.INVALID_RESPONSE,
                     "Wrong in-range response was accepted");
+            check(report.results().get(0).failureKind() == DistributedBatch.FailureKind.RESULT_MISMATCH,
+                    "Wrong total must be classified as a result mismatch");
             check(report.results().subList(1, tasks.size()).stream()
                     .allMatch(result -> result.status() == DistributedBatch.Status.NO_WORKER),
                     "Unassigned tasks were not accounted for");
@@ -262,6 +264,8 @@ public final class DistributedBatchChecks {
             var report = DistributedBatch.run(tasks, List.of(lost.endpoint()), OPTIONS, result -> {});
             check(report.results().get(0).status() == DistributedBatch.Status.TRANSPORT_FAILURE
                     && report.results().get(0).attempts() == 1, "Exhausted task lost its failure details");
+            check(report.results().get(0).failureKind() == DistributedBatch.FailureKind.CONNECTION_CLOSED,
+                    "Closed connection must keep its failure classification");
             lost.verify();
         }
     }

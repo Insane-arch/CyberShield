@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
@@ -22,8 +23,33 @@ final class WorkerExchange {
     }
 
     static boolean isTransportFailure(IOException failure) {
-        return failure instanceof SocketException || failure instanceof EOFException
-                || failure.getCause() instanceof SocketTimeoutException;
+        return classify(failure).retryable();
+    }
+
+    static DistributedBatch.FailureKind classify(IOException failure) {
+        if (failure instanceof TimeoutFailure timeout) {
+            return timeout.kind;
+        }
+        if (failure instanceof ConnectException) {
+            return DistributedBatch.FailureKind.CONNECTION_REFUSED;
+        }
+        if (failure instanceof EOFException) {
+            return DistributedBatch.FailureKind.CONNECTION_CLOSED;
+        }
+        if (failure instanceof SocketException) {
+            return DistributedBatch.FailureKind.TRANSPORT;
+        }
+        return DistributedBatch.FailureKind.PROTOCOL;
+    }
+
+    private static final class TimeoutFailure extends IOException {
+        private static final long serialVersionUID = 1L;
+        private final DistributedBatch.FailureKind kind;
+
+        private TimeoutFailure(DistributedBatch.FailureKind kind, String message, SocketTimeoutException cause) {
+            super(message, cause);
+            this.kind = kind;
+        }
     }
 
     static int execute(Socket connection, InetSocketAddress endpoint, int size, int steps,
@@ -31,7 +57,8 @@ final class WorkerExchange {
         try {
             connection.connect(endpoint, connectTimeoutMs);
         } catch (SocketTimeoutException failure) {
-            throw new IOException("Connection timeout after " + connectTimeoutMs
+            throw new TimeoutFailure(DistributedBatch.FailureKind.CONNECT_TIMEOUT,
+                    "Connection timeout after " + connectTimeoutMs
                     + " ms at " + endpointLabel(endpoint), failure);
         }
         connection.setSoTimeout(readTimeoutMs);
@@ -46,7 +73,8 @@ final class WorkerExchange {
         try {
             return WorkerResponse.readFrom(input, 1, size).compromisedCount();
         } catch (SocketTimeoutException failure) {
-            throw new IOException("Read timeout after " + readTimeoutMs
+            throw new TimeoutFailure(DistributedBatch.FailureKind.READ_TIMEOUT,
+                    "Read timeout after " + readTimeoutMs
                     + " ms at " + endpointLabel(endpoint), failure);
         }
     }
