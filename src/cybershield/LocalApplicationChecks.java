@@ -2,6 +2,7 @@ package cybershield;
 
 import java.awt.Dimension;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import javax.swing.JFrame;
@@ -27,11 +28,26 @@ public final class LocalApplicationChecks {
                 require(frame.getDefaultCloseOperation() == JFrame.DO_NOTHING_ON_CLOSE, "Controlled shutdown path");
                 require(frame.getMinimumSize().equals(new Dimension(950, 650)), "Defined desktop minimum");
                 require(frame.getContentPane() instanceof JTabbedPane, "Application navigation mounted");
+                verifyNavigation((JTabbedPane) frame.getContentPane());
             } finally {
                 frame.dispose();
             }
             return null;
         });
+    }
+
+    private static void verifyNavigation(JTabbedPane navigation) {
+        var expected = List.of("Network simulation", "CUDA / GPU", "CPU parallelism", "Distributed",
+                "Performance comparison", "History and reports");
+        require(navigation.getTabCount() == expected.size(), "Every workspace is mounted");
+        require(navigation.getSelectedIndex() == 0, "Network simulation opens first");
+        for (int index = 0; index < expected.size(); index++) {
+            require(navigation.getTitleAt(index).equals(expected.get(index)), "Workspace title " + expected.get(index));
+            navigation.setSelectedIndex(index);
+            require(navigation.getSelectedComponent() == navigation.getComponentAt(index) && navigation.getSelectedComponent().isVisible(),
+                    "Selected workspace is displayed: " + expected.get(index));
+        }
+        navigation.setSelectedIndex(0);
     }
 
     private static <T> T onEdt(Callable<T> action) throws Exception {
