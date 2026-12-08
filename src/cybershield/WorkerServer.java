@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 // Project members:
 // Muhammad Hamza Naseer - 247121
@@ -30,7 +31,7 @@ public class WorkerServer {
         System.out.println(
                 "Usage: java -cp out cybershield.WorkerServer"
                 + " [bind-address] [port]"
-                + " [read-timeout-ms] [max-sessions]");
+                + " [read-timeout-ms] [max-sessions] [health-port]");
 
         System.out.println(
                 "Defaults: 127.0.0.1 5000 10000 1");
@@ -41,6 +42,7 @@ public class WorkerServer {
 
         System.out.println(
                 "Maximum sessions must be a positive integer.");
+        System.out.println("Omit the health port to disable health checks.");
     }
 
     private static void configurationError(String message) {
@@ -144,7 +146,11 @@ public class WorkerServer {
         }
     }
 
-    public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions) {
+    public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort) {
+        public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions) {
+            this(endpoint, readTimeoutMs, maxSessions, 0);
+        }
+
         public Configuration {
             if (endpoint.isUnresolved()) {
                 throw new IllegalArgumentException("Cannot resolve bind address: " + endpoint.getHostString());
@@ -155,10 +161,13 @@ public class WorkerServer {
             if (readTimeoutMs <= 0 || maxSessions <= 0) {
                 throw new IllegalArgumentException("Read timeout and maximum sessions must be positive.");
             }
+            if (healthPort < 0 || healthPort > 65535 || healthPort == endpoint.getPort()) {
+                throw new IllegalArgumentException("The health port must be between 1 and 65535 and differ from the simulation port.");
+            }
         }
 
         private static Configuration fromArguments(String[] args) {
-            if (args.length > 4) {
+            if (args.length > 5) {
                 throw new IllegalArgumentException("Too many arguments.");
             }
             String bindAddress = args.length >= 1 ? args[0].trim() : DEFAULT_BIND_ADDRESS;
@@ -173,7 +182,8 @@ public class WorkerServer {
                     ? parsePositiveInteger(args[2], "Read timeout") : DEFAULT_READ_TIMEOUT_MS;
             int maxSessions = args.length >= 4
                     ? parsePositiveInteger(args[3], "Maximum sessions") : DEFAULT_MAX_SESSIONS;
-            return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions);
+            int healthPort = args.length == 5 ? parsePositiveInteger(args[4], "Health port") : 0;
+            return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions, healthPort);
         }
     }
 
@@ -233,9 +243,15 @@ public class WorkerServer {
 
         long completedTasks = 0;
 
-        try (ServerSocket server = new ServerSocket()) {
-
-            server.bind(endpoint);
+        AtomicBoolean busy = new AtomicBoolean();
+        int healthPort = config.healthPort();
+        try (ServerSocket server = new ServerSocket(port, 0, endpoint.getAddress());
+                WorkerHealth.Listener health = healthPort == 0 ? null : new WorkerHealth.Listener(
+                        new InetSocketAddress(endpoint.getAddress(), healthPort), busy)) {
+            if (health != null) {
+                System.out.println("Health endpoint: " + WorkerExchange.endpointLabel(
+                        new InetSocketAddress(endpoint.getAddress(), healthPort)));
+            }
 
             while (acceptedSessions < maxSessions) {
 
@@ -252,6 +268,7 @@ public class WorkerServer {
                 Socket acceptedConnection =
                         server.accept();
 
+                busy.set(true);
                 acceptedSessions++;
 
                 System.out.println(
@@ -303,6 +320,8 @@ public class WorkerServer {
                             + acceptedSessions
                             + " failed: "
                             + exception.getMessage());
+                } finally {
+                    busy.set(acceptedSessions == maxSessions);
                 }
 
                 if (acceptedSessions < maxSessions) {
