@@ -20,6 +20,10 @@ final class ComparisonCpuService {
         return runSteps(workload, ComparisonMode.DATA_PARALLEL_CPU, CpuExecutionResult.Mode.PER_STEP, workers);
     }
 
+    ComparisonResult threadPool(ComparisonWorkload workload, int workers) throws InterruptedException {
+        return runSteps(workload, ComparisonMode.THREAD_POOL_CPU, CpuExecutionResult.Mode.POOLED, workers);
+    }
+
     private ComparisonResult runSteps(ComparisonWorkload workload, ComparisonMode mode,
                                       CpuExecutionResult.Mode engine, int workers) throws InterruptedException {
         var steps = new CpuExecutionService();
