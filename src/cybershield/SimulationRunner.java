@@ -170,9 +170,9 @@ public class SimulationRunner {
         SequentialSimulator sequential =
                 new SequentialSimulator(sequentialNetwork);
 
-        DataParallelSimulator perStep = usePool
+        CpuStepExecution perStep = usePool
                 ? null
-                : new DataParallelSimulator(parallelNetwork, workers);
+                : CpuStepExecution.perStep(parallelNetwork, workers);
 
         List<SimulationHistory.HistoryEntry> sequentialHistory =
                 new ArrayList<>();
