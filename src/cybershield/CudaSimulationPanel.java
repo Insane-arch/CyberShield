@@ -2,7 +2,6 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.text.ParseException;
 import javax.swing.JButton;
 import java.util.Locale;
 import javax.swing.JComboBox;
@@ -66,6 +65,8 @@ final class CudaSimulationPanel extends JPanel {
         benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
                 benchmarking -> updateControls(!benchmarking));
         diagnostics = new CudaDiagnosticsPanel(paths, checking -> updateControls(!checking));
+        CudaIntegerInput.preserveUncommittedText(computers);
+        CudaIntegerInput.preserveUncommittedText(steps);
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         controls.add(computerLabel);
@@ -112,9 +113,9 @@ final class CudaSimulationPanel extends JPanel {
 
     private void runSimulation() {
         try {
-            computers.commitEdit();
+            CudaIntegerInput.commit(computers, "Computer count");
             if (!automaticSteps.isSelected()) {
-                steps.commitEdit();
+                CudaIntegerInput.commit(steps, "Simulation steps");
             }
             var config = configuration();
             output.setText("");
@@ -147,18 +148,16 @@ final class CudaSimulationPanel extends JPanel {
             status.setToolTipText(null);
             progress.setVisible(true);
             progress.setIndeterminate(true);
-        } catch (ParseException | IllegalArgumentException failure) {
-            status.setText("Enter valid computer and step counts.");
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
         }
     }
 
     private CudaSimulationConfig benchmarkWorkload() {
-        try {
-            computers.commitEdit();
-        } catch (ParseException failure) {
-            throw new IllegalArgumentException("Enter a valid computer count.", failure);
-        }
-        return configuration();
+        CudaIntegerInput.commit(computers, "Computer count");
+        int count = (int) computers.getValue();
+        return new CudaSimulationConfig(count, CudaSimulationConfig.recommendedSteps(count),
+                (int) blockSize.getSelectedItem());
     }
 
     private void cancelSimulation() {

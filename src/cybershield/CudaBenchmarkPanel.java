@@ -2,7 +2,6 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.text.ParseException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -43,6 +42,8 @@ final class CudaBenchmarkPanel extends JPanel {
         this.service = new CudaBenchmarkService(paths);
         this.workload = workload;
         this.busy = busy;
+        CudaIntegerInput.preserveUncommittedText(warmups);
+        CudaIntegerInput.preserveUncommittedText(trials);
 
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 8));
         var warmupLabel = new JLabel("Warm-ups");
@@ -81,8 +82,8 @@ final class CudaBenchmarkPanel extends JPanel {
 
     private void start() {
         try {
-            warmups.commitEdit();
-            trials.commitEdit();
+            CudaIntegerInput.commit(warmups, "Warm-up count");
+            CudaIntegerInput.commit(trials, "Measured trial count");
             var selected = workload.get();
             String prefix = "cuda-benchmark-" + UUID.randomUUID();
             var trialCsv = paths.getOutputDirectory().resolve(prefix + "-trials.csv");
@@ -121,8 +122,6 @@ final class CudaBenchmarkPanel extends JPanel {
                 }
                 busy.accept(false);
             });
-        } catch (ParseException failure) {
-            status.setText("Enter valid warm-up and trial counts.");
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
         }

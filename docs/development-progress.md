@@ -81,7 +81,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 241 | GUI diagnostics dashboard | COMPLETED | `09238a9` | 243 | A Swing action ran the real CPU reference process and showed its verified status |
 | 242 | Run-all-diagnostics functionality | COMPLETED | `b918ceb` | 244 | All five local diagnostics completed through the Swing action with verified output |
 | 243 | User-friendly error messages | COMPLETED | `d9dc57d` | 245 | Verified readable multiline failure summaries and real nonzero process exit messages |
-| 244–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 244 | Missing dependency handling | COMPLETED | `6cfce98` | 246 | Verified missing executable feedback, live CUDA cancellation and restart |
+| 245–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -90,4 +91,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 244, missing dependency handling.
+Next: milestone 245, improved input validation.
