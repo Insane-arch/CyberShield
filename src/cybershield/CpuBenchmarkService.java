@@ -46,6 +46,16 @@ final class CpuBenchmarkService {
         return List.copyOf(series);
     }
 
+    List<CpuTimingSeries> dataParallelTimings(CpuBenchmarkPlan plan) throws InterruptedException {
+        var reference = single.run(plan.baseline(), CpuExecutionResult.Mode.SEQUENTIAL);
+        var timings = new ArrayList<CpuTimingSeries>();
+        for (var workload : plan.stepWorkloads()) {
+            timings.add(measureStep(plan.repetitions(), workload, CpuExecutionResult.Mode.PER_STEP, reference));
+            timings.add(measureStep(plan.repetitions(), workload, CpuExecutionResult.Mode.POOLED, reference));
+        }
+        return List.copyOf(timings);
+    }
+
     private CpuTimingSeries measureStep(CpuBenchmarkConfig config, CpuWorkload workload,
                                         CpuExecutionResult.Mode mode, CpuExecutionResult reference)
             throws InterruptedException {
