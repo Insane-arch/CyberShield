@@ -95,7 +95,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 255 | GUI technical usage instructions | COMPLETED | `f9f4a86` | 257 | Verified documented GUI entry with Java 21 target classes on the local JDK |
 | 256 | Automated verification documentation | COMPLETED | `ed2ea87` | 258 | Verified the default documented command and recorded the previously observed RTX 3060 results |
 | 257 | Technical documentation consistency review | COMPLETED | `0cf19ad` | 259 | Verified README and CUDA application documentation links and current workflow references |
-| 258–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 258 | Block-size benchmark configuration | COMPLETED | `514b0b5` | 260 | Verified immutable benchmark inputs, valid boundaries and duplicate rejection |
+| 259–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -104,4 +105,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 258, block-size benchmark configuration.
+Next: milestone 259, hardware block-size discovery.
