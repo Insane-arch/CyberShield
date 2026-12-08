@@ -103,13 +103,20 @@ final class DistributedDashboardPanel extends JPanel {
         cancel.setEnabled(false);
         run.addActionListener(event -> start(false));
         runMpi.addActionListener(event -> start(true));
-        cancel.addActionListener(event -> {
-            if (active != null) {
-                cancel.setEnabled(false);
-                status.setText("Cancelling distributed run…");
-                active.interrupt();
-            }
-        });
+        cancel.addActionListener(event -> cancelRun());
+    }
+
+    private void cancelRun() {
+        if (active != null) {
+            cancel.setEnabled(false);
+            status.setText("Cancelling distributed run…");
+            active.interrupt();
+        }
+    }
+
+    @Override public void removeNotify() {
+        cancelRun();
+        super.removeNotify();
     }
 
     private void start(boolean mpi) {
@@ -133,7 +140,7 @@ final class DistributedDashboardPanel extends JPanel {
         runMpi.setEnabled(false);
         cancel.setEnabled(true);
         String mode = mpi ? "MPI" : "Coordinator";
-        active = Thread.ofVirtual().start(() -> {
+        active = Thread.ofPlatform().daemon(false).name("CyberShield-distributed").start(() -> {
             String message;
             String diagnostics = "";
             DistributedComparison comparison = null;
@@ -150,7 +157,7 @@ final class DistributedDashboardPanel extends JPanel {
                     comparison = DistributedComparison.verify(result);
                     message = result.tasks().size() + " worker results match the local reference.";
                 }
-            } catch (InterruptedException failure) {
+            } catch (InterruptedException | java.util.concurrent.CancellationException failure) {
                 message = mode + " run cancelled.";
                 Thread.currentThread().interrupt();
             } catch (NativeProcessExecutor.NativeProcessException failure) {

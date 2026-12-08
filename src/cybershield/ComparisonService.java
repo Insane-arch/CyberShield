@@ -17,7 +17,7 @@ final class ComparisonService {
 
     Thread start(ComparisonRequest request, Consumer<String> activity, Consumer<ComparisonRun> success,
                  Consumer<Exception> failure) {
-        return Thread.ofPlatform().daemon(true).name("CyberShield-comparison").start(() -> {
+        return Thread.ofPlatform().daemon(false).name("CyberShield-comparison").start(() -> {
             try {
                 success.accept(run(request, activity));
             } catch (InterruptedException | CancellationException cancelled) {

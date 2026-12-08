@@ -351,7 +351,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 512 | Accessibility and layout improvements | COMPLETED | `417e313` | 491 | Verified typed invalid controls remain visible, CPU limits track the workload, and workspace status regions have accessible names |
 | 513 | Local worker connectivity testing | COMPLETED | `9b49106` | 492 | Ran the pinned single-client coordinator and worker and matched all three totals in one successful loopback session |
 | 514 | Local multi-worker testing | PREVIOUSLY SATISFIED | `10909b3` | 421 | Reran repeated three-worker loopback sessions, parsed matching scenario totals and verified previous worker processes were cleaned up |
-| 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 517 | Locally available result consistency verification | COMPLETED | `f03e3f1` | 493 | Verified all 27 archived timing and metric rows and reran the seven execution modes with matched twelve-task results |
+| 518–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -364,4 +365,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 517, locally available result consistency verification. Milestones 515 and 516 are USER RESPONSIBILITY.
+Next: milestone 518, local integration fixes.

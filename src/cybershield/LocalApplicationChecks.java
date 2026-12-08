@@ -192,6 +192,20 @@ public final class LocalApplicationChecks {
         onEdt(() -> {
             var table = find(panel, JTable.class, result -> "MPI rank results".equals(result.getAccessibleContext().getAccessibleName()));
             require(table.getRowCount() == 12 && records.getLast().simulation().rows().size() == 12, "MPI results and history");
+            var window = new JFrame();
+            try {
+                window.setContentPane(panel);
+                window.addNotify();
+                button(panel, "Run distributed comparison").doClick(0);
+            } finally {
+                window.dispose();
+            }
+            return null;
+        });
+        await(() -> find(panel, JLabel.class, label -> "Distributed execution status".equals(label.getAccessibleContext().getAccessibleName()))
+                .getText().equals("Coordinator run cancelled."));
+        onEdt(() -> {
+            require(records.size() == 2, "Closing the window does not save an incomplete run");
             return null;
         });
     }
