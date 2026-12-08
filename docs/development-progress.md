@@ -281,7 +281,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 442 | Result comparison table | COMPLETED | `486de69` | 442 | Compiled the result table and ensured new runs clear stale rows and retain their run output |
 | 443 | CPU and GPU comparison | COMPLETED | `1fa8b8d` | 443 | Compiled the compute table with a distinct CUDA total column and explicit unavailable values |
 | 444 | Distributed comparison | COMPLETED | `bc392d3` | 444 | Compiled separate process results with the verified Java subprocess baseline and worker or rank counts |
-| 445–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 445 | Execution timing charts | COMPLETED | `3c9ecaa` | 445 | Compiled separate scaled bars for matching computation and process wall measurements |
+| 446–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–26 are complete. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -294,4 +295,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 445, execution timing charts.
+Next: milestone 446, speedup charts.

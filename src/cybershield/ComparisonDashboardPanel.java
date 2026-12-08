@@ -29,8 +29,7 @@ final class ComparisonDashboardPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel comparison");
     private final JLabel status = new JLabel("Ready");
     private final JTabbedPane views = new JTabbedPane();
-    private final ComparisonChart computeChart = new ComparisonChart(ComparisonTiming.COMPUTE);
-    private final ComparisonChart processChart = new ComparisonChart(ComparisonTiming.PROCESS);
+    private final java.util.List<ComparisonChart> charts = new java.util.ArrayList<>();
     private final ComparisonResultTable results = new ComparisonResultTable(ComparisonTiming.COMPUTE);
     private final ComparisonResultTable processResults = new ComparisonResultTable(ComparisonTiming.PROCESS);
     private final JTextArea output = new JTextArea(12, 60);
@@ -58,10 +57,8 @@ final class ComparisonDashboardPanel extends JPanel {
         views.addTab("CPU and GPU", results);
         views.addTab("Distributed and MPI", processResults);
         views.addTab("Run output", new JScrollPane(output));
-        var timingViews = new JTabbedPane();
-        timingViews.addTab("Computation", computeChart);
-        timingViews.addTab("Subprocess wall time", processChart);
-        views.addTab("Timing", timingViews);
+        addCharts(ComparisonChart.Metric.TIME);
+        addCharts(ComparisonChart.Metric.SPEEDUP);
         add(views, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(compare);
@@ -76,6 +73,19 @@ final class ComparisonDashboardPanel extends JPanel {
         steps.addChangeListener(event -> updateModes());
         repetitions.addChangeListener(event -> updateModes());
         updateModes();
+    }
+
+    private void addCharts(ComparisonChart.Metric metric) {
+        var scopes = new JTabbedPane();
+        for (var scope : ComparisonTiming.values()) {
+            if (scope == ComparisonTiming.GPU_TOTAL && metric != ComparisonChart.Metric.TIME) {
+                continue;
+            }
+            var chart = new ComparisonChart(scope, metric);
+            charts.add(chart);
+            scopes.addTab(scope.toString(), chart);
+        }
+        views.addTab(metric.title, scopes);
     }
 
     private static void field(JPanel panel, String name, javax.swing.JComponent input) {
@@ -115,8 +125,7 @@ final class ComparisonDashboardPanel extends JPanel {
         }
         results.clear();
         processResults.clear();
-        computeChart.clear();
-        processChart.clear();
+        charts.forEach(ComparisonChart::clear);
         views.setSelectedIndex(2);
         output.setText("");
         status.setText("Comparing " + request.workload().tasks() + " tasks per mode…");
@@ -133,8 +142,7 @@ final class ComparisonDashboardPanel extends JPanel {
     private void complete(ComparisonRun result) {
         results.update(result);
         processResults.update(result);
-        computeChart.update(result);
-        processChart.update(result);
+        charts.forEach(chart -> chart.update(result));
         views.setSelectedIndex(0);
         if (!result.note().isBlank()) {
             output.append(result.note() + System.lineSeparator());

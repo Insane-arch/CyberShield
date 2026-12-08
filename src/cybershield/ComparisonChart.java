@@ -13,13 +13,27 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 
 final class ComparisonChart extends JPanel {
+    enum Metric {
+        TIME("Timing", "%.3f ms"), SPEEDUP("Speedup", "%.3f×");
+
+        final String title;
+        final String format;
+
+        Metric(String title, String format) {
+            this.title = title;
+            this.format = format;
+        }
+    }
+
     private record Bar(String mode, double value) {}
 
     private final ComparisonTiming scope;
+    private final Metric metric;
 
-    ComparisonChart(ComparisonTiming scope) {
+    ComparisonChart(ComparisonTiming scope, Metric metric) {
         super(new BorderLayout());
         this.scope = scope;
+        this.metric = metric;
         clear();
     }
 
@@ -33,11 +47,11 @@ final class ComparisonChart extends JPanel {
             if (!row.verified()) {
                 continue;
             }
-            var measured = value(row);
+            var measured = value(run, row);
             measured.ifPresent(value -> bars.add(new Bar(row.mode().toString(), value)));
         }
         if (bars.isEmpty()) {
-            refresh(new JLabel("No verified timings for this scope."));
+            refresh(new JLabel("No verified " + metric.title.toLowerCase(Locale.ROOT) + " values for this scope."));
             return;
         }
 
@@ -49,8 +63,8 @@ final class ComparisonChart extends JPanel {
             var bar = new JProgressBar(0, 1000);
             bar.setValue(maximum == 0 ? 0 : (int) Math.round(item.value() / maximum * 1000));
             bar.setStringPainted(true);
-            bar.setString(String.format(Locale.ROOT, "%.3f ms", item.value()));
-            bar.getAccessibleContext().setAccessibleName(item.mode() + " " + scope + " " + bar.getString());
+            bar.setString(String.format(Locale.ROOT, metric.format, item.value()));
+            bar.getAccessibleContext().setAccessibleName(item.mode() + " " + scope + " " + metric.title + " " + bar.getString());
             addCell(grid, label, index, 0);
             addCell(grid, bar, index, 1);
         }
@@ -62,7 +76,10 @@ final class ComparisonChart extends JPanel {
         repaint();
     }
 
-    private OptionalDouble value(ComparisonRun.Row row) {
+    private OptionalDouble value(ComparisonRun run, ComparisonRun.Row row) {
+        if (metric == Metric.SPEEDUP) {
+            return ComparisonMetrics.from(run.reference(), row.result(), row.correctness(), scope).speedup();
+        }
         var elapsed = row.result().timings().get(scope);
         return elapsed == null ? OptionalDouble.empty() : OptionalDouble.of(scope.milliseconds(elapsed));
     }
