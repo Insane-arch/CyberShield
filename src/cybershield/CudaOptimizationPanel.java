@@ -2,15 +2,20 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.Color;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.ToDoubleFunction;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
@@ -45,9 +50,22 @@ final class CudaOptimizationPanel extends JPanel {
         var comparisonButton = new JButton("Open comparison CSV");
         comparisonButton.addActionListener(event -> chooseCsv().ifPresent(this::openComparison));
         controls.add(comparisonButton);
+        var metrics = new JComboBox<>(Metric.values());
+        metrics.getAccessibleContext().setAccessibleName("Optimization comparison measure");
+        metrics.addActionListener(event -> {
+            model.metric = (Metric) metrics.getSelectedItem();
+            model.refresh();
+        });
+        controls.add(metrics);
         add(controls, BorderLayout.NORTH);
 
         table.setFillsViewportHeight(true);
+        var baselineBar = createBar(new Color(47, 91, 159));
+        var optimizedBar = createBar(new Color(12, 125, 115));
+        table.getColumnModel().getColumn(4).setCellRenderer((grid, value, selected, focus, row, column) ->
+                renderBar(baselineBar, (double) value, selected ? grid.getSelectionBackground() : grid.getBackground()));
+        table.getColumnModel().getColumn(5).setCellRenderer((grid, value, selected, focus, row, column) ->
+                renderBar(optimizedBar, (double) value, selected ? grid.getSelectionBackground() : grid.getBackground()));
         table.getAccessibleContext().setAccessibleName("CUDA optimization comparison");
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
@@ -55,7 +73,7 @@ final class CudaOptimizationPanel extends JPanel {
 
     void showComparisons(List<CudaOptimizationComparison> comparisons) {
         model.rows = List.copyOf(comparisons);
-        model.fireTableDataChanged();
+        model.refresh();
     }
 
     void openComparison(Path path) {
@@ -116,14 +134,56 @@ final class CudaOptimizationPanel extends JPanel {
         importer.execute();
     }
 
+    private static JProgressBar createBar(Color color) {
+        var bar = new JProgressBar(0, 1000);
+        bar.setForeground(color);
+        bar.setStringPainted(true);
+        return bar;
+    }
+
+    private JProgressBar renderBar(JProgressBar bar, double value, Color background) {
+        bar.setValue(model.maximum == 0 ? 0 : (int) Math.round(1000 * (value / model.maximum)));
+        bar.setString(String.format(Locale.ROOT, "%.6g", value));
+        bar.setBackground(background);
+        return bar;
+    }
+
+    private enum Metric {
+        GPU_TOTAL("GPU total median (ms)", CudaOptimizationComparison.Measurement::gpuTotalMedianMs),
+        GPU_SPREAD("GPU propagation median (ms)", CudaOptimizationComparison.Measurement::gpuSpreadMedianMs),
+        CPU("CPU median (ms)", CudaOptimizationComparison.Measurement::cpuMedianMs),
+        GPU_DEVIATION("GPU total standard deviation (ms)", CudaOptimizationComparison.Measurement::gpuTotalStdDevMs),
+        SPEEDUP("Median-based speedup (×)", CudaOptimizationComparison.Measurement::medianBasedSpeedup);
+
+        private final String label;
+        private final ToDoubleFunction<CudaOptimizationComparison.Measurement> read;
+
+        Metric(String label, ToDoubleFunction<CudaOptimizationComparison.Measurement> read) {
+            this.label = label;
+            this.read = read;
+        }
+
+        @Override public String toString() {
+            return label;
+        }
+    }
+
     private static final class ComparisonTableModel extends AbstractTableModel {
-        private static final String[] HEADERS = {"Configuration", "Computers", "Steps", "Block size"};
+        private static final String[] HEADERS = {"Configuration", "Computers", "Steps", "Block size", "Baseline", "Optimized"};
         private List<CudaOptimizationComparison> rows = List.of();
+        private Metric metric = Metric.GPU_TOTAL;
+        private double maximum;
+
+        void refresh() {
+            maximum = rows.stream().mapToDouble(row -> Math.max(metric.read.applyAsDouble(row.baseline()),
+                    metric.read.applyAsDouble(row.optimized()))).max().orElse(0);
+            fireTableDataChanged();
+        }
 
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return HEADERS.length; }
         @Override public String getColumnName(int column) { return HEADERS[column]; }
-        @Override public Class<?> getColumnClass(int column) { return Integer.class; }
+        @Override public Class<?> getColumnClass(int column) { return column < 4 ? Integer.class : Double.class; }
 
         @Override public Object getValueAt(int row, int column) {
             var entry = rows.get(row);
@@ -132,6 +192,8 @@ final class CudaOptimizationPanel extends JPanel {
                 case 1 -> entry.workload().computers();
                 case 2 -> entry.workload().steps();
                 case 3 -> entry.workload().blockSize();
+                case 4 -> metric.read.applyAsDouble(entry.baseline());
+                case 5 -> metric.read.applyAsDouble(entry.optimized());
                 default -> throw new IndexOutOfBoundsException(column);
             };
         }
