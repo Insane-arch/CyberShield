@@ -1,9 +1,14 @@
 package cybershield;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Compares the same independent workloads in the sequential simulator and on TCP workers. */
 public final class SocketBatchBenchmark {
@@ -39,6 +44,53 @@ public final class SocketBatchBenchmark {
                     .average().orElseThrow();
             return new Summary(sequential, distributed, speedup, efficiency, throughput, averageSpread);
         }
+
+        /** Writes a complete trial CSV and preserves any file already at the destination. */
+        public Path exportCsv(Path destination) throws IOException {
+            Path target = destination.toAbsolutePath().normalize();
+            if (target.getFileName() == null) {
+                throw new IllegalArgumentException("The benchmark destination must name a file.");
+            }
+            Path parent = Files.createDirectories(target.getParent());
+            Path temporary = Files.createTempFile(parent, ".cybershield-benchmark-", ".csv");
+            try {
+                writeCsv(temporary);
+                return Files.move(temporary, target);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        }
+
+        private void writeCsv(Path file) throws IOException {
+            String workload = configuration.request().tasks().stream()
+                    .map(task -> task.computers() + "/" + task.steps() + "/" + task.scenario())
+                    .collect(Collectors.joining("|"));
+            int workerCount = configuration.request().endpoints().size();
+            try (var writer = Files.newBufferedWriter(file)) {
+                writer.write("trial,first_mode,scheduling,workers,task_count,workload_computers_steps_scenario,warmups,"
+                        + "sequential_ns,distributed_end_to_end_ns,coordinator_ns,worker_task_spread,retry_attempts,"
+                        + "recovered_tasks,failed_request_ns_sum,retried_request_ns_sum,connect_ns_sum,"
+                        + "request_write_ns_sum,response_read_ns_sum");
+                writer.newLine();
+                for (int index = 0; index < trials.size(); index++) {
+                    Trial trial = trials.get(index);
+                    var batch = trial.distributedReport();
+                    var costs = requestCosts(batch.attempts());
+                    writer.write(String.format(Locale.ROOT, "%d,%s,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                            index + 1, trial.sequentialFirst() ? "sequential" : "distributed",
+                            configuration.scheduling(), workerCount, configuration.request().tasks().size(),
+                            workload, configuration.warmups(), trial.sequentialNanos(), trial.distributedNanos(),
+                            batch.elapsedNanos(), batch.completedTaskSpread(), batch.retryAttempts(),
+                            batch.recoveredTasks(), costs.failedNanos(), costs.retriedNanos(), costs.connectNanos(),
+                            costs.writeNanos(), costs.readNanos()));
+                    writer.newLine();
+                }
+            }
+        }
+    }
+
+    private record RequestCosts(long failedNanos, long retriedNanos, long connectNanos, long writeNanos,
+            long readNanos) {
     }
 
     public record Timing(long minimumNanos, long maximumNanos, double meanNanos, double medianNanos,
@@ -56,6 +108,28 @@ public final class SocketBatchBenchmark {
     }
 
     private SocketBatchBenchmark() {
+    }
+
+    private static RequestCosts requestCosts(List<DistributedBatch.Attempt> attempts) {
+        long failed = 0;
+        long retried = 0;
+        long connected = 0;
+        long written = 0;
+        long read = 0;
+        for (var attempt : attempts) {
+            if (attempt.outcome().status() != DistributedBatch.Status.COMPLETED) {
+                failed += attempt.elapsedNanos();
+            }
+            if (attempt.outcome().attempts() > 1) {
+                retried += attempt.elapsedNanos();
+            }
+            if (attempt.timing() != null) {
+                connected += attempt.timing().connectNanos();
+                written += attempt.timing().requestWriteNanos();
+                read += attempt.timing().responseReadNanos();
+            }
+        }
+        return new RequestCosts(failed, retried, connected, written, read);
     }
 
     private static Timing timing(long[] samples) {

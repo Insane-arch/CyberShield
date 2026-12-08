@@ -98,6 +98,7 @@
 | 351, 357, 371 | MPJ rank selection, execution timing and benchmark export | PREVIOUSLY SATISFIED | `e6631fc` and its benchmark dependencies | A three-rank benchmark verified all 12 task totals and exported six measurement rows |
 | 355 | Worker-local simulation timing | COMPLETED | `1c598ed` | Opt-in timing logged computation on an actual worker while the benchmark verified 12 responses. Pushed at 158 reachable commits, 133 Sultan author-email matches |
 | 358 | Coordinator TCP message boundary timings | COMPLETED | `fb47dbd` | Loopback tests checked connect, request write and response read timing against total request duration. Pushed at 159 reachable commits, 134 Sultan author-email matches |
+| 362–369 | Timing distributions, speedup, efficiency, throughput and load spread | COMPLETED | `360a5a8` | Known inputs verified minimum, maximum, mean, median, standard deviation and ratios. Pushed at 160 reachable commits, 135 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
