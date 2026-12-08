@@ -10,6 +10,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 // CyberShield - Network Attack Containment Simulator
@@ -189,6 +190,12 @@ std::vector<int> expectedStates(
     return expected;
 }
 
+template <typename Handle, typename Release>
+cudaError_t releaseCudaResource(Handle& handle, Release release) noexcept {
+    Handle acquired = std::exchange(handle, nullptr);
+    return acquired == nullptr ? cudaSuccess : release(acquired);
+}
+
 // Device capacity is shared by the sequential scenarios in one executable run.
 struct DeviceBuffers {
     DeviceState* current = nullptr;
@@ -196,8 +203,8 @@ struct DeviceBuffers {
 
     DeviceBuffers() = default;
     ~DeviceBuffers() {
-        if (current != nullptr) cudaFree(current);
-        if (next != nullptr) cudaFree(next);
+        releaseCudaResource(current, cudaFree);
+        releaseCudaResource(next, cudaFree);
     }
     DeviceBuffers(const DeviceBuffers&) = delete;
     DeviceBuffers& operator=(const DeviceBuffers&) = delete;
@@ -211,10 +218,10 @@ struct DeviceBuffers {
     }
 
     void release() {
-        requireCuda(cudaFree(current), "Free current states");
-        current = nullptr;
-        requireCuda(cudaFree(next), "Free next states");
-        next = nullptr;
+        auto currentStatus = releaseCudaResource(current, cudaFree);
+        auto nextStatus = releaseCudaResource(next, cudaFree);
+        requireCuda(currentStatus, "Free current states");
+        requireCuda(nextStatus, "Free next states");
     }
 };
 
@@ -227,8 +234,8 @@ struct PropagationEvents {
     PropagationEvents& operator=(const PropagationEvents&) = delete;
 
     ~PropagationEvents() {
-        if (start != nullptr) cudaEventDestroy(start);
-        if (finish != nullptr) cudaEventDestroy(finish);
+        releaseCudaResource(start, cudaEventDestroy);
+        releaseCudaResource(finish, cudaEventDestroy);
     }
 
     void create() {
@@ -237,10 +244,10 @@ struct PropagationEvents {
     }
 
     void release() {
-        requireCuda(cudaEventDestroy(start), "Destroy propagation start event");
-        start = nullptr;
-        requireCuda(cudaEventDestroy(finish), "Destroy propagation finish event");
-        finish = nullptr;
+        auto startStatus = releaseCudaResource(start, cudaEventDestroy);
+        auto finishStatus = releaseCudaResource(finish, cudaEventDestroy);
+        requireCuda(startStatus, "Destroy propagation start event");
+        requireCuda(finishStatus, "Destroy propagation finish event");
     }
 };
 
