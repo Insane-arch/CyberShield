@@ -140,7 +140,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 300 | Memory allocation analysis | COMPLETED | `754e2b9` | 302 | Verified four arrays per scenario, 16 allocations and frees per executable run, and existing total timing boundaries |
 | 301 | Host-to-device transfer analysis | COMPLETED | `6958190` | 303 | Verified three uploads per case and documented their payload and fixed chain initialization rules |
 | 302 | Device-to-host transfer analysis | COMPLETED | `ce4e366` | 304 | Verified one final full-state download per case and independent CPU/expected verification |
-| 303–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 303 | Measurable overhead identification | COMPLETED | `aa07755` | 305 | Isolated CUDA profiling binary built successfully and four verified zero-step scenarios reported memory intervals |
+| 304–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -149,4 +150,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 303, measurable overhead identification.
+Next: milestone 304, reproducible performance baseline.

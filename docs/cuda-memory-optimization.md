@@ -18,6 +18,16 @@ Build the native simulator with `CYBERSHIELD_PROFILE_MEMORY` defined to report h
 
 A zero-step run isolates setup, memory operations and cleanup from propagation. GPU total minus propagation in the normal output is a residual that includes several host and CUDA runtime operations. The diagnostic build measures those memory operations separately.
 
+## Reproduce the original memory profile
+
+The archived baseline instrumented [commit `aa07755`](../cuda/CudaContainment.cu) on the RTX 3060 Laptop GPU using CUDA 12.8.93 and the MSVC 14.44 toolset. It covers 129 and 1,000 computers at zero steps and the full propagation budget, with 128 threads per block. Every configuration has one warm-up and three measured trials, and each trial verifies all four scenarios. [Baseline measurements](benchmarks/cuda-memory-baseline.csv)
+
+```powershell
+.\scripts\measure-cuda-memory.ps1 -OutputCsv 'out\memory-profile.csv'
+```
+
+The command builds a profiling executable in a fresh temporary directory using the selected source. For historical source, pass `-SourceDirectory` with the baseline CUDA sources and headers. The CSV records the SHA-256 of the source, architecture, workload, scenario, execution number, measured intervals and correctness.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
