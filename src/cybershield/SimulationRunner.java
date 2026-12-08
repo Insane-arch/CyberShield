@@ -180,8 +180,8 @@ public class SimulationRunner {
                 new ArrayList<>();
 
         // A null resource is allowed; only pooled mode needs closing.
-        try (PooledDataParallelSimulator pooled = usePool
-                ? new PooledDataParallelSimulator(parallelNetwork, workers)
+        try (CpuStepExecution pooled = usePool
+                ? CpuStepExecution.pooled(parallelNetwork, workers)
                 : null) {
 
             int previousSequential = sequential.getCompromisedCount();

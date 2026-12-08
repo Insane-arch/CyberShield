@@ -29,6 +29,11 @@ final class CpuStepExecution implements AutoCloseable {
         return new CpuStepExecution(simulator::runStep, simulator::getCompromisedCount, () -> {});
     }
 
+    static CpuStepExecution pooled(Network network, int workers) {
+        var simulator = new PooledDataParallelSimulator(network, workers);
+        return new CpuStepExecution(simulator::runStep, simulator::getCompromisedCount, simulator::close);
+    }
+
     int runStep() throws InterruptedException {
         return step.run();
     }

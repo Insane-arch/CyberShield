@@ -98,8 +98,7 @@ public class CyberShieldGUI extends JFrame {
     private static final class SimulationSession implements AutoCloseable {
         private final Network network;
         private final String topology;
-        private final CpuStepExecution sequential;
-        private final PooledDataParallelSimulator parallel;
+        private final CpuStepExecution execution;
 
         private SimulationSession(
                 Network network, String topology,
@@ -108,26 +107,16 @@ public class CyberShieldGUI extends JFrame {
             this.network = network;
             this.topology = topology;
 
-            if (pooled) {
-                parallel = new PooledDataParallelSimulator(network, workers);
-                sequential = null;
-            } else {
-                sequential = CpuStepExecution.sequential(network);
-                parallel = null;
-            }
+            execution = pooled ? CpuStepExecution.pooled(network, workers) : CpuStepExecution.sequential(network);
         }
 
         private int runStep() throws InterruptedException {
-            return parallel != null
-                    ? parallel.runStep()
-                    : sequential.runStep();
+            return execution.runStep();
         }
 
         @Override
         public void close() {
-            if (parallel != null) {
-                parallel.close();
-            }
+            execution.close();
         }
     }
 
