@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S3 are verified locally. Next is S4 reconciliation of the existing coordinator configuration, execution and reliability.
+- S1 through S3 are verified locally. Current work is S4 phase 4, coordinator verification and documentation.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -46,6 +46,10 @@
 | 157–164 | Socket server, independent sessions and simulation messages | PREVIOUSLY SATISFIED | `d5b66bd`, `14dc203`, `60287ca` | One real session handled three tasks with correct totals. The persistent suite completed three sessions on one worker |
 | 165–173, 175–177 | Worker timeouts, session recovery, counters, exit status and compatibility | PREVIOUSLY SATISFIED | `db28763`, `14dc203`, `b9daa88` | Persistent and worker timeout tests cover recovery after timeout, successful and failed counters, exit codes and single-session defaults |
 | 174 | Structured worker configuration regression | COMPLETED | `0349a79` | Valid settings and invalid bind endpoints, timeouts, and session limits passed. Pushed at 125 reachable commits, 100 Sultan author-email matches |
+| 178 | Worker infrastructure documentation | COMPLETED | `e94f73a` | Documented worker settings and the new regression command. Pushed at 126 reachable commits, 101 Sultan author-email matches |
+| 179–185 | Coordinator request, endpoints, and option validation | PREVIOUSLY SATISFIED | `d91df94`, `4698a78`, `e708b72` | The fixed CLI and structured batch API validate endpoint collections and options. API validation and coordinator timeout checks pass |
+| 186–194 | Concurrent dispatch, local reference, aggregation and result verification | PREVIOUSLY SATISFIED | `8c138f0`, `c6a5b18`, `b85a601` | Fixed three-worker execution passed. The dynamic API returns ordered outcomes and worker statistics |
+| 195–202, 204–205 | Connection failures, partial outcomes, interruption and exit status | PREVIOUSLY SATISFIED | `4698a78`, `ac79159`, `c6a5b18` | The timeout suite exercises a silent worker alongside two successful workers. Batch regressions cover interruption, response validation, worker loss and partial outcomes |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

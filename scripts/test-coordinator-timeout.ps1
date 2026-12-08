@@ -256,6 +256,21 @@ try {
         }
     }
 
+    $invalidArguments = @(
+        @{ Name = "wrong-pair-count"; Endpoints = @("127.0.0.1", "5001"); Error = "three host-port pairs" },
+        @{ Name = "out-of-range-port"; Endpoints = @("127.0.0.1", "65536", "127.0.0.1", "5002", "127.0.0.1", "5003"); Error = "between 1 and 65535" },
+        @{ Name = "duplicate-endpoint"; Endpoints = @("127.0.0.1", "5001", "127.0.0.1", "5001", "127.0.0.1", "5003"); Error = "distinct endpoint" }
+    )
+    foreach ($case in $invalidArguments) {
+        $test = Start-JavaTest -Name $case.Name -JavaArguments (
+            @("-cp", "out", "cybershield.MultiWorkerCoordinator") + $case.Endpoints
+        )
+        Wait-TestProcess $test
+        $output = Get-TestOutput $test
+        Assert-Test "Reject $($case.Name)" ($test.Process.ExitCode -eq 2)
+        Assert-Test "Describe $($case.Name)" ($output -match $case.Error)
+    }
+
     # GROUP 2: Successful custom timeout execution.
 
     Write-Host ""
