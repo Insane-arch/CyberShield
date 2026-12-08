@@ -13,7 +13,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.table.DefaultTableModel;
 import javax.swing.SwingUtilities;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
@@ -25,6 +28,8 @@ final class DistributedDashboardPanel extends JPanel {
             MpjConfiguration.MAX_RANKS, 1));
     private final JButton cancel = new JButton("Cancel run");
     private final JLabel timing = new JLabel("Timing appears after a verified run.");
+    private final JTabbedPane results = new JTabbedPane();
+    private final DefaultTableModel workerRows = resultModel("Worker endpoint");
     private final JTextArea output = new JTextArea(12, 65);
     private Thread active;
     private final JPanel configuration = new JPanel(new GridBagLayout());
@@ -77,7 +82,9 @@ final class DistributedDashboardPanel extends JPanel {
         add(footer, BorderLayout.SOUTH);
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Coordinator output");
-        add(new JScrollPane(output), BorderLayout.CENTER);
+        results.addTab("Run output", new JScrollPane(output));
+        results.addTab("Worker results", resultTable(workerRows, "Worker results"));
+        add(results, BorderLayout.CENTER);
         cancel.setEnabled(false);
         run.addActionListener(event -> start(false));
         runMpi.addActionListener(event -> start(true));
@@ -101,6 +108,10 @@ final class DistributedDashboardPanel extends JPanel {
             return;
         }
         boolean manageWorkers = localWorkers.isSelected();
+        if (!mpi) {
+            workerRows.setRowCount(0);
+        }
+        results.setSelectedIndex(0);
         output.setText("");
         timing.setText("Measuring…");
         status.setText(mpi ? "Launching local MPI ranks…" : "Contacting the configured workers…");
@@ -143,6 +154,10 @@ final class DistributedDashboardPanel extends JPanel {
                     output.append(System.lineSeparator() + details);
                 }
                 status.setText(completion);
+                if (verified != null && !mpi) {
+                    populate(workerRows, verified.result());
+                    results.setSelectedIndex(1);
+                }
                 if (verified == null) {
                     timing.setText("Timing requires a verified run.");
                 } else {
@@ -156,6 +171,34 @@ final class DistributedDashboardPanel extends JPanel {
                 cancel.setEnabled(false);
             });
         });
+    }
+
+    private static DefaultTableModel resultModel(String executor) {
+        return new DefaultTableModel(new String[]{"Task", executor, "Defence", "Local count", "Remote count", "Match"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) {
+                return switch (column) {
+                    case 0, 3, 4 -> Integer.class;
+                    case 5 -> Boolean.class;
+                    default -> String.class;
+                };
+            }
+        };
+    }
+
+    private static JScrollPane resultTable(DefaultTableModel model, String name) {
+        JTable table = new JTable(model);
+        table.getAccessibleContext().setAccessibleName(name);
+        table.setAutoCreateRowSorter(true);
+        table.getColumnModel().getColumn(1).setPreferredWidth(175);
+        return new JScrollPane(table);
+    }
+
+    private static void populate(DefaultTableModel model, DistributedResult result) {
+        model.setRowCount(0);
+        for (var row : result.tasks()) {
+            model.addRow(new Object[]{row.id(), row.executor(), row.defence().toString(), row.local(), row.remote(), row.matches()});
+        }
     }
 
     private void addField(JLabel label, java.awt.Component control, int row, int column) {

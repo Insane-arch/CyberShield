@@ -251,7 +251,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 411 | Failure handling | COMPLETED | `4dcf507` | 412 | Compiled mode-specific cancellation and failed-run reporting while preserving launcher diagnostic text |
 | 412 | Local versus worker comparisons | COMPLETED | `2921fca` | 413 | Ran the three real collaborator workers and independently simulated each matching chain task in the current Java build |
 | 413 | Distributed timing | COMPLETED | `ad4d126` | 414 | Compiled separate matched-workload sequential compute and subprocess elapsed times for both modes |
-| 414–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 414 | Communication overhead where measurable | COMPLETED | `d7030f8` | 415 | Documented process timing boundaries and explained why available observations cannot isolate communication |
+| 415–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -264,4 +265,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 414, communication overhead where measurable.
+Next: milestone 415, worker result tables.
