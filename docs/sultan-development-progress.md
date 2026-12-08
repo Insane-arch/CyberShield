@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S14 have local evidence. Next is S15 manual integration handover. The optional dynamic connection batching optimization remains open.
+- The distributed backend passed local engineering verification. The manual integration handover below covers user-owned physical work. The optional dynamic connection batching optimization remains open.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -123,6 +123,13 @@
 | 437–439, 441–442 | Combined build and regression workflow | COMPLETED | `e6fed58` | A fresh full run and an independent core-only run passed. Successful scratch cleanup and the artifact retention option were exercised. Pushed at 175 reachable commits, 150 Sultan author-email matches |
 | 443 | Automation technical usage | COMPLETED | `2011aa0` | Documented isolated output, launchers and the combined verifier. Pushed at 176 reachable commits, 151 Sultan author-email matches |
 | 444–462 | Final socket, scheduling, MPI, benchmark and application regressions | COMPLETED | `2011aa0` (verified source) | All 85 PowerShell reliability checks, all 11 bounded MPJ cases, Java suites, managed socket demo and Hamza's read-only integration check passed on fresh builds |
+| 463, 464–469, 479 | Final verification summary and dependency, interface and schema review | COMPLETED | `917c66e` | Captured local evidence for the verified source and confirmed both branch tips, MPJ and Java dependencies, timing fields and Hamza's process contracts. Pushed at 177 reachable commits, 152 Sultan author-email matches |
+| 470–476, 480–481 | Physical setup, troubleshooting, documentation and handover | COMPLETED | Handover commit | Local instructions match the tested launchers. Physical commands, bench settings and remaining checks are in the [manual integration handover](sultan-manual-integration-handover.md) |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
-Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
+Milestone 385 remains optional and pending. A dynamic multi-task connection
+would need to preserve completed prefixes, requeue only unfinished tasks,
+handle an ambiguous lost reply, and keep cancellation and timings correct.
+Future verification should cover each of those cases against a real worker
+and compare connection savings on an equivalent workload. Physical checks
+remain with the project members.

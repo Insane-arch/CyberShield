@@ -49,4 +49,5 @@ monitoring, worker scheduling and local MPJ Express execution.
 - [Local MPJ batches and verification](docs/mpj-batch-simulation.md)
 - [Socket benchmark method and results](docs/socket-benchmark.md)
 - [Build and local verification](docs/distributed-verification.md)
+- [Manual two-laptop integration handover](docs/sultan-manual-integration-handover.md)
 - [Sultan development checkpoint](docs/sultan-development-progress.md)
