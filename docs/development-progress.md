@@ -73,7 +73,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 233 | Existing comparison CSV parser | COMPLETED | `357cdcf` | 235 | Verified complete 24-column format, preserved negative reduction, and rejected a failed result |
 | 234 | Baseline and optimized file selection | COMPLETED | `af02a39` | 236 | Verified matched summaries populated the optimization tab and mismatched warm-ups were rejected |
 | 235 | Optimization comparison charts | COMPLETED | `16ca96d` | 237 | Verified common-scale baseline and optimized bars using selected GPU median values |
-| 236–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 236 | Time reduction and acceleration indicators | COMPLETED | `9348122` | 238 | Swing probe verified signed GPU reductions, acceleration and regressed status |
+| 237–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -82,4 +83,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 236, time reduction and acceleration indicators.
+Next: milestone 237, automated comparison tests.
