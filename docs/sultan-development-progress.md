@@ -117,6 +117,8 @@
 | 421–422 | Configurable MPJ adapter and result contract verification | COMPLETED | `d6ed14e` | The adapter matched the shared sequential workload, streamed complete diagnostics and rejected incomplete or timed-out runs. TCP and MPI CSV field mappings were confirmed against the recorded trial data. Pushed at 171 reachable commits, 146 Sultan author-email matches |
 | 423 | Application integration contract documentation | COMPLETED | `fe8de00` | Documented the existing Swing process path and configurable Java APIs. Pushed at 172 reachable commits, 147 Sultan author-email matches |
 | 424, 426–427, 429 | Build configuration, MPJ dependency validation and error reporting | PREVIOUSLY SATISFIED | `04bfdd5` | The full PowerShell build validates the JDK, MPJ jars and separate core/MPJ outputs |
+| 425, 428 | Core-only and isolated Java/MPJ builds | COMPLETED | `b9fbd00` | Core-only build passed without MPJ. Full build and a five-rank launch passed with spaces in the output path. Pushed at 173 reachable commits, 148 Sultan author-email matches |
+| 431, 435–436, 440 | Managed loopback workers, MPI and benchmark launchers, and scoped cleanup | PREVIOUSLY SATISFIED | `5d76bdf`, `b90deda`, `2181498` | Existing launchers and sweep scripts start and clean up only their owned processes |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
