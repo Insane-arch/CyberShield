@@ -1,0 +1,109 @@
+package cybershield;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/** Verified graph result and per-rank measurement contract. */
+public record MpjGraphResult(int computers, int requestedSteps, int scenario, Exchange exchange,
+        boolean converge, int simulatedSteps, int compromised, long sequentialNanos,
+        long maxRankPropagationNanos, List<Rank> ranks) {
+    private static final String GRAPH = "CS_GRAPH_V1";
+    private static final String RANK = "CS_GRAPH_RANK_V1";
+    static final String VERIFIED = "GRAPH PASS: Distributed state matches the sequential chain.";
+
+    public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING }
+
+    public record Rank(int index, int computers, int neighbours, long propagationNanos, long computationNanos,
+            long exchangeNanos, long convergenceNanos, long sentPayloads, long payloadBytes) {
+        public Rank {
+            if (index < 0 || computers < 0 || neighbours < 0 || neighbours > 2 || propagationNanos < 0
+                    || computationNanos < 0 || exchangeNanos < 0 || convergenceNanos < 0
+                    || computationNanos > propagationNanos || exchangeNanos > propagationNanos
+                    || convergenceNanos > propagationNanos || sentPayloads < 0 || payloadBytes < 0) {
+                throw new IllegalArgumentException("Invalid graph rank measurement.");
+            }
+        }
+
+        public String protocolLine() {
+            return String.format(Locale.ROOT, "%s %d %d %d %d %d %d %d %d %d", RANK, index, computers, neighbours,
+                    propagationNanos, computationNanos, exchangeNanos, convergenceNanos, sentPayloads, payloadBytes);
+        }
+    }
+
+    public MpjGraphResult {
+        var task = new DistributedBatch.Task(computers, requestedSteps, scenario);
+        ranks = List.copyOf(ranks);
+        if (exchange == null || ranks.isEmpty() || ranks.size() > 12 || simulatedSteps < 0
+                || simulatedSteps > requestedSteps || (requestedSteps > 0 && simulatedSteps == 0)
+                || (!converge && simulatedSteps != requestedSteps) || compromised != task.expectedTotal()
+                || sequentialNanos < 0 || maxRankPropagationNanos < 0) {
+            throw new IllegalArgumentException("Invalid graph execution summary.");
+        }
+        int active = Math.min(ranks.size(), computers);
+        long maximum = 0;
+        for (int index = 0; index < ranks.size(); index++) {
+            Rank rank = ranks.get(index);
+            int size = computers / ranks.size() + (index < computers % ranks.size() ? 1 : 0);
+            int neighbours = index >= active ? 0 : (index > 0 ? 1 : 0) + (index + 1 < active ? 1 : 0);
+            long payloads = (exchange == Exchange.COLLECTIVE ? 1L : neighbours) * simulatedSteps;
+            long bytes = payloads * (exchange == Exchange.COLLECTIVE ? 3 : 2) * Integer.BYTES;
+            if (rank.index() != index || rank.computers() != size || rank.neighbours() != neighbours
+                    || rank.sentPayloads() != payloads || rank.payloadBytes() != bytes
+                    || (!converge && rank.convergenceNanos() != 0)) {
+                throw new IllegalArgumentException("Graph partition or payload accounting mismatch at rank " + index);
+            }
+            maximum = Math.max(maximum, rank.propagationNanos());
+        }
+        if (maximum != maxRankPropagationNanos) {
+            throw new IllegalArgumentException("Graph propagation summary disagrees with rank measurements.");
+        }
+    }
+
+    public String protocolLine() {
+        return String.format(Locale.ROOT, "%s %d %d %d %s %d %d %d %d %d %d", GRAPH, computers, requestedSteps,
+                scenario, exchange, converge ? 1 : 0, simulatedSteps, compromised, sequentialNanos,
+                maxRankPropagationNanos, ranks.size());
+    }
+
+    public int boundaryEdges() {
+        return Math.min(ranks.size(), computers) - 1;
+    }
+
+    public static MpjGraphResult parse(List<String> output) {
+        String[] graph = null;
+        List<Rank> rankRows = new ArrayList<>();
+        for (String line : output) {
+            String[] fields = line.split(" ", -1);
+            if (GRAPH.equals(fields[0])) {
+                if (graph != null || fields.length != 11) {
+                    throw new IllegalArgumentException("Invalid or duplicate graph summary.");
+                }
+                graph = fields;
+            } else if (RANK.equals(fields[0])) {
+                if (fields.length != 10 || rankRows.size() == 12) {
+                    throw new IllegalArgumentException("Invalid graph rank rows.");
+                }
+                rankRows.add(new Rank(integer(fields[1]), integer(fields[2]), integer(fields[3]),
+                        number(fields[4]), number(fields[5]), number(fields[6]), number(fields[7]),
+                        number(fields[8]), number(fields[9])));
+            }
+        }
+        if (graph == null || integer(graph[10]) != rankRows.size() || !output.contains(VERIFIED)
+                || (!"0".equals(graph[5]) && !"1".equals(graph[5]))) {
+            throw new IllegalArgumentException("Incomplete or unverified graph result.");
+        }
+        rankRows.sort(Comparator.comparingInt(Rank::index));
+        return new MpjGraphResult(integer(graph[1]), integer(graph[2]), integer(graph[3]), Exchange.valueOf(graph[4]),
+                "1".equals(graph[5]), integer(graph[6]), integer(graph[7]), number(graph[8]), number(graph[9]), rankRows);
+    }
+
+    private static int integer(String field) {
+        return Integer.parseInt(field);
+    }
+
+    private static long number(String field) {
+        return Long.parseLong(field);
+    }
+}

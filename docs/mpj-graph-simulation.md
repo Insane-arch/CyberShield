@@ -50,3 +50,13 @@ for non-blocking. This interval includes the step computation and exchange.
 It excludes launcher startup, gathering the final state and verifying the
 reference. These aggregate times do not establish how much computation
 overlapped communication. See the [raw trials](results/mpi-boundary-exchange-2026-12-09.csv).
+
+## Java integration
+
+Create `MpjGraphExecution.Configuration` with the compiled classes, rank count,
+workload, exchange mode, convergence flag and process deadline. Use
+`MpjBatchExecution.Environment.discover` to find the installed MPJ runtime.
+The graph adapter verifies the structured result and reports launch output
+through a callback on its reader thread. The synchronous return contains a
+run UUID, elapsed launch time and per-rank metrics. Independent MPJ tasks
+continue to use the existing `MpjBatchExecution` entry point.

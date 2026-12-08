@@ -29,3 +29,13 @@ provides complete outcome and attempt totals, each worker's request
 timing and completions per second of cumulative request time. This rate
 describes time in measured requests for that worker. End-to-end batch
 throughput also includes scheduling overhead and idle time.
+
+## MPI graph results
+
+`MpjGraphExecution.run` streams the local launcher's output and returns a
+run UUID, verified graph configuration, and one structured measurement row
+per rank, including idle ranks. Each row reports owned computers, neighbour
+count, propagation time, local computation time, exchange time and convergence
+time. The graph summary reports requested and executed step counts. MPI rank
+measurements are emitted after the graph finishes. Their format and the
+adapter's deadline are verified by the distributed suite.

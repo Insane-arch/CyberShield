@@ -1,20 +1,12 @@
 package cybershield;
 
-import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 /** Launches a verified MPJ batch in a separate local JVM. */
@@ -47,12 +39,7 @@ public final class MpjBatchExecution {
         public Configuration {
             Objects.requireNonNull(environment, "environment");
             Objects.requireNonNull(timeout, "timeout");
-            if (ranks < 1 || ranks > 12) {
-                throw new IllegalArgumentException("Choose between 1 and 12 MPI ranks.");
-            }
-            if (timeout.isNegative() || timeout.isZero() || timeout.compareTo(Duration.ofHours(24)) > 0) {
-                throw new IllegalArgumentException("Use a positive MPJ timeout of at most 24 hours.");
-            }
+            MpjProcess.validateLimits(ranks, timeout);
             DistributedBatch.chainWorkload(computers, steps, tasks);
         }
     }
@@ -70,69 +57,19 @@ public final class MpjBatchExecution {
     public static Run run(Configuration configuration, Consumer<String> onOutput)
             throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
-        Environment environment = configuration.environment();
-        Path core = environment.classes();
-        Path java = Path.of(System.getProperty("java.home"), "bin", "java");
-        var arguments = new ArrayList<>(List.of(java.toString(), "-Dfile.encoding=UTF-8", "-jar",
-                environment.mpjHome().resolve("lib/starter.jar").toString(), "-np", Integer.toString(configuration.ranks()),
-                "-dev", "multicore", "-cp", core.resolve("mpi") + File.pathSeparator + core,
-                "cybershieldmpi.BatchSimulation", Integer.toString(configuration.computers()),
+        var arguments = new ArrayList<>(List.of(Integer.toString(configuration.computers()),
                 Integer.toString(configuration.steps()), Integer.toString(configuration.tasks()), "--structured"));
         if (configuration.roundRobin()) {
             arguments.add("--round-robin");
         }
-        var builder = new ProcessBuilder(arguments).directory(core.toFile()).redirectErrorStream(true);
-        builder.environment().put("MPJ_HOME", environment.mpjHome().toString());
-        long started = System.nanoTime();
-        Process process = builder.start();
-        var output = new FutureTask<>(() -> readOutput(process, onOutput));
-        var reader = new Thread(output, "CyberShield-MPJ-output");
-        reader.setDaemon(true);
-        try {
-            reader.start();
-            if (!process.waitFor(remaining(configuration, started), TimeUnit.NANOSECONDS)) {
-                throw new IOException("MPJ batch exceeded its process timeout.");
-            }
-            Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
-            List<String> lines = output.get(remaining(configuration, started), TimeUnit.NANOSECONDS);
-            if (process.exitValue() != 0) {
-                throw new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
-            }
-            MpjBatchResult result = parse(configuration, lines);
-            return new Run(result, elapsed, lines);
-        } catch (TimeoutException failure) {
-            throw new IOException("Timed out reading MPJ output.", failure);
-        } catch (ExecutionException failure) {
-            throw new IOException("Could not read MPJ output.", failure.getCause());
-        } finally {
-            if (process.isAlive()) {
-                process.descendants().forEach(ProcessHandle::destroyForcibly);
-                process.destroyForcibly();
-            }
-            output.cancel(true);
-        }
-    }
-
-    private static long remaining(Configuration configuration, long started) {
-        return Math.max(0, configuration.timeout().toNanos() - (System.nanoTime() - started));
-    }
-
-    private static List<String> readOutput(Process process, Consumer<String> onOutput) throws IOException {
-        List<String> lines = new ArrayList<>();
-        try (var reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lines.add(line);
-                onOutput.accept(line);
-            }
-        }
-        return lines;
+        var launched = MpjProcess.run(configuration.environment(), configuration.ranks(), configuration.timeout(),
+                "BatchSimulation", arguments, onOutput);
+        return new Run(parse(configuration, launched.output()), launched.processElapsed(), launched.output());
     }
 
     private static MpjBatchResult parse(Configuration configuration, List<String> output) throws IOException {
         try {
-            if (output.stream().anyMatch(line -> line.contains("InvocationTargetException")
-                    || line.startsWith("Caused by:") || line.startsWith("Exception in thread"))) {
+            if (MpjProcess.rankFailed(output)) {
                 throw new IllegalArgumentException("An MPJ rank reported an execution error.");
             }
             MpjBatchResult result = MpjBatchResult.parse(output);
