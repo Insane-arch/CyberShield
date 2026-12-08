@@ -128,8 +128,7 @@ public class WorkerServer {
 
                 int result = task.sequentialTotal();
 
-                output.writeInt(taskId);
-                output.writeInt(result);
+                new WorkerResponse(taskId, result).writeTo(output);
                 output.flush();
 
                 System.out.println(
