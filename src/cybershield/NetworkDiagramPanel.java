@@ -20,7 +20,7 @@ import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 
 public class NetworkDiagramPanel extends JPanel implements Scrollable {
-    private static final int MAX_VISIBLE_COMPUTERS = 40;
+    static final int MAX_VISIBLE_COMPUTERS = 40;
 
     private static final Color HEALTHY = new Color(27, 115, 75);
     private static final Color COMPROMISED = new Color(185, 44, 51);
