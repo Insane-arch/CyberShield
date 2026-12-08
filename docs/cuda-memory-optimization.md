@@ -80,6 +80,19 @@ The repeated comparison used two warm-ups and seven measured trials for each of 
 
 GPU total includes allocation, transfers, propagation and release. Propagation is the CUDA event interval, so zero-step runs report zero and their relative propagation reduction is undefined. The shared allocation and release are charged to the first and last scenarios respectively. Each whole-trial sum includes both costs.
 
+## Limitations and reproducibility
+
+The compact state and scalar defence inputs apply to this chain simulator's binary state and one optional isolated and protected computer per case. The baseline and optimized measurements used the same RTX 3060, block size, workload grid, warm-ups, trial count, compiler and profiling settings. They ran in separate batches and used a fresh native process for each trial. The observed results describe this environment and run order.
+
+All four profiled workloads had lower median GPU total time. Download medians rose in three of four despite reduced payload. For short synchronous copies, launch, runtime and scheduling cost can dominate payload effects. The positive-step propagation medians improved in this sweep. The reported ranges describe seven repeated runs per workload.
+
+```powershell
+.\scripts\compare-cuda-memory.ps1 'docs\benchmarks\cuda-memory-baseline-repeated.csv' 'docs\benchmarks\cuda-memory-optimized.csv'
+.\scripts\check-cuda-memory-comparison.ps1
+```
+
+Use matching settings with [the measurement command](#reproduce-the-original-memory-profile) to capture another pair. A normal [CUDA application build](cuda-application.md#launch-from-powershell) uses the optimized source and leaves the diagnostic profile records disabled.
+
 ## Repeated-run variation
 
 | Computers | Steps | Baseline GPU total range (ms) | Baseline population SD (ms) | Optimized GPU total range (ms) | Optimized population SD (ms) |
