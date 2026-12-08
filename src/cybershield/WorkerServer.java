@@ -122,41 +122,24 @@ public class WorkerServer {
                 int steps = input.readInt();
                 int scenario = input.readInt();
 
-                // Require consecutive task IDs within a batch.
-
-                if (taskId != index + 1
-                        || size < 3
-                        || size > 1000
-                        || steps < 0
-                        || steps > 1000
-                        || scenario < NetworkFactory.NO_DEFENCE
-                        || scenario > NetworkFactory.PROTECTION) {
-
-                    throw new IOException(
-                            "Invalid parameters for task "
-                            + taskId);
+                WorkerTaskMessage message;
+                try {
+                    if (taskId != index + 1) {
+                        throw new IllegalArgumentException("Expected task ID " + (index + 1));
+                    }
+                    message = new WorkerTaskMessage(taskId, new DistributedBatch.Task(size, steps, scenario));
+                } catch (IllegalArgumentException failure) {
+                    throw new IOException("Invalid parameters for task " + taskId, failure);
                 }
-
                 System.out.println(
                         "Received task " + taskId
                         + ": computers=" + size
                         + ", steps=" + steps
                         + ", scenario=" + scenario);
 
-                Network network =
-                        NetworkFactory.createChainScenario(
-                                size,
-                                scenario);
+                int result = message.task().sequentialTotal();
 
-                ScenarioTask task =
-                        new ScenarioTask(network, steps);
-
-                task.run();
-
-                int result =
-                        task.getCompromisedCount();
-
-                output.writeInt(taskId);
+                output.writeInt(message.id());
                 output.writeInt(result);
                 output.flush();
 
