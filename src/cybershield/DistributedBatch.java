@@ -47,11 +47,18 @@ public final class DistributedBatch {
         }
     }
 
-    public record Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments) {
+    public record Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments, int connectionBatchSize) {
+        public Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments) {
+            this(connectTimeoutMs, readTimeoutMs, maxReassignments, 1);
+        }
+
         public Options {
             if (connectTimeoutMs < 1 || readTimeoutMs < 1
                     || maxReassignments < 0 || maxReassignments > 5) {
                 throw new IllegalArgumentException("Use positive timeouts and 0 to 5 reassignments.");
+            }
+            if (connectionBatchSize < 1 || connectionBatchSize > 100) {
+                throw new IllegalArgumentException("Use 1 to 100 tasks per connection.");
             }
         }
     }
@@ -127,7 +134,11 @@ public final class DistributedBatch {
     public record ExchangeTiming(long connectNanos, long requestWriteNanos, long responseReadNanos) {
     }
 
-    public record Attempt(Result outcome, long elapsedNanos, ExchangeTiming timing) {
+    public record Attempt(Result outcome, long elapsedNanos, ExchangeTiming timing, boolean possiblyExecuted) {
+        public Attempt(Result outcome, long elapsedNanos, ExchangeTiming timing) {
+            this(outcome, elapsedNanos, timing, false);
+        }
+
         public Attempt(Result outcome, long elapsedNanos) {
             this(outcome, elapsedNanos, null);
         }
@@ -159,11 +170,11 @@ public final class DistributedBatch {
         }
     }
 
-    private record Active(int taskIndex, int workerIndex, Socket socket) {
+    private record Active(List<Integer> tasks, int workerIndex, Socket socket) {
     }
 
     private record Outcome(Status status, Integer count, String error, FailureKind failureKind,
-            long nanos, ExchangeTiming timing) {
+            long nanos, ExchangeTiming timing, boolean possiblyExecuted) {
     }
 
     private DistributedBatch() {
@@ -267,9 +278,9 @@ public final class DistributedBatch {
         Result[] lastFailures = new Result[workload.size()];
         int[] attempts = new int[workload.size()];
         List<Attempt> history = new ArrayList<>();
-        Map<Future<Outcome>, Active> active = new HashMap<>();
+        Map<Future<List<Outcome>>, Active> active = new HashMap<>();
         ExecutorService pool = Executors.newFixedThreadPool(workers.size());
-        ExecutorCompletionService<Outcome> completions = new ExecutorCompletionService<>(pool);
+        ExecutorCompletionService<List<Outcome>> completions = new ExecutorCompletionService<>(pool);
         long start = System.nanoTime();
 
         try {
@@ -277,56 +288,65 @@ public final class DistributedBatch {
                 int idleWorkers = available.size();
                 for (int index = 0; index < idleWorkers; index++) {
                     int worker = available.removeFirst();
-                    Integer next = shared.pollFirst();
-                    if (next == null) {
-                        next = assignments.get(worker).pollFirst();
+                    ArrayDeque<Integer> assigned = assignments.get(worker);
+                    int remainingWorkers = idleWorkers - index;
+                    int sharedLimit = shared.isEmpty() ? 0 : 1 + (shared.size() - 1) / remainingWorkers;
+                    List<Integer> selected = new ArrayList<>();
+                    while (selected.size() < options.connectionBatchSize() && selected.size() < sharedLimit) {
+                        selected.add(shared.removeFirst());
                     }
-                    if (next == null) {
+                    while (selected.size() < options.connectionBatchSize() && !assigned.isEmpty()) {
+                        selected.add(assigned.removeFirst());
+                    }
+                    if (selected.isEmpty()) {
                         available.addLast(worker);
                         continue;
                     }
-                    int task = next;
                     Socket socket = new Socket();
-                    Active request = new Active(task, worker, socket);
-                    Future<Outcome> future = completions.submit(() -> exchange(socket,
-                            workers.get(worker), workload.get(task), options));
+                    Active request = new Active(selected, worker, socket);
+                    Future<List<Outcome>> future = completions.submit(() -> exchange(socket,
+                            workers.get(worker), workload, request.tasks(), options));
                     active.put(future, request);
-                    attempts[task]++;
                 }
                 if (active.isEmpty()) {
                     break;
                 }
 
-                Future<Outcome> finished = completions.take();
+                Future<List<Outcome>> finished = completions.take();
                 Active request = active.remove(finished);
-                Outcome outcome = finished.get();
-                int task = request.taskIndex();
+                List<Outcome> outcomes = finished.get();
                 int worker = request.workerIndex();
-                WorkerStats previous = stats[worker];
-                boolean completed = outcome.status() == Status.COMPLETED;
-                stats[worker] = new WorkerStats(previous.endpoint(), previous.attempts() + 1,
-                        previous.completed() + (completed ? 1 : 0),
-                        previous.requestNanos() + outcome.nanos(), outcome.status(),
-                        completed ? Instant.now() : previous.lastSuccessfulRequest());
-                Result result = new Result(task + 1, previous.endpoint(), attempts[task],
-                        outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
-                history.add(new Attempt(result, outcome.nanos(), outcome.timing()));
+                for (int index = 0; index < outcomes.size(); index++) {
+                    Outcome outcome = outcomes.get(index);
+                    int task = request.tasks().get(index);
+                    attempts[task]++;
+                    WorkerStats previous = stats[worker];
+                    boolean completed = outcome.status() == Status.COMPLETED;
+                    stats[worker] = new WorkerStats(previous.endpoint(), previous.attempts() + 1,
+                            previous.completed() + (completed ? 1 : 0),
+                            previous.requestNanos() + outcome.nanos(), outcome.status(),
+                            completed ? Instant.now() : previous.lastSuccessfulRequest());
+                    Result result = new Result(task + 1, previous.endpoint(), attempts[task],
+                            outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
+                    history.add(new Attempt(result, outcome.nanos(), outcome.timing(), outcome.possiblyExecuted()));
+                    if (outcome.status() == Status.TRANSPORT_FAILURE
+                            && attempts[task] <= options.maxReassignments()) {
+                        lastFailures[task] = result;
+                        shared.addFirst(task);
+                    } else {
+                        results[task] = result;
+                        onResult.accept(result);
+                    }
+                }
 
-                if (completed) {
+                if (outcomes.getLast().status() == Status.COMPLETED) {
                     available.addLast(worker);
                 } else {
-                    // Move work that never started to the shared queue without charging a retry.
+                    // Recover tasks whose requests were never started without charging retries.
+                    shared.addAll(request.tasks().subList(outcomes.size(), request.tasks().size()));
                     ArrayDeque<Integer> abandoned = assignments.get(worker);
                     shared.addAll(abandoned);
                     abandoned.clear();
-                }
-                if (outcome.status() == Status.TRANSPORT_FAILURE
-                        && attempts[task] <= options.maxReassignments()) {
-                    lastFailures[task] = result;
-                    shared.addFirst(task);
-                } else {
-                    results[task] = result;
-                    onResult.accept(result);
                 }
             }
 
@@ -357,22 +377,48 @@ public final class DistributedBatch {
         }
     }
 
-    private static Outcome exchange(Socket socket, InetSocketAddress endpoint, Task task, Options options) {
+    private static List<Outcome> exchange(Socket socket, InetSocketAddress endpoint, List<Task> workload,
+            List<Integer> selected, Options options) {
+        List<Outcome> outcomes = new ArrayList<>(selected.size());
         long started = System.nanoTime();
-        try (socket) {
-            WorkerExchange.TimedResponse response = WorkerExchange.executeTimed(socket, endpoint, task.computers(), task.steps(),
-                    task.scenario(), options.connectTimeoutMs(), options.readTimeoutMs());
-            int count = response.count();
-            if (count != task.expectedTotal()) {
-                return new Outcome(Status.INVALID_RESPONSE, null,
-                        "Expected " + task.expectedTotal() + " compromised computers, received " + count,
-                        FailureKind.RESULT_MISMATCH, System.nanoTime() - started, response.timing());
+        try {
+            WorkerExchange.Session session = WorkerExchange.open(socket, endpoint, selected.size(),
+                    options.connectTimeoutMs(), options.readTimeoutMs());
+            for (int index = 0; index < selected.size(); index++) {
+                Task task = workload.get(selected.get(index));
+                try {
+                    WorkerExchange.TimedResponse response = session.execute(index + 1, task);
+                    int count = response.count();
+                    if (count != task.expectedTotal()) {
+                        outcomes.add(new Outcome(Status.INVALID_RESPONSE, null,
+                                "Expected " + task.expectedTotal() + " compromised computers, received " + count,
+                                FailureKind.RESULT_MISMATCH, System.nanoTime() - started, response.timing(), false));
+                        break;
+                    }
+                    outcomes.add(new Outcome(Status.COMPLETED, count, null, null,
+                            System.nanoTime() - started, response.timing(), false));
+                } catch (IOException failure) {
+                    outcomes.add(failed(failure, started, true));
+                    break;
+                }
+                started = System.nanoTime();
             }
-            return new Outcome(Status.COMPLETED, count, null, null, System.nanoTime() - started, response.timing());
         } catch (IOException failure) {
-            FailureKind kind = WorkerExchange.classify(failure);
-            Status status = kind.retryable() ? Status.TRANSPORT_FAILURE : Status.INVALID_RESPONSE;
-            return new Outcome(status, null, failure.toString(), kind, System.nanoTime() - started, null);
+            outcomes.add(failed(failure, started, false));
+        } finally {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+                // Valid replies remain usable after the connection closes.
+            }
         }
+        return outcomes;
+    }
+
+    private static Outcome failed(IOException failure, long started, boolean startedTask) {
+        FailureKind kind = WorkerExchange.classify(failure);
+        Status status = kind.retryable() ? Status.TRANSPORT_FAILURE : Status.INVALID_RESPONSE;
+        return new Outcome(status, null, failure.toString(), kind, System.nanoTime() - started, null,
+                startedTask && kind.retryable());
     }
 }

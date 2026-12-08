@@ -41,7 +41,8 @@ try {
     Invoke-Verification "core-test-compilation" { & $javac -encoding UTF-8 -cp $core -d $testClasses @testSources }
     $coreClasspath = $testClasses + [IO.Path]::PathSeparator + $core
     $suites = @("SimulationChecks", "CoordinatorRetryChecks", "DistributedBatchChecks", "WorkerProtocolChecks",
-        "WorkerConfigurationChecks", "WorkerMonitorChecks", "WorkerHealthIntegrationChecks", "SocketBatchBenchmarkChecks")
+        "WorkerBatchChecks", "WorkerConfigurationChecks", "WorkerMonitorChecks", "WorkerHealthIntegrationChecks",
+        "SocketBatchBenchmarkChecks")
     foreach ($suite in $suites) {
         Invoke-Verification $suite { & $java -cp $coreClasspath "cybershield.$suite" }
     }
