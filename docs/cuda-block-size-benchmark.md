@@ -1,5 +1,15 @@
 # CUDA block-size benchmark
 
+## Run from Swing
+
+Open **CUDA / GPU**, then **Benchmarks**, then **Block sizes**. Enter one or more chain sizes separated by commas and select the thread-block sizes to compare. The default sweep uses a 129-computer chain with one warm-up and three measured trials per block size. **Run block-size sweep** checks the selected workloads against the active CUDA device before it starts. Use **Cancel sweep** to stop an active sweep. The workspace reports each completed warm-up and measured trial.
+
+The results table includes CPU median, GPU propagation median, GPU total median, CPU/GPU speedup, and launch geometry. Timing bars scale within each chain workload. For the speedup column, a ratio of 1 means equal CPU and GPU total time. The last column marks lowest measured GPU total or propagation medians, including ties. The launch columns show blocks, configured threads, active threads, and unused thread positions.
+
+**Export CSV bundle** saves both result files together in a new directory. Choose **Import CSV bundle** and select a directory containing those files to reopen the same results. The [archived RTX 3060 sweep](benchmarks/rtx3060-block-size-sweep) can be opened this way. When a sweep or a file operation fails, the status and details explain the failure while preserving the last verified table.
+
+The full [application verification](cuda-application.md#verification) runs the Swing sweep on the local RTX 3060, verifies launch geometry, and checks that exporting and re-importing the bundle restores the same table.
+
 ## Run the benchmark
 
 Build CUDA and compile the Java frontend as described in [CUDA application](cuda-application.md). From the project directory, run the following command using the class directory from that guide and an unused output directory whose parent already exists.

@@ -135,13 +135,14 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 295 | Best measured configuration indicators | COMPLETED | `c866545` | 297 | Verified separate and tied propagation and end-to-end GPU leaders in the results table |
 | 296 | CSV export and import | COMPLETED | `94f5864` | 298 | Imported the archived RTX 3060 bundle through Swing and verified 12 displayed configurations backed by 36 trials |
 | 297 | GUI integration tests | COMPLETED | `623a874` | 299 | Actual two-workload, two-block-size Swing sweep checked busy controls, availability and launch geometry |
-| 298–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 298 | Workflow verification | COMPLETED | `bec89a0` | 300 | Full native application suite passed, including Swing sweep, export, re-import and exact table round-trip |
+| 299–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
-Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
+Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 298, workflow verification.
+Next: milestone 299, block-size GUI technical documentation.
