@@ -91,8 +91,8 @@ int parseNumber(
 __global__ void spreadOneStep(
     const int* current,
     int* next,
-    const int* isolated,
-    const int* protectedNodes,
+    int isolatedIndex,
+    int protectedIndex,
     int count
 ) {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -104,8 +104,8 @@ __global__ void spreadOneStep(
     next[index] = current[index];
 
     if (current[index] != 0 ||
-        isolated[index] != 0 ||
-        protectedNodes[index] != 0) {
+        index == isolatedIndex ||
+        index == protectedIndex) {
         return;
     }
 
@@ -114,14 +114,14 @@ __global__ void spreadOneStep(
     // Check left neighbour.
     if (index > 0 &&
         current[index - 1] != 0 &&
-        isolated[index - 1] == 0) {
+        index - 1 != isolatedIndex) {
         receivesAttack = true;
     }
 
     // Check right neighbour.
     if (index + 1 < count &&
         current[index + 1] != 0 &&
-        isolated[index + 1] == 0) {
+        index + 1 != isolatedIndex) {
         receivesAttack = true;
     }
 
@@ -202,8 +202,6 @@ std::vector<int> expectedStates(
 struct DeviceBuffers {
     int* current = nullptr;
     int* next = nullptr;
-    int* isolated = nullptr;
-    int* protectedNodes = nullptr;
 
     DeviceBuffers() = default;
     DeviceBuffers(const DeviceBuffers&) = delete;
@@ -215,8 +213,6 @@ struct DeviceBuffers {
         }
         checkCuda(cudaMalloc(reinterpret_cast<void**>(&current), bytes), "Allocate current states");
         checkCuda(cudaMalloc(reinterpret_cast<void**>(&next), bytes), "Allocate next states");
-        checkCuda(cudaMalloc(reinterpret_cast<void**>(&isolated), bytes), "Allocate isolation flags");
-        checkCuda(cudaMalloc(reinterpret_cast<void**>(&protectedNodes), bytes), "Allocate protection flags");
     }
 
     void release() {
@@ -224,10 +220,6 @@ struct DeviceBuffers {
         current = nullptr;
         checkCuda(cudaFree(next), "Free next states");
         next = nullptr;
-        checkCuda(cudaFree(isolated), "Free isolation flags");
-        isolated = nullptr;
-        checkCuda(cudaFree(protectedNodes), "Free protection flags");
-        protectedNodes = nullptr;
     }
 };
 
@@ -332,25 +324,6 @@ bool runScenario(
         "Copy initial states"
     );
 
-    checkCuda(
-        cudaMemcpy(
-            device.isolated,
-            isolated.data(),
-            bytes,
-            cudaMemcpyHostToDevice
-        ),
-        "Copy isolation flags"
-    );
-
-    checkCuda(
-        cudaMemcpy(
-            device.protectedNodes,
-            protectedNodes.data(),
-            bytes,
-            cudaMemcpyHostToDevice
-        ),
-        "Copy protection flags"
-    );
 
 #ifdef CYBERSHIELD_PROFILE_MEMORY
     auto uploadFinish = Clock::now();
@@ -383,8 +356,8 @@ bool runScenario(
         spreadOneStep<<<blocks, threadsPerBlock>>>(
             deviceCurrent,
             deviceNext,
-            device.isolated,
-            device.protectedNodes,
+            isolatedComputer - 1,
+            protectedComputer - 1,
             count
         );
 
