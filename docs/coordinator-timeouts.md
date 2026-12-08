@@ -1,5 +1,26 @@
 # Configurable Coordinator Connection and Read Timeouts
 
+## Bounded retries
+
+Pass `-Dcybershield.maxRetries=1` before `-cp` in the coordinator command to
+retry a failed request once on the same endpoint using a fresh session. The
+allowed range is 0 through 5, with a default of 0.
+
+Connection and read timeouts, socket failures, and incomplete responses can
+trigger a retry. Invalid response IDs and out-of-range totals end the request.
+The coordinator compares the returned totals against its local references and
+fails when a total differs.
+
+Allow enough worker sessions for the attempt budget. If a worker completed a
+simulation and its response was lost, a retry may run that scenario again. The
+coordinator records one accepted result per scenario. Each attempt uses the
+configured connection and read timeouts.
+
+```powershell
+javac -cp out -d out tests/cybershield/CoordinatorRetryChecks.java
+java -cp out cybershield.CoordinatorRetryChecks
+```
+
 ## Project Information
 
 - Project: CyberShield - Network Attack Containment Simulator

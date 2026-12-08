@@ -400,7 +400,8 @@ bounded coordinator retries and distributed recovery.
 - Failed sessions consume the configured session limit.
 - The initial server accept operation has no timeout.
 - Workers may wait indefinitely for remaining sessions.
-- Automatic coordinator retries are not implemented.
+- A coordinator retry consumes another session if the worker accepts it. See
+  [bounded retries](coordinator-timeouts.md#bounded-retries).
 - Persistent cross-laptop execution has not been verified.
 - Automated tests use local loopback communication.
 - Performance improvements from process reuse have not

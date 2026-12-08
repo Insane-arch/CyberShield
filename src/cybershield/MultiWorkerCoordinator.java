@@ -2,9 +2,11 @@ package cybershield;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 
 // Project members:
@@ -22,6 +24,8 @@ public class MultiWorkerCoordinator {
 
     private static final String READ_TIMEOUT_PROPERTY =
             "cybershield.readTimeoutMs";
+    private static final String MAX_RETRIES_PROPERTY = "cybershield.maxRetries";
+    private static final int MAX_RETRIES_LIMIT = 5;
 
     private static void printUsage() {
 
@@ -41,6 +45,7 @@ public class MultiWorkerCoordinator {
 
         System.out.println(
                 "-D" + READ_TIMEOUT_PROPERTY + "=10000");
+        System.out.println("-D" + MAX_RETRIES_PROPERTY + "=0 (range 0-5)");
 
         System.out.println(
                 "Timeout values must be positive integers "
@@ -72,6 +77,19 @@ public class MultiWorkerCoordinator {
         }
 
         return timeout;
+    }
+
+    private static int readMaxRetries() {
+        try {
+            int retries = Integer.parseInt(System.getProperty(MAX_RETRIES_PROPERTY, "0").trim());
+            if (retries >= 0 && retries <= MAX_RETRIES_LIMIT) {
+                return retries;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report the allowed range for malformed and out-of-range values.
+        }
+        throw new IllegalArgumentException(MAX_RETRIES_PROPERTY
+                + " must be an integer from 0 to " + MAX_RETRIES_LIMIT + ".");
     }
 
     private static InetSocketAddress[] parseEndpoints(
@@ -164,6 +182,28 @@ public class MultiWorkerCoordinator {
         return host + ":" + endpoint.getPort();
     }
 
+    static int executeWithRetry(InetSocketAddress endpoint, int size, int steps,
+            int scenario, int connectTimeoutMs, int readTimeoutMs, int maxRetries)
+            throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return executeRemote(endpoint, size, steps, scenario,
+                        connectTimeoutMs, readTimeoutMs);
+            } catch (IOException failure) {
+                if (attempt > maxRetries || !isTransportFailure(failure)) {
+                    throw failure;
+                }
+                System.err.printf("Retrying %s after attempt %d of %d failed: %s%n",
+                        endpointLabel(endpoint), attempt, maxRetries + 1, failure);
+            }
+        }
+    }
+
+    private static boolean isTransportFailure(IOException failure) {
+        return failure instanceof SocketException || failure instanceof EOFException
+                || failure.getCause() instanceof SocketTimeoutException;
+    }
+
     private static int executeRemote(
             InetSocketAddress endpoint,
             int size,
@@ -254,6 +294,7 @@ public class MultiWorkerCoordinator {
         final InetSocketAddress[] endpoints;
         final int connectTimeoutMs;
         final int readTimeoutMs;
+        final int maxRetries;
 
         try {
 
@@ -265,6 +306,7 @@ public class MultiWorkerCoordinator {
                     READ_TIMEOUT_PROPERTY,
                     DEFAULT_READ_TIMEOUT_MS);
 
+            maxRetries = readMaxRetries();
             endpoints = parseEndpoints(args);
 
         } catch (IllegalArgumentException exception) {
@@ -325,6 +367,9 @@ public class MultiWorkerCoordinator {
         System.out.println(
                 "Read timeout: "
                 + readTimeoutMs + " ms");
+        if (maxRetries > 0) {
+            System.out.println("Maximum retries per worker: " + maxRetries);
+        }
 
         System.out.println(
                 "\nWorker endpoints: " + endpoints.length);
@@ -386,13 +431,14 @@ public class MultiWorkerCoordinator {
                 try {
 
                     remoteResults[taskIndex] =
-                            executeRemote(
+                            executeWithRetry(
                                     endpoints[taskIndex],
                                     size,
                                     steps,
                                     scenarios[taskIndex],
                                     connectTimeoutMs,
-                                    readTimeoutMs);
+                                    readTimeoutMs,
+                                    maxRetries);
 
                 } catch (Exception exception) {
 
