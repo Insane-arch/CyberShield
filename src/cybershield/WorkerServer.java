@@ -117,29 +117,18 @@ public class WorkerServer {
                     index < taskCount;
                     index++) {
 
-                int taskId = input.readInt();
-                int size = input.readInt();
-                int steps = input.readInt();
-                int scenario = input.readInt();
-
-                WorkerTaskMessage message;
-                try {
-                    if (taskId != index + 1) {
-                        throw new IllegalArgumentException("Expected task ID " + (index + 1));
-                    }
-                    message = new WorkerTaskMessage(taskId, new DistributedBatch.Task(size, steps, scenario));
-                } catch (IllegalArgumentException failure) {
-                    throw new IOException("Invalid parameters for task " + taskId, failure);
-                }
+                WorkerTaskMessage message = WorkerTaskMessage.readFrom(input, index + 1);
+                int taskId = message.id();
+                DistributedBatch.Task task = message.task();
                 System.out.println(
                         "Received task " + taskId
-                        + ": computers=" + size
-                        + ", steps=" + steps
-                        + ", scenario=" + scenario);
+                        + ": computers=" + task.computers()
+                        + ", steps=" + task.steps()
+                        + ", scenario=" + task.scenario());
 
-                int result = message.task().sequentialTotal();
+                int result = task.sequentialTotal();
 
-                output.writeInt(message.id());
+                output.writeInt(taskId);
                 output.writeInt(result);
                 output.flush();
 

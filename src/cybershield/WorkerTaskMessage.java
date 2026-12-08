@@ -1,5 +1,6 @@
 package cybershield;
 
+import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Objects;
@@ -18,5 +19,20 @@ record WorkerTaskMessage(int id, DistributedBatch.Task task) {
         output.writeInt(task.computers());
         output.writeInt(task.steps());
         output.writeInt(task.scenario());
+    }
+
+    static WorkerTaskMessage readFrom(DataInput input, int expectedId) throws IOException {
+        int id = input.readInt();
+        int size = input.readInt();
+        int steps = input.readInt();
+        int scenario = input.readInt();
+        if (id != expectedId) {
+            throw new IOException("Invalid parameters for task " + id + ". Expected task ID " + expectedId);
+        }
+        try {
+            return new WorkerTaskMessage(id, new DistributedBatch.Task(size, steps, scenario));
+        } catch (IllegalArgumentException failure) {
+            throw new IOException("Invalid parameters for task " + id, failure);
+        }
     }
 }
