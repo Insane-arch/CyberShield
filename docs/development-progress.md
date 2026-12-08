@@ -120,7 +120,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 280 | Implementation documentation | COMPLETED | `f3ce9ca` | 282 | Checked all links and documented the verified command, workload checks, timing metrics and CSV import path |
 | 281 | Block-size benchmarking workspace | COMPLETED | `041d954` | 283 | Verified the nested CUDA benchmark tab and separate benchmark controls |
 | 282 | Workload selection | COMPLETED | `6a4be61` | 284 | Verified Swing selection parses multiple chain sizes and rejects incomplete lists |
-| 283–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 283 | Block configuration selection | COMPLETED | `7bc4c62` | 285 | Verified block choices keep unique deterministic order and can be toggled independently |
+| 284–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -129,4 +130,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 283, block configuration selection.
+Next: milestone 284, trial and warmup controls.
