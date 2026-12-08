@@ -226,10 +226,11 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 386 | Benchmark validation | COMPLETED | `9bd71e8` | 386 | Verified actual CPU timings, complete archive data and unavailable ratios for zero-length measurements |
 | 387 | GUI integration tests | COMPLETED | `48b49db` | 387 | Ran the unified CPU dashboard end to end: cancelled and restarted a CPU simulation, populated both benchmark tables, and exported all 20 measured trials |
 | 388 | PDC concepts documentation | COMPLETED | `9684258` | 389 | Documented real CPU engines, barriers, scheduling, timing methodology and the archived i7-12700H observations |
-| 389–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 389 | CPU dashboard technical usage guide | COMPLETED | `2c718d1` | 390 | Checked UI labels, links, benchmark exports, cancellation behaviour and reproducible verification commands |
+| 390–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
-Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
+Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
@@ -239,4 +240,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 389, CPU dashboard technical usage guide.
+Next: milestone 390, distributed architecture review.
