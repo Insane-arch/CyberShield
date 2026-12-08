@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 
@@ -12,6 +13,14 @@ record CudaBlockSweepConfig(List<Integer> computerCounts, List<Integer> blockSiz
         CudaBenchmarkConfig.validateRunCounts(warmups, trials);
         computerCounts.forEach(CudaSimulationConfig::validateComputers);
         blockSizes.forEach(CudaSimulationConfig::validateBlockSize);
+    }
+
+    static List<Integer> parseSelections(String input) {
+        try {
+            return Arrays.stream(input.split(",", -1)).map(String::strip).map(Integer::parseInt).toList();
+        } catch (NumberFormatException failure) {
+            throw new IllegalArgumentException("Enter whole numbers separated by commas.", failure);
+        }
     }
 
     List<CudaSimulationConfig> workloads() {

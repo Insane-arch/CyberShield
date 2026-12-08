@@ -3,8 +3,6 @@ package cybershield;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.List;
 
 public final class CudaBlockBenchmark {
     private CudaBlockBenchmark() {}
@@ -25,8 +23,8 @@ public final class CudaBlockBenchmark {
         var paths = ProjectPaths.discover();
         var device = CudaBlockHardware.activeDevice(paths);
         var blockSizes = args[1].equalsIgnoreCase("all") ? CudaBlockHardware.supportedBlockSizes(device)
-                : parseSizes(args[1]);
-        var input = new CudaBlockSweepConfig(parseSizes(args[0]), blockSizes,
+                : CudaBlockSweepConfig.parseSelections(args[1]);
+        var input = new CudaBlockSweepConfig(CudaBlockSweepConfig.parseSelections(args[0]), blockSizes,
                 Integer.parseInt(args[2]), Integer.parseInt(args[3]));
         var plan = CudaBlockSweepPlan.create(input, device);
         System.out.println("CUDA device: " + device.name());
@@ -41,9 +39,5 @@ public final class CudaBlockBenchmark {
                     comparison.fastestGpuTotalBlocks(), comparison.fastestGpuPropagationBlocks());
         }
         System.out.println("Measured trials and summaries: " + output);
-    }
-
-    private static List<Integer> parseSizes(String input) {
-        return Arrays.stream(input.split(",", -1)).map(String::strip).map(Integer::parseInt).toList();
     }
 }
