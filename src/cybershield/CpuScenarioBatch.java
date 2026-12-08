@@ -5,21 +5,13 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 final class CpuScenarioBatch {
     private CpuScenarioBatch() {}
 
     static void runThreaded(ScenarioTask[] tasks, int workers) throws InterruptedException {
-        tasks = tasks.clone();
-        if (workers < 1 || workers > tasks.length) {
-            throw new IllegalArgumentException("Workers must be between 1 and the number of scenarios.");
-        }
-        for (var task : tasks) {
-            if (task == null) {
-                throw new IllegalArgumentException("The scenario batch contains an empty task.");
-            }
-        }
-
+        tasks = validated(tasks, workers);
         List<Callable<Void>> jobs = new ArrayList<>(workers);
         for (int worker = 0; worker < workers; worker++) {
             var assigned = new ScenarioWorker(tasks, worker, workers);
@@ -30,13 +22,65 @@ final class CpuScenarioBatch {
         }
 
         try (var pool = Executors.newFixedThreadPool(workers)) {
-            var completed = pool.invokeAll(jobs);
-            for (int index = 0; index < completed.size(); index++) {
-                try {
-                    completed.get(index).get();
-                } catch (ExecutionException failure) {
-                    throw new IllegalStateException("Scenario worker " + index + " failed.", failure.getCause());
+            await(pool.invokeAll(jobs));
+        }
+    }
+
+    static void runProducerConsumer(ScenarioTask[] tasks, int workers, int capacity) throws InterruptedException {
+        tasks = validated(tasks, workers);
+        var queue = new BlockingTaskQueue(capacity);
+        try (var pool = Executors.newFixedThreadPool(workers)) {
+            var consumers = new ArrayList<Future<?>>(workers);
+            for (int index = 0; index < workers; index++) {
+                consumers.add(pool.submit(() -> {
+                    try {
+                        new ConsumerWorker(queue).run();
+                    } catch (RuntimeException | Error failure) {
+                        queue.close();
+                        throw failure;
+                    }
+                }));
+            }
+            IllegalStateException closure = null;
+            try {
+                for (var task : tasks) {
+                    queue.put(task);
                 }
+            } catch (IllegalStateException failure) {
+                closure = failure;
+            } catch (InterruptedException failure) {
+                pool.shutdownNow();
+                throw failure;
+            } finally {
+                queue.close();
+            }
+            await(consumers);
+            if (closure != null) {
+                throw closure;
+            }
+        }
+    }
+
+    private static ScenarioTask[] validated(ScenarioTask[] tasks, int workers) {
+        tasks = tasks.clone();
+        if (workers < 1 || workers > tasks.length) {
+            throw new IllegalArgumentException("Workers must be between 1 and the number of scenarios.");
+        }
+        for (var task : tasks) {
+            if (task == null) {
+                throw new IllegalArgumentException("The scenario batch contains an empty task.");
+            }
+        }
+
+        return tasks;
+    }
+
+    private static void await(List<? extends Future<?>> completed) throws InterruptedException {
+        for (int index = 0; index < completed.size(); index++) {
+            try {
+                completed.get(index).get();
+            } catch (ExecutionException failure) {
+                throw new IllegalStateException("Scenario worker " + index + " failed.", failure.getCause());
             }
         }
     }

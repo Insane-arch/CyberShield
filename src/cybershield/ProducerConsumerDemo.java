@@ -73,62 +73,13 @@ public class ProducerConsumerDemo {
             "Protect Computer 51"
         };
 
-        BlockingTaskQueue queue =
-                new BlockingTaskQueue(queueCapacity);
-
-        Thread[] consumers = new Thread[workerCount];
-        Throwable[] consumerFailures = new Throwable[workerCount];
-
         Network[] producedNetworks = new Network[scenarios.length];
-        ScenarioTask[] producedTasks =
-                new ScenarioTask[scenarios.length];
-
-        // Start consumers before producing tasks.
-        for (int i = 0; i < consumers.length; i++) {
-            consumers[i] = new Thread(
-                    new ConsumerWorker(queue), "Consumer-" + i);
-
-            final int consumerIndex = i;
-
-            consumers[i].setUncaughtExceptionHandler(
-                    (thread, failure) -> {
-                        consumerFailures[consumerIndex] = failure;
-
-                        // Wake a producer waiting on a full queue.
-                        queue.close();
-                    });
-
-            consumers[i].start();
+        ScenarioTask[] producedTasks = new ScenarioTask[scenarios.length];
+        for (int index = 0; index < scenarios.length; index++) {
+            producedNetworks[index] = NetworkFactory.createChainScenario(size, scenarios[index]);
+            producedTasks[index] = new ScenarioTask(producedNetworks[index], steps);
         }
-
-        try {
-            // The main thread produces independent scenario tasks.
-            for (int i = 0; i < scenarios.length; i++) {
-                producedNetworks[i] =
-                        NetworkFactory.createChainScenario(
-                                size, scenarios[i]);
-
-                producedTasks[i] =
-                        new ScenarioTask(producedNetworks[i], steps);
-
-                queue.put(producedTasks[i]);
-            }
-        } finally {
-            // Normal closure allows consumers to drain queued tasks.
-            queue.close();
-
-            for (Thread consumer : consumers) {
-                consumer.join();
-            }
-        }
-
-        for (int i = 0; i < consumerFailures.length; i++) {
-            if (consumerFailures[i] != null) {
-                throw new IllegalStateException(
-                        "Consumer-" + i + " failed.",
-                        consumerFailures[i]);
-            }
-        }
+        CpuScenarioBatch.runProducerConsumer(producedTasks, workerCount, queueCapacity);
 
         System.out.println(
                 "\nProduction finished; consumers completed.");
