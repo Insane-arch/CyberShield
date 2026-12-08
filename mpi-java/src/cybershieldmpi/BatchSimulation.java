@@ -171,14 +171,16 @@ public class BatchSimulation {
 
             // Each task contributes a pair: task ID and total.
             int[] localResults = new int[localTaskIds.length * 2];
+            int[] localCompromised = {0};
 
             for (int index = 0; index < localTaskIds.length; index++) {
                 int taskId = localTaskIds[index];
                 int scenario = scenarioForTask(taskId);
 
                 localResults[index * 2] = taskId;
-                localResults[index * 2 + 1] =
-                        runSimulation(size, steps, scenario);
+                int compromised = runSimulation(size, steps, scenario);
+                localResults[index * 2 + 1] = compromised;
+                localCompromised[0] += compromised;
             }
 
             int[] gatheredResults = new int[taskCount * 2];
@@ -188,8 +190,12 @@ public class BatchSimulation {
                     gatheredResults, 0, resultCounts, resultOffsets,
                     MPI.INT, 0);
 
+            int[] batchCompromised = new int[1];
+            MPI.COMM_WORLD.Reduce(localCompromised, 0, batchCompromised, 0, 1, MPI.INT, MPI.SUM, 0);
+
             if (rank == 0) {
                 boolean allPassed = true;
+                int referenceCompromised = 0;
 
                 System.out.printf(
                         "%n%5s %5s %-12s %8s %8s %9s %7s%n",
@@ -209,6 +215,7 @@ public class BatchSimulation {
                         int scenario = scenarioForTask(taskId);
                         int localTotal =
                                 runSimulation(size, steps, scenario);
+                        referenceCompromised += localTotal;
                         int expected =
                                 expectedTotal(size, steps, scenario);
 
@@ -238,10 +245,15 @@ public class BatchSimulation {
                             "One or more batch results failed verification.");
                 }
 
+                if (batchCompromised[0] != referenceCompromised) {
+                    throw new AssertionError("Reduced compromised total " + batchCompromised[0]
+                            + " differs from the local total " + referenceCompromised + ".");
+                }
+                System.out.println("Compromised total across all tasks: " + batchCompromised[0]);
                 System.out.println(
                         "\nAll " + taskCount + " batch results match local and expected totals.");
                 System.out.println(
-                        "Collectives: Broadcast, Scatterv, Gatherv.");
+                        "Collectives: Broadcast, Scatterv, Gatherv, Reduce.");
                 System.out.println(
                         "Execution mode: local multicore; no speedup measured.");
             }
