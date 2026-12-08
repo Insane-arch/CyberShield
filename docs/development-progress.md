@@ -104,7 +104,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 264 | Warmup management | COMPLETED | `645ed19` | 266 | Observed two native warm-ups before the sole retained measurement |
 | 265 | Repeated trial execution | COMPLETED | `9c30053` | 267 | Verified multiple measured trials per case remain ordered and exclude warm-ups |
 | 266 | Timing collection | COMPLETED | `160337b` | 268 | Two native measured trials retained independent CPU, propagation, total and speedup values |
-| 267–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 267 | Failure handling | COMPLETED | `571e5f7` | 269 | Injected a native failure and interruption to verify case context and no subsequent launch |
+| 268–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -113,4 +114,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 267, failure handling.
+Next: milestone 268, correctness validation.
