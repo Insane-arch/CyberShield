@@ -22,9 +22,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 182 | Native command builder | PREVIOUSLY SATISFIED | `3f55332` | 182 | Command argument order inspected |
 | 183 | CUDA configuration regression suite | COMPLETED | `8c83fb1` | 184 | Full Java compile and five check groups passed |
 | 184 | Structured simulation result model | COMPLETED | `4cad4df` | 185 | Full Java compile and model API inspection |
-| 185–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 185 | Scenario result parsing | COMPLETED | `489a0f9` | 186 | Full Java compile and four scenario rows verified against RTX 3060 output |
+| 186–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 185, scenario result parsing.
+Next: milestone 186, GPU launch geometry parsing.

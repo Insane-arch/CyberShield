@@ -29,6 +29,32 @@ public final class CudaSimulationOutputParser {
         return List.copyOf(rows);
     }
 
+    static LaunchGeometry parseGeometry(String output) {
+        return new LaunchGeometry(
+                field(output, "GPU"),
+                intField(output, "GPU blocks"),
+                intField(output, "Threads per block"),
+                intField(output, "Configured threads per launch"),
+                intField(output, "Active simulation threads"),
+                intField(output, "Unused threads per launch"),
+                intField(output, "GPU maximum threads per block"));
+    }
+
+    private static int intField(String output, String label) {
+        try {
+            return Integer.parseInt(field(output, label));
+        } catch (NumberFormatException failure) {
+            throw new IllegalArgumentException("Invalid numeric CUDA field: " + label, failure);
+        }
+    }
+
+    private static String field(String output, String label) {
+        String prefix = label + ":";
+        return output.lines().map(String::strip).filter(line -> line.startsWith(prefix))
+                .map(line -> line.substring(prefix.length()).strip())
+                .filter(value -> !value.isEmpty()).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Missing CUDA field: " + label));
+    }
     private static Scenario parseScenario(String label, int middle) {
         for (Scenario scenario : Scenario.values()) {
             if (scenario.label(middle).equals(label)) {
