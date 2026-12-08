@@ -11,6 +11,7 @@ import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -19,6 +20,7 @@ final class CudaMemoryDashboard extends JPanel {
     private final JButton baselineButton = new JButton("Select baseline profile");
     private final JButton optimizedButton = new JButton("Select optimized profile");
     private final JButton compareButton = new JButton("Compare memory profiles");
+    private final CudaMemoryTimingTable chart = new CudaMemoryTimingTable();
     private final JLabel status = new JLabel("Choose two memory profile CSV files.");
     private final ProjectPaths paths;
     private final Consumer<Boolean> busy;
@@ -45,6 +47,7 @@ final class CudaMemoryDashboard extends JPanel {
         controls.add(optimizedButton);
         controls.add(compareButton);
         add(controls, BorderLayout.NORTH);
+        add(new JScrollPane(chart), BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
         setAvailable(true);
     }
@@ -103,7 +106,8 @@ final class CudaMemoryDashboard extends JPanel {
     }
 
     void showComparisons(List<CudaMemoryComparison> comparisons) {
-        status.setText(comparisons.size() + " verified memory comparisons.");
+        chart.showMetric(comparisons, CudaMemoryComparison.Metric.ALLOCATION);
+        status.setText(comparisons.size() + " verified memory comparisons · allocation timing.");
         status.setToolTipText(null);
     }
 

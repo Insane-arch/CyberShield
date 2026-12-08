@@ -1,0 +1,89 @@
+package cybershield;
+
+import java.awt.Color;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JProgressBar;
+import javax.swing.JTable;
+import javax.swing.table.AbstractTableModel;
+
+final class CudaMemoryTimingTable extends JTable {
+    private enum Column {
+        COMPUTERS("Computers", Integer.class),
+        STEPS("Steps", Integer.class),
+        BLOCK_SIZE("Threads per block", Integer.class),
+        BEFORE("Baseline median (ms)", Double.class),
+        AFTER("Optimized median (ms)", Double.class);
+
+        private final String title;
+        private final Class<?> type;
+
+        Column(String title, Class<?> type) {
+            this.title = title;
+            this.type = type;
+        }
+    }
+
+    private final MemoryTableModel memoryModel = new MemoryTableModel();
+
+    CudaMemoryTimingTable() {
+        setModel(memoryModel);
+        setAutoCreateRowSorter(true);
+        setAutoResizeMode(AUTO_RESIZE_OFF);
+        setFillsViewportHeight(true);
+        getAccessibleContext().setAccessibleName("CUDA memory timing comparison");
+        for (var column : Column.values()) {
+            getColumnModel().getColumn(column.ordinal()).setPreferredWidth(column.type == Double.class ? 172 : 118);
+        }
+        addChart(Column.BEFORE, new Color(47, 91, 159), "%.6g");
+        addChart(Column.AFTER, new Color(12, 125, 115), "%.6g");
+    }
+
+    void showMetric(List<CudaMemoryComparison> comparisons, CudaMemoryComparison.Metric metric) {
+        memoryModel.update(comparisons.stream().filter(row -> row.metric() == metric).toList());
+    }
+
+    private void addChart(Column column, Color color, String format) {
+        var bar = new JProgressBar(0, 1000);
+        bar.setStringPainted(true);
+        bar.setForeground(color);
+        getColumnModel().getColumn(column.ordinal()).setCellRenderer((table, value, selected, focus, row, index) -> {
+            double measurement = (double) value;
+            double maximum = memoryModel.maximum;
+            bar.setValue(maximum == 0 ? 0 : (int) Math.round(1000 * (measurement / maximum)));
+            bar.setString(String.format(Locale.ROOT, format, measurement));
+            bar.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
+            return bar;
+        });
+    }
+
+    private static final class MemoryTableModel extends AbstractTableModel {
+        private static final Column[] COLUMNS = Column.values();
+        private List<CudaMemoryComparison> rows = List.of();
+        private double maximum;
+
+        void update(List<CudaMemoryComparison> data) {
+            rows = List.copyOf(data);
+            maximum = rows.stream().mapToDouble(row -> Math.max(row.baseline().median(), row.optimized().median()))
+                    .max().orElse(0);
+            fireTableDataChanged();
+        }
+
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return COLUMNS.length; }
+        @Override public String getColumnName(int column) { return COLUMNS[column].title; }
+        @Override public Class<?> getColumnClass(int column) { return COLUMNS[column].type; }
+
+        @Override public Object getValueAt(int rowIndex, int column) {
+            var row = rows.get(rowIndex);
+            var workload = row.workload().simulation();
+            return switch (COLUMNS[column]) {
+                case COMPUTERS -> workload.computers();
+                case STEPS -> workload.steps();
+                case BLOCK_SIZE -> workload.blockSize();
+                case BEFORE -> row.baseline().median();
+                case AFTER -> row.optimized().median();
+            };
+        }
+    }
+}
