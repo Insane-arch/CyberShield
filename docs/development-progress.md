@@ -98,7 +98,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 258 | Block-size benchmark configuration | COMPLETED | `514b0b5` | 260 | Verified immutable benchmark inputs, valid boundaries and duplicate rejection |
 | 259 | Supported hardware block-size discovery | COMPLETED | `2191411` | 261 | Live RTX 3060 inventory accepted blocks of 32, 64, 128, 256, 512 and 1024 threads |
 | 260 | Workload configuration generation | COMPLETED | `e6072d6` | 262 | Verified deterministic workload order and full propagation budgets for each chain size |
-| 261–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 261 | Benchmark execution planning | COMPLETED | `ed22dbe` | 263 | Verified four cases had 12 measured and 20 total planned executions |
+| 262–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -107,4 +108,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 261, benchmark execution planning.
+Next: milestone 262, configuration validation.
