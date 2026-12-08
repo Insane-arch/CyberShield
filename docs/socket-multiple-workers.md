@@ -20,6 +20,24 @@ a task and receives its result through a separate TCP connection.
 
 The coordinator waits for all request threads before comparing results.
 
+## Coordinator entry points
+
+Use `MultiWorkerCoordinator` for fixed assignments across three workers. Each
+request has its own connection and optional bounded transport retries. The
+comparison succeeds only when all three worker totals match their local
+references. The [coordinator timeout guide](coordinator-timeouts.md) lists the
+JVM properties, defaults, and failure diagnostics.
+
+Use [DistributedBatch](distributed-batch.md) for variable workloads and a
+structured report. It assigns the next pending task to an available worker.
+The returned results stay in input order, and the progress callback is called
+for each terminal outcome, including failures. Interrupt the calling thread
+to close in-flight requests.
+
+The coordinator regression suite passed 32 local checks. It verifies the
+command line, custom and default timeouts, and successful completion by healthy
+workers while another worker is unresponsive.
+
 ## Course Concepts
 
 - Task parallelism

@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S3 are verified locally. Current work is S4 phase 4, coordinator verification and documentation.
+- S1 through S4 are verified locally. Next is S5 reconciliation and MPJ collective work.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -50,6 +50,7 @@
 | 179–185 | Coordinator request, endpoints, and option validation | PREVIOUSLY SATISFIED | `d91df94`, `4698a78`, `e708b72` | The fixed CLI and structured batch API validate endpoint collections and options. API validation and coordinator timeout checks pass |
 | 186–194 | Concurrent dispatch, local reference, aggregation and result verification | PREVIOUSLY SATISFIED | `8c138f0`, `c6a5b18`, `b85a601` | Fixed three-worker execution passed. The dynamic API returns ordered outcomes and worker statistics |
 | 195–202, 204–205 | Connection failures, partial outcomes, interruption and exit status | PREVIOUSLY SATISFIED | `4698a78`, `ac79159`, `c6a5b18` | The timeout suite exercises a silent worker alongside two successful workers. Batch regressions cover interruption, response validation, worker loss and partial outcomes |
+| 203 | Coordinator command-line validation regression | COMPLETED | `f1d5059` | Coordinator suite passed all 32 checks, including six assertions for three invalid endpoint configurations. Pushed at 127 reachable commits, 102 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
