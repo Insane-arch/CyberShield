@@ -2,12 +2,16 @@ package cybershield;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import javax.swing.SwingUtilities;
 
 public final class CpuExecutionChecks {
     private CpuExecutionChecks() {}
 
     public static void main(String[] args) throws Exception {
         checkCpuStates();
+        checkInterruptedWorker();
         System.out.println("CPU execution checks passed.");
     }
 
@@ -34,6 +38,27 @@ public final class CpuExecutionChecks {
                 }
             }
         }
+    }
+
+    private static void checkInterruptedWorker() throws Exception {
+        var workload = new CpuWorkload(CpuWorkload.Topology.CHAIN, 1000, 1000, CpuWorkload.Defence.NONE, 8);
+        var delivered = new CompletableFuture<CpuBackgroundExecution.Completion<CpuExecutionResult>>();
+        var worker = CpuBackgroundExecution.start(workload, CpuExecutionResult.Mode.POOLED, outcome -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                delivered.complete(outcome);
+            } else {
+                delivered.completeExceptionally(new AssertionError("Expected completion on the EDT."));
+            }
+        });
+        worker.interrupt();
+        var outcome = delivered.get(15, TimeUnit.SECONDS);
+        worker.join(TimeUnit.SECONDS.toMillis(3));
+        require(!worker.isAlive() && outcome.result() == null && outcome.failure() instanceof InterruptedException,
+                "cancelled CPU worker exited and published no partial result");
+
+        var next = new CpuExecutionService().run(new CpuWorkload(CpuWorkload.Topology.CHAIN, 7, 2,
+                CpuWorkload.Defence.NONE, 2), CpuExecutionResult.Mode.POOLED);
+        require(next.compromisedCount() == 3, "pooled execution recovers after interruption");
     }
 
     private static void require(boolean valid, String message) {

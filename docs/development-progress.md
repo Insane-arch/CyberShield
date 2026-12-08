@@ -221,7 +221,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 381 | Efficiency charts | COMPLETED | `8a0cdee` | 381 | Verified a hand-calculated fixture produces a 75 percent bar for 1.5× speedup on two workers |
 | 382 | Scheduling comparisons | COMPLETED | `cf93614` | 382 | Verified mixed scheduling results populate a separate chart and enable exporting a finished CPU benchmark |
 | 383 | Network visualization integration | COMPLETED | `f1d5f54` | 383 | Verified the dashboard runs a star workload and supplies the final seven-computer state to the existing diagram |
-| 384–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 384 | CPU correctness tests | COMPLETED | `6ca7623` | 384 | Verified zero-step and positive-step runs across three engines, all topologies, and the three defence choices |
+| 385–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -232,4 +233,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 384, CPU correctness tests.
+Next: milestone 385, threading regression tests.
