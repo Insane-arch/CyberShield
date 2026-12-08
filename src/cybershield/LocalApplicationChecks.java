@@ -15,6 +15,8 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -105,11 +107,12 @@ public final class LocalApplicationChecks {
 
     private static void distributed(Path classes) throws Exception {
         var records = new ArrayList<HistoryRecord>();
+        var missingClasses = Files.createTempDirectory("cybershield-ui-missing-coordinator-");
         var endpoints = DistributedIntegrationChecks.reserveEndpoints();
         var panel = onEdt(() -> {
             var workspace = new DistributedDashboardPanel(records::add);
             find(workspace, JTextField.class, field -> "Sultan’s compiled classes".equals(field.getAccessibleContext().getAccessibleName()))
-                    .setText(classes.toString());
+                    .setText(missingClasses.toString());
             for (int index = 0; index < endpoints.size(); index++) {
                 String name = "Worker " + (index + 1) + " port";
                 find(workspace, JSpinner.class, spinner -> name.equals(spinner.getAccessibleContext().getAccessibleName()))
@@ -119,6 +122,17 @@ public final class LocalApplicationChecks {
             button(workspace, "Run distributed comparison").doClick(0);
             require(!button(workspace, "Run local MPI batch").isEnabled(), "One distributed run owns the workspace");
             return workspace;
+        });
+        await(() -> find(panel, JLabel.class, label -> "Distributed execution status".equals(label.getAccessibleContext().getAccessibleName()))
+                .getText().contains("failed"));
+        onEdt(() -> {
+            require(records.isEmpty(), "Failed worker run never creates a completed history record");
+            var output = find(panel, JTextArea.class, text -> "Coordinator output".equals(text.getAccessibleContext().getAccessibleName()));
+            require(output.getText().contains("WorkerServer.class"), "Worker failure has actionable diagnostics");
+            find(panel, JTextField.class, field -> "Sultan’s compiled classes".equals(field.getAccessibleContext().getAccessibleName()))
+                    .setText(classes.toString());
+            button(panel, "Run distributed comparison").doClick(0);
+            return null;
         });
         await(() -> records.size() == 1);
         onEdt(() -> {
