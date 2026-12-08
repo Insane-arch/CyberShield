@@ -66,6 +66,11 @@ try {
             Invoke-Check $suite -Options @('--native')
         }
         Invoke-Check CudaApplicationChecks
+        if ($Mpi) {
+            Invoke-Check LocalApplicationChecks -Options @($CollaboratorClasses)
+        } else {
+            Invoke-Check LocalApplicationChecks
+        }
     } else {
         Invoke-Check CudaExecutionChecks
         foreach ($suite in $benchmarkSuites) {
