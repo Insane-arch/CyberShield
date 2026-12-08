@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S11 have local evidence. S12 now verifies application integration contracts. The optional dynamic connection batching optimization remains open.
+- S1 through S12 have local evidence. Next is S13 build and execution automation. The optional dynamic connection batching optimization remains open.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -114,6 +114,7 @@
 | 417–418 | Versioned structured MPJ batch output and parser | COMPLETED | `27541bf` | Five ranks emitted an independently verified two-task batch, including the round-robin flag and aggregate 9. The 11 launcher checks and Hamza's default integration passed. Pushed at 169 reachable commits, 144 Sultan author-email matches |
 | 419 | Configurable Java MPI process and error adapter | COMPLETED | `6391d85` | The Java process adapter verified a real five-rank batch and reported expiry of a deliberately short process timeout. Pushed at 170 reachable commits, 145 Sultan author-email matches |
 | 420 | Dashboard TCP integration test | PREVIOUSLY SATISFIED | `b42ca26` on Hamza's branch | Hamza's isolated integration test passed against the current worker and coordinator, and Sultan's Java loopback checks cover the configurable batch API |
+| 421–422 | Configurable MPJ adapter and result contract verification | COMPLETED | `d6ed14e` | The adapter matched the shared sequential workload, streamed complete diagnostics and rejected incomplete or timed-out runs. TCP and MPI CSV field mappings were confirmed against the recorded trial data. Pushed at 171 reachable commits, 146 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.

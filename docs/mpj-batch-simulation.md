@@ -89,10 +89,10 @@ Rank 0 also executes its assigned tasks.
 
 ### Broadcast
 
-Rank 0 broadcasts five integers:
+Rank 0 broadcasts six integers:
 
 ```text
-[status, computer count, step count, task count, round-robin flag]
+[status, computer count, step count, task count, round-robin flag, structured-output flag]
 ```
 
 Unexpected application arguments cause rank 0 to broadcast a
@@ -254,6 +254,10 @@ After building, run the bounded MPJ suite from Windows PowerShell 5.1.
 The suite exercises rank validation, blocking and non-blocking point-to-point,
 zero-step collective execution, uneven batches, idle ranks, and rejection of
 invalid workloads. The default timeout is 30 seconds for each invocation.
+
+Append `--structured` to the workload arguments to emit versioned batch rows
+alongside the console table. The [application contract](distributed-application-contract.md)
+documents the Java adapter and result structure.
 
 The batch result parser can also be checked independently of the launcher.
 
