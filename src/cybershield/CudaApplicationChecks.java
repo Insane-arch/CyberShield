@@ -33,6 +33,9 @@ public final class CudaApplicationChecks {
         if (args.length == 0 || args[0].equals("csv")) {
             checkBenchmarkWorkspace(true);
         }
+        if (args.length == 0 || args[0].equals("errors")) {
+            checkFailureRecovery();
+        }
         System.out.println("CUDA application checks passed.");
     }
 
@@ -122,6 +125,37 @@ public final class CudaApplicationChecks {
                     return null;
                 });
             }
+        } finally {
+            cleanWorkspace(directory);
+        }
+    }
+
+    private static void checkFailureRecovery() throws Exception {
+        Path directory = Files.createTempDirectory("CyberShield missing CUDA (test) ");
+        try {
+            var paths = prepareWorkspace(directory, false);
+            var workspace = onEdt(() -> new CudaSimulationPanel(paths));
+            var run = onEdt(() -> {
+                var computers = spinner(workspace, "Computers");
+                var editor = ((JSpinner.NumberEditor) computers.getEditor()).getTextField();
+                editor.setText("100xyz");
+                var control = button(workspace, "Run CUDA");
+                control.doClick(0);
+                require(control.isEnabled() && hasLabel(workspace, "Computer count must be a whole number"),
+                        "invalid input rejected before execution");
+                editor.setText("3");
+                control.doClick(0);
+                return control;
+            });
+            await(() -> run.isEnabled());
+            onEdt(() -> {
+                require(hasLabel(workspace, "CudaContainment.exe is unavailable. Build it with"),
+                        "missing executable gives an actionable message after valid input");
+                require(namedTable(workspace, "CUDA scenario results").getRowCount() == 0,
+                        "failed execution must not publish results");
+                require(!button(workspace, "Cancel").isEnabled(), "cancel disabled after a failed check");
+                return null;
+            });
         } finally {
             cleanWorkspace(directory);
         }
