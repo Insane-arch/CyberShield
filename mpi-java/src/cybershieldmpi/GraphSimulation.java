@@ -4,6 +4,7 @@ import cybershield.DistributedBatch;
 import cybershield.NetworkFactory;
 import cybershield.SequentialSimulator;
 import java.util.Arrays;
+import java.util.Locale;
 import mpi.MPI;
 
 /** Executes one synthetic chain simulation across MPI ranks. */
@@ -16,7 +17,7 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[4];
+            int[] settings = new int[6];
             if (rank == 0) {
                 try {
                     settings = settings(args, ranks);
@@ -28,44 +29,54 @@ public final class GraphSimulation {
             if (settings[0] == 0) {
                 return;
             }
-            run(rank, ranks, settings[1], settings[2], settings[3]);
+            run(rank, ranks, settings[1], settings[2], settings[3],
+                    BoundaryExchange.Strategy.values()[settings[4]], settings[5] == 1);
         } finally {
             MPI.Finalize();
         }
     }
 
     private static int[] settings(String[] args, int ranks) {
-        if (args.length != 0 && args.length != 3) {
-            throw new IllegalArgumentException("Use no arguments or computers steps scenario.");
+        if (args.length != 0 && (args.length < 3 || args.length > 5)) {
+            throw new IllegalArgumentException("Use computers steps scenario [collective|blocking|nonblocking] [--converge].");
         }
         int computers = args.length == 0 ? 100 : Integer.parseInt(args[0]);
         int steps = args.length == 0 ? 99 : Integer.parseInt(args[1]);
         int scenario = args.length == 0 ? NetworkFactory.NO_DEFENCE : Integer.parseInt(args[2]);
         new DistributedBatch.Task(computers, steps, scenario);
         new ChainPartition(computers, ranks);
-        return new int[] {1, computers, steps, scenario};
+        var strategy = args.length < 4 ? BoundaryExchange.Strategy.COLLECTIVE
+                : BoundaryExchange.Strategy.valueOf(args[3].toUpperCase(Locale.ROOT));
+        boolean converge = args.length == 5 && "--converge".equals(args[4]);
+        if (args.length == 5 && !converge) {
+            throw new IllegalArgumentException("Unknown graph option: " + args[4]);
+        }
+        return new int[] {1, computers, steps, scenario, strategy.ordinal(), converge ? 1 : 0};
     }
 
-    private static void run(int rank, int ranks, int computers, int steps, int scenario) throws Exception {
+    private static void run(int rank, int ranks, int computers, int steps, int scenario,
+            BoundaryExchange.Strategy strategy, boolean converge) throws Exception {
         var graph = new ChainPartition(computers, ranks);
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
-        int[] outgoing = new int[2];
-        int[] incoming = new int[ranks * 2];
+        var exchange = new BoundaryExchange(strategy, partition, ranks);
+        int[] changedHere = new int[1];
+        int[] changedAnywhere = new int[1];
+        int simulatedSteps = 0;
+        long propagationStarted = System.nanoTime();
         for (int step = 0; step < steps; step++) {
-            state.boundaryState(outgoing);
-            MPI.COMM_WORLD.Allgather(outgoing, 0, 2, MPI.INT, incoming, 0, 2, MPI.INT);
-            int leftActive = 0;
-            int rightActive = 0;
-            for (var edge : partition.boundaries()) {
-                if (edge.remoteComputer() < edge.localComputer()) {
-                    leftActive = incoming[2 * edge.remoteRank() + 1];
-                } else {
-                    rightActive = incoming[2 * edge.remoteRank()];
+            changedHere[0] = exchange.step(step, state) ? 1 : 0;
+            simulatedSteps++;
+            if (converge) {
+                MPI.COMM_WORLD.Allreduce(changedHere, 0, changedAnywhere, 0, 1, MPI.INT, MPI.MAX);
+                if (changedAnywhere[0] == 0) {
+                    break;
                 }
             }
-            state.step(leftActive, rightActive);
         }
+        long[] localNanos = {System.nanoTime() - propagationStarted};
+        long[] maxNanos = new long[1];
+        MPI.COMM_WORLD.Reduce(localNanos, 0, maxNanos, 0, 1, MPI.LONG, MPI.MAX, 0);
 
         int[] local = state.snapshot();
         int[] count = {Arrays.stream(local).sum()};
@@ -85,6 +96,9 @@ public final class GraphSimulation {
             System.out.printf("Graph ranks: %d, computers: %d, steps: %d, scenario: %d%n",
                     ranks, computers, steps, scenario);
             System.out.println("Partition sizes: " + Arrays.toString(counts));
+            System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
+            System.out.println("Simulated steps: " + simulatedSteps);
+            System.out.println("Max rank propagation ns: " + maxNanos[0]);
             System.out.println("Compromised computers: " + total[0]);
             System.out.println("GRAPH PASS: Distributed state matches the sequential chain.");
         }

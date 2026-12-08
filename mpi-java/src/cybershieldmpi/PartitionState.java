@@ -9,6 +9,7 @@ final class PartitionState {
     private final int protectedComputer;
     private int[] current;
     private int[] next;
+    private boolean changed;
 
     PartitionState(ChainPartition.Partition partition, int computers, int scenario) {
         this.partition = partition;
@@ -25,24 +26,39 @@ final class PartitionState {
         return current[index] == 1 && partition.computerId(index) != isolated ? 1 : 0;
     }
 
-    void boundaryState(int[] outgoing) {
+    void boundaryState(int[] outgoing, int offset) {
         if (current.length > 0) {
-            outgoing[0] = activeAt(0);
-            outgoing[1] = activeAt(current.length - 1);
+            outgoing[offset] = activeAt(0);
+            outgoing[offset + 1] = activeAt(current.length - 1);
         }
     }
 
-    void step(int leftActive, int rightActive) {
-        for (int index = 0; index < current.length; index++) {
-            int computer = partition.computerId(index);
-            int left = index == 0 ? leftActive : activeAt(index - 1);
-            int right = index == current.length - 1 ? rightActive : activeAt(index + 1);
-            boolean canCompromise = computer != isolated && computer != protectedComputer;
-            next[index] = current[index] == 1 || (canCompromise && (left == 1 || right == 1)) ? 1 : 0;
+    void prepareInterior() {
+        changed = false;
+        for (int index = 1; index < current.length - 1; index++) {
+            update(index, activeAt(index - 1), activeAt(index + 1));
+        }
+    }
+
+    boolean finishStep(int leftActive, int rightActive) {
+        int last = current.length - 1;
+        if (last >= 0) {
+            update(0, leftActive, last == 0 ? rightActive : activeAt(1));
+        }
+        if (last > 0) {
+            update(last, activeAt(last - 1), rightActive);
         }
         int[] previous = current;
         current = next;
         next = previous;
+        return changed;
+    }
+
+    private void update(int index, int left, int right) {
+        int computer = partition.computerId(index);
+        boolean canCompromise = computer != isolated && computer != protectedComputer;
+        next[index] = current[index] == 1 || (canCompromise && (left == 1 || right == 1)) ? 1 : 0;
+        changed |= next[index] != current[index];
     }
 
     int[] snapshot() {
