@@ -12,6 +12,7 @@ public final class CudaMemoryDashboardChecks {
 
     public static void main(String[] args) throws Exception {
         checkCsv();
+        checkCalculations();
         System.out.println("CUDA memory dashboard checks passed.");
     }
 
@@ -34,6 +35,23 @@ public final class CudaMemoryDashboardChecks {
         } finally {
             Files.delete(fixture);
         }
+    }
+
+    private static void checkCalculations() throws Exception {
+        var archive = CudaMemoryComparisonCsv.read(RESULTS);
+        var inputs = CudaMemoryProfilePair.read(RESULTS.resolveSibling("cuda-memory-baseline-repeated.csv"),
+                RESULTS.resolveSibling("cuda-memory-optimized.csv"));
+        var recomputed = new CudaMemoryComparisonService(ProjectPaths.discover()).compare(inputs);
+        require(archive.equals(recomputed), "app calculations match the published archive");
+        var slower = recomputed.stream().filter(row -> row.metric() == CudaMemoryComparison.Metric.DOWNLOAD
+                && row.workload().simulation().computers() == 129 && row.workload().simulation().steps() == 0)
+                .findFirst().orElseThrow();
+        require(slower.savedMilliseconds() < 0 && slower.acceleration().orElseThrow() < 1
+                && slower.reductionPercent().orElseThrow() < 0, "regressions retain negative timing changes");
+        var zero = recomputed.stream().filter(row -> row.metric() == CudaMemoryComparison.Metric.PROPAGATION
+                && row.workload().simulation().steps() == 0).findFirst().orElseThrow();
+        require(zero.savedMilliseconds() == 0 && zero.acceleration().isEmpty() && zero.reductionPercent().isEmpty(),
+                "zero propagation ratio and reduction are unavailable");
     }
 
     private static void rejected(Path fixture, List<String> lines, String expected) throws Exception {

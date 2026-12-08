@@ -176,7 +176,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 336 | Speedup comparison | COMPLETED | `1f0af92` | 339 | Verified the baseline-to-optimized acceleration ratio and unavailable zero-time division |
 | 337 | Improvement percentages | COMPLETED | `4f69f35` | 340 | Verified slower measured downloads produce negative time savings and signed reduction percentages |
 | 338 | Statistical variation visualization | COMPLETED | `29fb14d` | 341 | Verified paired deviation bars and measured range tooltips for the seven-trial profiles |
-| 339–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 339 | CSV validation tests | COMPLETED | `9e3bc51` | 342 | Verified the archived records and rejected duplicate metrics, unknown metrics and inconsistent reductions |
+| 340–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -187,4 +188,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 339, CSV validation tests.
+Next: milestone 340, calculation tests.
