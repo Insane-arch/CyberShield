@@ -37,9 +37,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 197 | CUDA simulation workspace | COMPLETED | `e81a5f1` | 198 | Constructed the unified Swing window and verified the CUDA workspace tab |
 | 198 | Network size controls | COMPLETED | `3bf9076` | 199 | Swing probe verified default and min/max computer count |
 | 199 | Simulation step controls | COMPLETED | `7054d3e` | 200 | Swing probe verified automatic updates and manually selected zero steps |
-| 200–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 200 | GPU block size selection | COMPLETED | `3cbe150` | 201 | Swing probe verified six selections and recalculated geometry at a block boundary |
+| 201–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 200, GPU block size selection.
+Next: milestone 201, run and cancel controls.

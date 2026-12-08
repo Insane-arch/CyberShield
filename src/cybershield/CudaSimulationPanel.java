@@ -2,6 +2,8 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.text.ParseException;
+import javax.swing.JButton;
 import java.util.Locale;
 import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
@@ -24,6 +26,11 @@ final class CudaSimulationPanel extends JPanel {
             CudaSimulationConfig.SUPPORTED_BLOCK_SIZES.toArray(Integer[]::new));
     private final JLabel geometry = new JLabel();
 
+    private final JButton run = new JButton("Run CUDA");
+    private final JButton cancel = new JButton("Cancel");
+    private final JLabel status = new JLabel("Ready");
+    private final CudaExecutionController controller;
+
     private final JTabbedPane views = new JTabbedPane();
 
     private void updateSteps() {
@@ -31,7 +38,7 @@ final class CudaSimulationPanel extends JPanel {
         if (automatic) {
             steps.setValue(CudaSimulationConfig.recommendedSteps((int) computers.getValue()));
         }
-        steps.setEnabled(!automatic);
+        steps.setEnabled(automaticSteps.isEnabled() && !automatic);
     }
     private CudaSimulationConfig configuration() {
         return new CudaSimulationConfig((int) computers.getValue(), (int) steps.getValue(),
@@ -46,6 +53,7 @@ final class CudaSimulationPanel extends JPanel {
 
     CudaSimulationPanel(ProjectPaths paths) {
         super(new BorderLayout());
+        controller = new CudaExecutionController(new CudaSimulationService(paths));
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         controls.add(computerLabel);
@@ -67,8 +75,58 @@ final class CudaSimulationPanel extends JPanel {
         computers.addChangeListener(event -> updateGeometry());
         blockSize.addActionListener(event -> updateGeometry());
         updateGeometry();
+        controls.add(run);
+        controls.add(cancel);
+        run.addActionListener(event -> runSimulation());
+        cancel.addActionListener(event -> cancelSimulation());
+        updateControls(true);
         add(controls, BorderLayout.NORTH);
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
         add(views, BorderLayout.CENTER);
+        add(status, BorderLayout.SOUTH);
+    }
+
+    private void runSimulation() {
+        try {
+            computers.commitEdit();
+            if (!automaticSteps.isSelected()) {
+                steps.commitEdit();
+            }
+            var config = configuration();
+            controller.start(config, (result, failure) -> {
+                status.setText(switch (controller.state()) {
+                    case SUCCEEDED -> "CPU/GPU verification passed.";
+                    case CANCELLED -> "CUDA simulation cancelled.";
+                    default -> "CUDA simulation failed. " + failure.getMessage();
+                });
+                updateControls(true);
+            });
+            updateControls(false);
+            status.setText("Running CUDA simulation...");
+        } catch (ParseException | IllegalArgumentException failure) {
+            status.setText("Enter valid computer and step counts.");
+        }
+    }
+
+    private void cancelSimulation() {
+        if (controller.cancel()) {
+            cancel.setEnabled(false);
+            status.setText("Cancelling CUDA simulation...");
+        }
+    }
+
+    private void updateControls(boolean ready) {
+        computers.setEnabled(ready);
+        automaticSteps.setEnabled(ready);
+        steps.setEnabled(ready && !automaticSteps.isSelected());
+        blockSize.setEnabled(ready);
+        run.setEnabled(ready);
+        cancel.setEnabled(!ready);
+    }
+
+    @Override
+    public void removeNotify() {
+        cancelSimulation();
+        super.removeNotify();
     }
 }
