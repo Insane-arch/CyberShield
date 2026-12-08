@@ -212,7 +212,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 372 | Benchmark export | COMPLETED | `a2b945a` | 372 | Archived 60 verified local CPU trials across both measurement families and verified export collision protection |
 | 373 | CPU parallelism workspace | COMPLETED | `c39a1d3` | 373 | Verified the CPU workspace is available alongside existing network and CUDA tabs |
 | 374 | Execution mode selection | COMPLETED | `256a9cd` | 374 | Verified the Swing selector exposes sequential, per-step and pooled data parallel engines |
-| 375–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 375 | Worker controls | COMPLETED | `9671f8a` | 375 | Verified sequential mode disables the simulation worker selector and benchmark worker counts remain independently configurable |
+| 376–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -223,4 +224,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 375, worker controls.
+Next: milestone 376, simulation controls.

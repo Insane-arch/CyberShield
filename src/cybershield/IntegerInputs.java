@@ -2,12 +2,14 @@ package cybershield;
 
 import java.text.NumberFormat;
 import java.text.ParsePosition;
+import java.util.Arrays;
+import java.util.List;
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
-final class CudaIntegerInput {
-    private CudaIntegerInput() {}
+final class IntegerInputs {
+    private IntegerInputs() {}
 
     static void preserveUncommittedText(JSpinner spinner) {
         field(spinner).setFocusLostBehavior(JFormattedTextField.PERSIST);
@@ -27,6 +29,14 @@ final class CudaIntegerInput {
         int selected = value.intValue();
         spinner.setValue(selected);
         field(spinner).setValue(selected);
+    }
+
+    static List<Integer> parseSelections(String input) {
+        try {
+            return Arrays.stream(input.split(",", -1)).map(String::strip).map(Integer::parseInt).toList();
+        } catch (NumberFormatException failure) {
+            throw new IllegalArgumentException("Enter whole numbers separated by commas.", failure);
+        }
     }
 
     private static JFormattedTextField field(JSpinner spinner) {

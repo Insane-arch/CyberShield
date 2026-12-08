@@ -282,14 +282,14 @@ final class CudaBlockSweepPanel extends JPanel {
     }
 
     private CudaBlockSweepConfig configuration() {
-        CudaIntegerInput.commit(warmups, "Warm-up count");
-        CudaIntegerInput.commit(trials, "Measured trial count");
+        IntegerInputs.commit(warmups, "Warm-up count");
+        IntegerInputs.commit(trials, "Measured trial count");
         return new CudaBlockSweepConfig(selectedComputerCounts(), selectedBlockSizes(),
                 (int) warmups.getValue(), (int) trials.getValue());
     }
 
     private void addSpinner(JSpinner spinner, String caption) {
-        CudaIntegerInput.preserveUncommittedText(spinner);
+        IntegerInputs.preserveUncommittedText(spinner);
         var label = new JLabel(caption);
         label.setLabelFor(spinner);
         controls.add(label);
@@ -302,6 +302,6 @@ final class CudaBlockSweepPanel extends JPanel {
     }
 
     List<Integer> selectedComputerCounts() {
-        return CudaBlockSweepConfig.parseSelections(computerCounts.getText());
+        return IntegerInputs.parseSelections(computerCounts.getText());
     }
 }

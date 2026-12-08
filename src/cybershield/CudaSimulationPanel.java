@@ -71,8 +71,8 @@ final class CudaSimulationPanel extends JPanel {
         benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
                 benchmarking -> updateControls(!benchmarking));
         diagnostics = new CudaDiagnosticsPanel(paths, checking -> updateControls(!checking));
-        CudaIntegerInput.preserveUncommittedText(computers);
-        CudaIntegerInput.preserveUncommittedText(steps);
+        IntegerInputs.preserveUncommittedText(computers);
+        IntegerInputs.preserveUncommittedText(steps);
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         computerLabel.setDisplayedMnemonic(KeyEvent.VK_C);
@@ -131,9 +131,9 @@ final class CudaSimulationPanel extends JPanel {
 
     private void runSimulation() {
         try {
-            CudaIntegerInput.commit(computers, "Computer count");
+            IntegerInputs.commit(computers, "Computer count");
             if (!automaticSteps.isSelected()) {
-                CudaIntegerInput.commit(steps, "Simulation steps");
+                IntegerInputs.commit(steps, "Simulation steps");
             }
             var config = configuration();
             output.setText("");
@@ -172,7 +172,7 @@ final class CudaSimulationPanel extends JPanel {
     }
 
     private CudaSimulationConfig benchmarkWorkload() {
-        CudaIntegerInput.commit(computers, "Computer count");
+        IntegerInputs.commit(computers, "Computer count");
         int count = (int) computers.getValue();
         return new CudaSimulationConfig(count, CudaSimulationConfig.recommendedSteps(count),
                 (int) blockSize.getSelectedItem());

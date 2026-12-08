@@ -46,8 +46,8 @@ final class CudaBenchmarkPanel extends JPanel {
         this.busy = busy;
         blockSweep = new CudaBlockSweepPanel(paths, busy);
         memory = new CudaMemoryDashboard(paths, busy);
-        CudaIntegerInput.preserveUncommittedText(warmups);
-        CudaIntegerInput.preserveUncommittedText(trials);
+        IntegerInputs.preserveUncommittedText(warmups);
+        IntegerInputs.preserveUncommittedText(trials);
 
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 8));
         var warmupLabel = new JLabel("Warm-ups");
@@ -92,8 +92,8 @@ final class CudaBenchmarkPanel extends JPanel {
 
     private void start() {
         try {
-            CudaIntegerInput.commit(warmups, "Warm-up count");
-            CudaIntegerInput.commit(trials, "Measured trial count");
+            IntegerInputs.commit(warmups, "Warm-up count");
+            IntegerInputs.commit(trials, "Measured trial count");
             var selected = workload.get();
             String prefix = "cuda-benchmark-" + UUID.randomUUID();
             var trialCsv = paths.getOutputDirectory().resolve(prefix + "-trials.csv");

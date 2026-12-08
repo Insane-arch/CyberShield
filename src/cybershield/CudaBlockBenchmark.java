@@ -23,8 +23,8 @@ public final class CudaBlockBenchmark {
         var paths = ProjectPaths.discover();
         var device = CudaBlockHardware.activeDevice(paths);
         var blockSizes = args[1].equalsIgnoreCase("all") ? CudaBlockHardware.supportedBlockSizes(device)
-                : CudaBlockSweepConfig.parseSelections(args[1]);
-        var input = new CudaBlockSweepConfig(CudaBlockSweepConfig.parseSelections(args[0]), blockSizes,
+                : IntegerInputs.parseSelections(args[1]);
+        var input = new CudaBlockSweepConfig(IntegerInputs.parseSelections(args[0]), blockSizes,
                 Integer.parseInt(args[2]), Integer.parseInt(args[3]));
         var plan = CudaBlockSweepPlan.create(input, device);
         System.out.println("CUDA device: " + device.name());
