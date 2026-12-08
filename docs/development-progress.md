@@ -101,7 +101,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 261 | Benchmark execution planning | COMPLETED | `ed22dbe` | 263 | Verified four cases had 12 measured and 20 total planned executions |
 | 262 | Configuration validation | COMPLETED | `c287124` | 264 | Accepted all six RTX 3060 block sizes for both boundary-scale workload selections |
 | 263 | Block-size sweep execution | COMPLETED | `d5de03c` | 265 | Ran both selected block sizes on the RTX 3060 in plan order |
-| 264–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 264 | Warmup management | COMPLETED | `645ed19` | 266 | Observed two native warm-ups before the sole retained measurement |
+| 265–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -110,4 +111,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 264, warmup management.
+Next: milestone 265, repeated trial execution.
