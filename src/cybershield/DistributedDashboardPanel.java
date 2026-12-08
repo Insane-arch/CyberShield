@@ -28,6 +28,7 @@ final class DistributedDashboardPanel extends JPanel {
             MpjConfiguration.MAX_RANKS, 1));
     private final JButton cancel = new JButton("Cancel run");
     private final JLabel timing = new JLabel("Timing appears after a verified run.");
+    private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
     private final DefaultTableModel workerRows = resultModel("Worker endpoint");
     private final DefaultTableModel mpiRows = resultModel("Rank");
@@ -86,6 +87,7 @@ final class DistributedDashboardPanel extends JPanel {
         results.addTab("Run output", new JScrollPane(output));
         results.addTab("Worker results", resultTable(workerRows, "Worker results"));
         results.addTab("MPI results", resultTable(mpiRows, "MPI rank results"));
+        results.addTab("Performance", performance);
         add(results, BorderLayout.CENTER);
         cancel.setEnabled(false);
         run.addActionListener(event -> start(false));
@@ -112,6 +114,7 @@ final class DistributedDashboardPanel extends JPanel {
         boolean manageWorkers = localWorkers.isSelected();
         (mpi ? mpiRows : workerRows).setRowCount(0);
         results.setSelectedIndex(0);
+        performance.clear();
         output.setText("");
         timing.setText("Measuring…");
         status.setText(mpi ? "Launching local MPI ranks…" : "Contacting the configured workers…");
@@ -159,9 +162,7 @@ final class DistributedDashboardPanel extends JPanel {
                     results.setSelectedIndex(mpi ? 2 : 1);
                 }
                 if (verified != null) {
-                    timing.getAccessibleContext().setAccessibleDescription("Verified task allocation " + verified.tasksByExecutor());
-                } else {
-                    timing.getAccessibleContext().setAccessibleDescription(null);
+                    performance.showComparison(mode, verified);
                 }
                 if (verified == null) {
                     timing.setText("Timing requires a verified run.");

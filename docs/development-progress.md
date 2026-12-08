@@ -255,7 +255,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 415 | Worker result tables | COMPLETED | `f687daf` | 416 | Compiled read-only sortable task results with endpoint, defence, counts and match status |
 | 416 | MPI result tables | COMPLETED | `1b76281` | 417 | Compiled separate rank results using the validated MPI task allocation and shared sortable table |
 | 417 | Distributed speedup | COMPLETED | `4381417` | 418 | Compiled ratio of equivalent local work to process total, labelled with launch overhead |
-| 418–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 418 | Worker utilization where meaningful | COMPLETED | `440a979` | 419 | Counted verified task assignments per worker or rank using the recorded execution results |
+| 419–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -268,4 +269,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 418, worker utilization where meaningful.
+Next: milestone 419, distributed performance visualization.
