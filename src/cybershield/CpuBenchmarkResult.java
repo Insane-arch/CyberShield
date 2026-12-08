@@ -6,7 +6,12 @@ import java.util.OptionalDouble;
 import java.util.Objects;
 
 record CpuBenchmarkResult(CpuBenchmarkPlan plan, List<CpuTimingSeries> series) {
-    record Row(CpuTimingSeries series, double medianNanos, OptionalDouble speedup) {}
+    record Row(CpuTimingSeries series, double medianNanos, OptionalDouble speedup) {
+        OptionalDouble efficiencyPercent() {
+            return speedup.isEmpty() ? OptionalDouble.empty()
+                    : OptionalDouble.of(100 * speedup.getAsDouble() / series.workers());
+        }
+    }
 
     List<Row> rows() {
         var baselines = new EnumMap<CpuTimingSeries.Kind, Double>(CpuTimingSeries.Kind.class);
