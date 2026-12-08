@@ -198,6 +198,39 @@ std::vector<int> expectedStates(
     return expected;
 }
 
+// Device capacity is shared by the sequential scenarios in one executable run.
+struct DeviceBuffers {
+    int* current = nullptr;
+    int* next = nullptr;
+    int* isolated = nullptr;
+    int* protectedNodes = nullptr;
+
+    DeviceBuffers() = default;
+    DeviceBuffers(const DeviceBuffers&) = delete;
+    DeviceBuffers& operator=(const DeviceBuffers&) = delete;
+
+    void allocate(size_t bytes) {
+        if (current != nullptr) {
+            return;
+        }
+        checkCuda(cudaMalloc(reinterpret_cast<void**>(&current), bytes), "Allocate current states");
+        checkCuda(cudaMalloc(reinterpret_cast<void**>(&next), bytes), "Allocate next states");
+        checkCuda(cudaMalloc(reinterpret_cast<void**>(&isolated), bytes), "Allocate isolation flags");
+        checkCuda(cudaMalloc(reinterpret_cast<void**>(&protectedNodes), bytes), "Allocate protection flags");
+    }
+
+    void release() {
+        checkCuda(cudaFree(current), "Free current states");
+        current = nullptr;
+        checkCuda(cudaFree(next), "Free next states");
+        next = nullptr;
+        checkCuda(cudaFree(isolated), "Free isolation flags");
+        isolated = nullptr;
+        checkCuda(cudaFree(protectedNodes), "Free protection flags");
+        protectedNodes = nullptr;
+    }
+};
+
 // Execute, measure and verify a simulation scenario.
 bool runScenario(
     const std::string& name,
@@ -206,7 +239,9 @@ bool runScenario(
     int count,
     int steps,
     int threadsPerBlock,
-    ScenarioTiming& timing
+    ScenarioTiming& timing,
+    DeviceBuffers& device,
+    bool lastScenario
 ) {
     if (isolatedComputer < 0 ||
         isolatedComputer > count ||
@@ -261,12 +296,7 @@ bool runScenario(
         cpuFinish
     );
 
-    // Prepare GPU pointers and timing events.
-    int* deviceCurrent = nullptr;
-    int* deviceNext = nullptr;
-    int* deviceIsolated = nullptr;
-    int* deviceProtected = nullptr;
-
+    // Prepare GPU timing events before starting the total-time interval.
     cudaEvent_t propagationStart{};
     cudaEvent_t propagationFinish{};
 
@@ -283,37 +313,9 @@ bool runScenario(
     // Begin end-to-end GPU measurement.
     auto gpuStart = Clock::now();
 
-    checkCuda(
-        cudaMalloc(
-            reinterpret_cast<void**>(&deviceCurrent),
-            bytes
-        ),
-        "Allocate current states"
-    );
-
-    checkCuda(
-        cudaMalloc(
-            reinterpret_cast<void**>(&deviceNext),
-            bytes
-        ),
-        "Allocate next states"
-    );
-
-    checkCuda(
-        cudaMalloc(
-            reinterpret_cast<void**>(&deviceIsolated),
-            bytes
-        ),
-        "Allocate isolation flags"
-    );
-
-    checkCuda(
-        cudaMalloc(
-            reinterpret_cast<void**>(&deviceProtected),
-            bytes
-        ),
-        "Allocate protection flags"
-    );
+    device.allocate(bytes);
+    int* deviceCurrent = device.current;
+    int* deviceNext = device.next;
 
 #ifdef CYBERSHIELD_PROFILE_MEMORY
     auto allocationFinish = Clock::now();
@@ -332,7 +334,7 @@ bool runScenario(
 
     checkCuda(
         cudaMemcpy(
-            deviceIsolated,
+            device.isolated,
             isolated.data(),
             bytes,
             cudaMemcpyHostToDevice
@@ -342,7 +344,7 @@ bool runScenario(
 
     checkCuda(
         cudaMemcpy(
-            deviceProtected,
+            device.protectedNodes,
             protectedNodes.data(),
             bytes,
             cudaMemcpyHostToDevice
@@ -381,8 +383,8 @@ bool runScenario(
         spreadOneStep<<<blocks, threadsPerBlock>>>(
             deviceCurrent,
             deviceNext,
-            deviceIsolated,
-            deviceProtected,
+            device.isolated,
+            device.protectedNodes,
             count
         );
 
@@ -458,26 +460,9 @@ bool runScenario(
     auto downloadFinish = Clock::now();
 #endif
 
-    // Release allocated GPU memory.
-    checkCuda(
-        cudaFree(deviceCurrent),
-        "Free current states"
-    );
-
-    checkCuda(
-        cudaFree(deviceNext),
-        "Free next states"
-    );
-
-    checkCuda(
-        cudaFree(deviceIsolated),
-        "Free isolation flags"
-    );
-
-    checkCuda(
-        cudaFree(deviceProtected),
-        "Free protection flags"
-    );
+    if (lastScenario) {
+        device.release();
+    }
 
     // Complete end-to-end GPU measurement.
     auto gpuFinish = Clock::now();
@@ -779,6 +764,7 @@ int main(int argc, char* argv[]) {
 
         std::vector<ScenarioTiming> timings(4);
 
+        DeviceBuffers buffers;
         bool baseline = runScenario(
             "No defence",
             0,
@@ -786,7 +772,9 @@ int main(int argc, char* argv[]) {
             count,
             steps,
             threadsPerBlock,
-            timings[0]
+            timings[0],
+            buffers,
+            false
         );
 
         bool source = runScenario(
@@ -796,7 +784,9 @@ int main(int argc, char* argv[]) {
             count,
             steps,
             threadsPerBlock,
-            timings[1]
+            timings[1],
+            buffers,
+            false
         );
 
         bool middleIsolation = runScenario(
@@ -806,7 +796,9 @@ int main(int argc, char* argv[]) {
             count,
             steps,
             threadsPerBlock,
-            timings[2]
+            timings[2],
+            buffers,
+            false
         );
 
         bool protection = runScenario(
@@ -816,7 +808,9 @@ int main(int argc, char* argv[]) {
             count,
             steps,
             threadsPerBlock,
-            timings[3]
+            timings[3],
+            buffers,
+            true
         );
 
         bool passed =
