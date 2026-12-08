@@ -28,12 +28,16 @@ final class CudaPerformancePanel extends JPanel {
         super(new BorderLayout());
         add(charts, BorderLayout.CENTER);
         charts.addTab("CPU and GPU time", new JLabel("Run CUDA to measure execution time."));
+        charts.addTab("GPU propagation", new JLabel("Run CUDA to measure propagation time."));
     }
 
     void showData(CudaPerformanceData data) {
         charts.setComponentAt(0, chart(data,
                 new Metric("CPU (ms)", CPU, 6, s -> OptionalDouble.of(s.cpuMilliseconds())),
                 new Metric("GPU total (ms)", GPU, 6, s -> OptionalDouble.of(s.gpuTotalMilliseconds()))));
+        charts.setComponentAt(1, chart(data,
+                new Metric("CUDA event propagation time (ms)", GPU, 6,
+                        s -> OptionalDouble.of(s.gpuSpreadMilliseconds()))));
     }
 
     private record Metric(String title, Color color, int decimalPlaces,
