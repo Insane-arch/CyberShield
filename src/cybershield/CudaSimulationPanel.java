@@ -36,6 +36,9 @@ final class CudaSimulationPanel extends JPanel {
     private final CudaExecutionController controller;
 
     private final JTabbedPane views = new JTabbedPane();
+    private final JPanel gpuInformation = new JPanel(new BorderLayout());
+    private final ProjectPaths paths;
+    private boolean ready;
     private final CudaResultsPanel results = new CudaResultsPanel();
     private final CudaPerformancePanel performance = new CudaPerformancePanel();
     private final CudaBenchmarkPanel benchmarks;
@@ -61,6 +64,7 @@ final class CudaSimulationPanel extends JPanel {
 
     CudaSimulationPanel(ProjectPaths paths) {
         super(new BorderLayout());
+        this.paths = paths;
         controller = new CudaExecutionController(new CudaSimulationService(paths));
         benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
                 benchmarking -> updateControls(!benchmarking));
@@ -100,7 +104,9 @@ final class CudaSimulationPanel extends JPanel {
         views.addTab("Results", results);
         views.addTab("Performance", performance);
         views.addTab("Benchmarks", benchmarks);
-        views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
+        gpuInformation.add(new JLabel("GPU information loads when the CUDA workspace is idle."));
+        views.addTab("GPU information", gpuInformation);
+        views.addChangeListener(event -> loadGpuInformation());
         views.addTab("Diagnostics", diagnostics);
         add(views, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(8, 0));
@@ -167,7 +173,18 @@ final class CudaSimulationPanel extends JPanel {
         }
     }
 
+    private void loadGpuInformation() {
+        if (ready && views.getSelectedComponent() == gpuInformation
+                && !(gpuInformation.getComponent(0) instanceof CudaDeviceInfoPanel)) {
+            gpuInformation.removeAll();
+            gpuInformation.add(new CudaDeviceInfoPanel(paths));
+            gpuInformation.revalidate();
+            gpuInformation.repaint();
+        }
+    }
+
     private void updateControls(boolean ready) {
+        this.ready = ready;
         computers.setEnabled(ready);
         automaticSteps.setEnabled(ready);
         steps.setEnabled(ready && !automaticSteps.isSelected());
@@ -176,6 +193,7 @@ final class CudaSimulationPanel extends JPanel {
         cancel.setEnabled(controller.state() == CudaExecutionController.State.RUNNING);
         benchmarks.setAvailable(ready);
         diagnostics.setAvailable(ready);
+        loadGpuInformation();
     }
 
     @Override
