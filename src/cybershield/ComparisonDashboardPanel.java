@@ -1,0 +1,140 @@
+package cybershield;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.text.ParseException;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTextArea;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
+
+final class ComparisonDashboardPanel extends JPanel {
+    private final DistributedDashboardPanel distributed;
+    private final ComparisonControls modes = new ComparisonControls();
+    private final ComparisonService service = new ComparisonService(ProjectPaths::discover);
+    private final JComboBox<CpuWorkload.Topology> topology = new JComboBox<>(CpuWorkload.Topology.values());
+    private final JSpinner computers = new JSpinner(new SpinnerNumberModel(100, 3, 1000, 1));
+    private final JSpinner steps = new JSpinner(new SpinnerNumberModel(99, 0, 1000, 1));
+    private final JSpinner repetitions = new JSpinner(new SpinnerNumberModel(4, 1, ComparisonWorkload.MAX_REPETITIONS, 1));
+    private final JSpinner workers = new JSpinner(new SpinnerNumberModel(4, 1, 32, 1));
+    private final JComboBox<Integer> cudaBlock = new JComboBox<>(CudaSimulationConfig.SUPPORTED_BLOCK_SIZES.toArray(Integer[]::new));
+    private final JButton compare = new JButton("Run comparison");
+    private final JButton cancel = new JButton("Cancel comparison");
+    private final JLabel status = new JLabel("Ready");
+    private final JTextArea output = new JTextArea(12, 60);
+    private Thread active;
+
+    ComparisonDashboardPanel(DistributedDashboardPanel distributed) {
+        super(new BorderLayout(8, 8));
+        this.distributed = distributed;
+        JPanel workload = new JPanel(new GridLayout(0, 6, 8, 4));
+        field(workload, "Topology", topology);
+        field(workload, "Computers", computers);
+        field(workload, "Steps", steps);
+        field(workload, "Scenario repetitions", repetitions);
+        field(workload, "CPU workers", workers);
+        field(workload, "CUDA block size", cudaBlock);
+        cudaBlock.setSelectedItem(CudaSimulationConfig.DEFAULT_BLOCK_SIZE);
+        JPanel header = new JPanel(new BorderLayout(6, 4));
+        header.add(workload, BorderLayout.NORTH);
+        header.add(modes, BorderLayout.CENTER);
+        header.add(new JLabel("TCP endpoints and MPI ranks come from the Distributed tab."), BorderLayout.SOUTH);
+        add(header, BorderLayout.NORTH);
+
+        output.setEditable(false);
+        output.getAccessibleContext().setAccessibleName("Comparison run output");
+        add(new JScrollPane(output), BorderLayout.CENTER);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        actions.add(compare);
+        actions.add(cancel);
+        actions.add(status);
+        add(actions, BorderLayout.SOUTH);
+        cancel.setEnabled(false);
+        compare.addActionListener(event -> start());
+        cancel.addActionListener(event -> cancelRun());
+        topology.addActionListener(event -> updateModes());
+        computers.addChangeListener(event -> updateModes());
+        steps.addChangeListener(event -> updateModes());
+        repetitions.addChangeListener(event -> updateModes());
+        updateModes();
+    }
+
+    private static void field(JPanel panel, String name, javax.swing.JComponent input) {
+        JLabel label = new JLabel(name);
+        label.setLabelFor(input);
+        input.getAccessibleContext().setAccessibleName(name);
+        panel.add(label);
+        panel.add(input);
+    }
+
+    private void updateModes() {
+        modes.updateAvailability(new ComparisonWorkload((CpuWorkload.Topology) topology.getSelectedItem(),
+                (int) computers.getValue(), (int) steps.getValue(), (int) repetitions.getValue()));
+    }
+
+    private ComparisonRequest request() throws ParseException {
+        for (JSpinner spinner : new JSpinner[]{computers, steps, repetitions, workers}) {
+            spinner.commitEdit();
+        }
+        var workload = new ComparisonWorkload((CpuWorkload.Topology) topology.getSelectedItem(),
+                (int) computers.getValue(), (int) steps.getValue(), (int) repetitions.getValue());
+        var selected = modes.selectedModes();
+        return new ComparisonRequest(workload, selected, Math.min((int) workers.getValue(), CpuWorkload.maximumWorkers(workload.computers())),
+                (int) cudaBlock.getSelectedItem(), selected.contains(ComparisonMode.TCP_WORKERS) ? distributed.selectedConfiguration() : null,
+                distributed.managesLocalWorkers(), selected.contains(ComparisonMode.MPI_RANKS) ? distributed.selectedMpiConfiguration() : null);
+    }
+
+    private void start() {
+        final ComparisonRequest request;
+        try {
+            request = request();
+        } catch (ParseException | IllegalArgumentException failure) {
+            status.setText("Check the comparison settings.");
+            output.setText(failure.getMessage());
+            return;
+        }
+        output.setText("");
+        status.setText("Comparing " + request.workload().tasks() + " tasks per mode…");
+        compare.setEnabled(false);
+        cancel.setEnabled(true);
+        active = service.start(request, chunk -> SwingUtilities.invokeLater(() -> output.append(chunk)),
+                result -> SwingUtilities.invokeLater(() -> complete(result)),
+                failure -> SwingUtilities.invokeLater(() -> {
+                    output.append(System.lineSeparator() + failure.getMessage());
+                    finish(failure instanceof InterruptedException ? "Comparison cancelled." : "Comparison failed.");
+                }));
+    }
+
+    private void complete(ComparisonRun result) {
+        if (!result.note().isBlank()) {
+            output.append(result.note() + System.lineSeparator());
+        }
+        finish("Finished " + result.rows().size() + " selected modes.");
+    }
+
+    private void finish(String message) {
+        status.setText(message);
+        active = null;
+        compare.setEnabled(true);
+        cancel.setEnabled(false);
+    }
+
+    private void cancelRun() {
+        if (active != null) {
+            cancel.setEnabled(false);
+            status.setText("Cancelling comparison…");
+            active.interrupt();
+        }
+    }
+
+    @Override public void removeNotify() {
+        cancelRun();
+        super.removeNotify();
+    }
+}

@@ -106,7 +106,7 @@ final class DistributedDashboardPanel extends JPanel {
         final MpjConfiguration mpiConfig;
         try {
             selected = mpi ? null : selectedConfiguration();
-            mpiConfig = mpi ? new MpjConfiguration(selectedClasses(), number(ranks), MpjConfiguration.DEFAULT_TIMEOUT) : null;
+            mpiConfig = mpi ? selectedMpiConfiguration() : null;
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
             return;
@@ -222,6 +222,14 @@ final class DistributedDashboardPanel extends JPanel {
         cells.fill = GridBagConstraints.HORIZONTAL;
         cells.weightx = column == 0 ? 1 : 0;
         configuration.add(control, cells);
+    }
+
+    boolean managesLocalWorkers() {
+        return localWorkers.isSelected();
+    }
+
+    MpjConfiguration selectedMpiConfiguration() {
+        return new MpjConfiguration(selectedClasses(), number(ranks), MpjConfiguration.DEFAULT_TIMEOUT);
     }
 
     private Path selectedClasses() {

@@ -1,6 +1,6 @@
 package cybershield;
 
-import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Set;
@@ -11,7 +11,7 @@ final class ComparisonControls extends JPanel {
     private final EnumMap<ComparisonMode, JCheckBox> modes = new EnumMap<>(ComparisonMode.class);
 
     ComparisonControls() {
-        super(new FlowLayout(FlowLayout.LEADING));
+        super(new GridLayout(0, 4, 4, 2));
         for (var mode : ComparisonMode.values()) {
             var check = new JCheckBox(mode.toString(), mode.ordinal() <= ComparisonMode.THREAD_POOL_CPU.ordinal());
             modes.put(mode, check);

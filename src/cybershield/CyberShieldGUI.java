@@ -147,7 +147,9 @@ public class CyberShieldGUI extends JFrame {
             workspaces.addTab("CUDA / GPU", message);
         }
         workspaces.addTab("CPU parallelism", new CpuDashboardPanel());
-        workspaces.addTab("Distributed", new DistributedDashboardPanel());
+        DistributedDashboardPanel distributed = new DistributedDashboardPanel();
+        workspaces.addTab("Distributed", distributed);
+        workspaces.addTab("Performance comparison", new ComparisonDashboardPanel(distributed));
         setContentPane(workspaces);
 
         JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
