@@ -1,0 +1,27 @@
+# Development progress
+
+Engineering deadline: December 9, 2026 at 11:59 PM PKT.
+
+## Verified restart
+
+- Workspace: `D:\pdc-lab-project - Copy (2)`
+- Local branch and cached remote-tracking ref: `hamza-parallel-cuda`, 182 commits at `3f553320e83f73c52f8630d8d7e6a5411be79944`.
+- Read-only collaborator ref: `origin/sultan-distributed-mpi` at `1c7ad8a`. At restart Git reported 25 shared, 157 Hamza-only, and 77 Sultan-only commits for 259 commits in the union. Git reported 182 Hamza-authored and 77 Sultan-authored commits across the union.
+- Hardware: NVIDIA GeForce RTX 3060 Laptop GPU, 6144 MiB, compute capability 8.6, driver 621.24. CUDA 12.8 toolchain is on PATH.
+- Architecture: Swing already runs stepwise Java simulations, with sequential and pooled CPU engines. CUDA runs through a separate native binary. Java discovers native resources and can retrieve GPU inventory. The existing benchmark scripts own the native CSV schemas. The collaborator ref contains the persistent worker, multi-worker coordinator, and Java MPI examples.
+- The existing untracked GPU information screenshot is outside the current staged changes.
+
+## Milestone mapping
+
+| Milestone | Description | Status | Commit hash | Branch count | Verification |
+| --- | --- | --- | --- | ---: | --- |
+| 163–178 | Native process, environment, and GPU information foundations | PREVIOUSLY SATISFIED | `e41b8af` through `a4e8e45` | 178 | Supporting commit range inspected |
+| 179 | Immutable simulation configuration | PREVIOUSLY SATISFIED | `6cbd141` | 179 | Configuration source inspected |
+| 180 | Network and step limits | PREVIOUSLY SATISFIED | `996d4cd` | 180 | Validation source inspected |
+| 181 | Block validation and launch geometry | PREVIOUSLY SATISFIED | `2851688` | 181 | Geometry source inspected |
+| 182 | Native command builder | PREVIOUSLY SATISFIED | `3f55332` | 182 | Command argument order inspected |
+| 183 | CUDA configuration regression suite | IN PROGRESS | — | — | Pending |
+| 184–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
+
+Next: milestone 183, Stage 20 Phase 4.
