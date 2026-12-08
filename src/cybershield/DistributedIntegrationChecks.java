@@ -10,12 +10,15 @@ public final class DistributedIntegrationChecks {
     private DistributedIntegrationChecks() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) {
-            throw new IllegalArgumentException("Supply the collaborator out class directory.");
+        if (args.length < 1 || args.length > 2 || (args.length == 2 && !args[1].equals("--mpi"))) {
+            throw new IllegalArgumentException("Supply the collaborator out class directory and optional --mpi.");
         }
         Path classes = Path.of(args[0]);
         runLoopback(classes);
         verifyCoordinatorContract(classes);
+        if (args.length == 2) {
+            verifyMpi(classes);
+        }
         System.out.println("Distributed integration checks passed.");
     }
 
@@ -58,6 +61,26 @@ public final class DistributedIntegrationChecks {
                 throw new AssertionError("Unverified coordinator row was accepted.");
             } catch (IOException expected) {
                 require(expected.getMessage().contains(worker), "Endpoint identified in parser diagnostic");
+            }
+        }
+    }
+
+    private static void verifyMpi(Path classes) throws Exception {
+        var service = new MpjExecutionService();
+        for (int ranks : new int[]{1, 3, 5, 12}) {
+            var config = new MpjConfiguration(classes, ranks, MpjConfiguration.DEFAULT_TIMEOUT);
+            var capture = new StringBuffer();
+            var result = service.execute(config, capture::append);
+            var verified = DistributedComparison.verify(result);
+            require(result.tasks().size() == 12 && verified.tasksByExecutor().size() == ranks, "Verified MPI tasks and rank count");
+            require(result.tasks().getLast().executor().equals("Rank " + (ranks - 1)), "Last rank owns a task");
+            var partial = new NativeProcessResult(List.of("java"), capture.toString().replaceFirst("PASS", "FAIL"),
+                    "", 0, result.elapsed());
+            try {
+                MpjExecutionService.parse(partial, config);
+                throw new AssertionError("MPI accepted an unsuccessful task.");
+            } catch (IOException expected) {
+                require(expected.getMessage().contains("Unverified MPI result"), "MPI task failure diagnostic");
             }
         }
     }
