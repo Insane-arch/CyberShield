@@ -43,6 +43,19 @@ final class HistoryTable extends JPanel {
         model.fireTableDataChanged();
     }
 
+    HistoryRecord selected() {
+        int selected = table.getSelectedRow();
+        return selected < 0 ? null : model.records.get(table.convertRowIndexToModel(selected));
+    }
+
+    void onSelection(Runnable action) {
+        table.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) {
+                action.run();
+            }
+        });
+    }
+
     private static final class Rows extends AbstractTableModel {
         private static final String[] COLUMNS = {"Completed", "Kind", "Workspace", "Execution", "Result rows"};
         private List<HistoryRecord> records = List.of();

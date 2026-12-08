@@ -8,6 +8,7 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -21,6 +22,7 @@ final class RunHistoryPanel extends JPanel {
     private final HistoryTable simulations = new HistoryTable("Simulation history", Set.of(HistoryRecord.Kind.SIMULATION));
     private final HistoryTable benchmarks = new HistoryTable("Benchmark and comparison history",
             Set.of(HistoryRecord.Kind.BENCHMARK, HistoryRecord.Kind.COMPARISON));
+    private final HistoryDetailsPanel details = new HistoryDetailsPanel();
     private final JTabbedPane views = new JTabbedPane();
 
     RunHistoryPanel() {
@@ -44,7 +46,12 @@ final class RunHistoryPanel extends JPanel {
         workspace.addActionListener(event -> applyFilters());
         views.addTab("Simulations", simulations);
         views.addTab("Benchmarks and comparisons", benchmarks);
-        add(views, BorderLayout.CENTER);
+        var content = new JSplitPane(JSplitPane.VERTICAL_SPLIT, views, details);
+        content.setResizeWeight(0.55);
+        add(content, BorderLayout.CENTER);
+        views.addChangeListener(event -> updateDetails());
+        simulations.onSelection(this::updateDetails);
+        benchmarks.onSelection(this::updateDetails);
     }
 
     void display(List<HistoryRecord> records) {
@@ -66,6 +73,14 @@ final class RunHistoryPanel extends JPanel {
                 .filter(record -> matches(record, query)).toList();
         simulations.show(matching);
         benchmarks.show(matching);
+    }
+
+    HistoryRecord selected() {
+        return views.getSelectedComponent() == simulations ? simulations.selected() : benchmarks.selected();
+    }
+
+    private void updateDetails() {
+        details.display(selected());
     }
 
     private static boolean matches(HistoryRecord record, String query) {
