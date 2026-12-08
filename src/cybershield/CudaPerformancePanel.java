@@ -29,24 +29,28 @@ final class CudaPerformancePanel extends JPanel {
         add(charts, BorderLayout.CENTER);
         charts.addTab("CPU and GPU time", new JLabel("Run CUDA to measure execution time."));
         charts.addTab("GPU propagation", new JLabel("Run CUDA to measure propagation time."));
+        charts.addTab("Speedup", new JLabel("Run CUDA to compare CPU and GPU execution times."));
     }
 
     void showData(CudaPerformanceData data) {
-        charts.setComponentAt(0, chart(data,
+        charts.setComponentAt(0, chart(data, 0,
                 new Metric("CPU (ms)", CPU, 6, s -> OptionalDouble.of(s.cpuMilliseconds())),
                 new Metric("GPU total (ms)", GPU, 6, s -> OptionalDouble.of(s.gpuTotalMilliseconds()))));
-        charts.setComponentAt(1, chart(data,
+        charts.setComponentAt(1, chart(data, 0,
                 new Metric("CUDA event propagation time (ms)", GPU, 6,
                         s -> OptionalDouble.of(s.gpuSpreadMilliseconds()))));
+        charts.setComponentAt(2, chart(data, 1,
+                new Metric("Speedup (CPU time ÷ GPU total time, 1× means equal)", GPU, 4,
+                        CudaPerformanceData.Sample::speedup)));
     }
 
     private record Metric(String title, Color color, int decimalPlaces,
                           Function<CudaPerformanceData.Sample, OptionalDouble> value) {}
 
-    private static JScrollPane chart(CudaPerformanceData data, Metric... metrics) {
+    private static JScrollPane chart(CudaPerformanceData data, double minimumScale, Metric... metrics) {
         JPanel rows = new JPanel(new GridBagLayout());
         rows.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        double maximum = 0;
+        double maximum = minimumScale;
         for (var sample : data.samples()) {
             for (var metric : metrics) {
                 maximum = Math.max(maximum, metric.value().apply(sample).orElse(0));

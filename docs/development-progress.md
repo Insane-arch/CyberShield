@@ -47,9 +47,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 207 | Complete results integration | COMPLETED | `c87727b` | 208 | Actual Swing run populated results, selected the baseline scenario and reported 100 of 100 compromised |
 | 208 | Performance chart data model | COMPLETED | `8a4209a` | 209 | Verified distinct propagation and total times in data from a native run |
 | 209 | CPU versus GPU execution chart | COMPLETED | `2568434` | 210 | Five native samples rendered with a common CPU/GPU timing scale |
-| 210–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 210 | GPU propagation timing visualization | COMPLETED | `60d049e` | 211 | Native CUDA event time shown separately from the GPU end-to-end elapsed time |
+| 211–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 210, GPU propagation timing visualization.
+Next: milestone 211, speedup visualization.
