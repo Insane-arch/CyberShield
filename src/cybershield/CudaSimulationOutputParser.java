@@ -2,6 +2,9 @@ package cybershield;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.regex.Pattern;
 
 import static cybershield.CudaSimulationResult.*;
@@ -12,6 +15,12 @@ public final class CudaSimulationOutputParser {
     private static final Pattern SCENARIO_ROW =
             Pattern.compile("(.+?)\\s+(\\d+)\\s+(\\d+)\\s+(YES|NO)\\s+(PASS|FAIL)");
 
+    private static final Pattern TIMING_HEADER =
+            Pattern.compile("Scenario\\s+CPU\\s+GPU Spread\\s+GPU Total\\s+Speedup");
+    private static final String DECIMAL = "(\\d+\\.\\d+)";
+    private static final Pattern TIMING_ROW = Pattern.compile(
+            "(.+?)\\s+" + DECIMAL + "\\s+" + DECIMAL + "\\s+" + DECIMAL
+                    + "\\s+(?:N/A|" + DECIMAL + "x)");
     private CudaSimulationOutputParser() {}
 
     static List<ScenarioResult> parseScenarios(String output, int middle) {
@@ -29,6 +38,26 @@ public final class CudaSimulationOutputParser {
         return List.copyOf(rows);
     }
 
+    static Map<String, Timing> parseTimings(String output) {
+        var timings = new LinkedHashMap<String, Timing>();
+        for (String line : tableRows(output, TIMING_HEADER)) {
+            if (line.matches("-+")) {
+                continue;
+            }
+            var match = TIMING_ROW.matcher(line);
+            if (!match.matches()) {
+                throw new IllegalArgumentException("Malformed CUDA timing row: " + line);
+            }
+            var speedup = match.group(5) == null ? OptionalDouble.empty()
+                    : OptionalDouble.of(Double.parseDouble(match.group(5)));
+            var timing = new Timing(Double.parseDouble(match.group(2)),
+                    Double.parseDouble(match.group(3)), Double.parseDouble(match.group(4)), speedup);
+            if (timings.putIfAbsent(match.group(1), timing) != null) {
+                throw new IllegalArgumentException("Duplicate CUDA timing row: " + match.group(1));
+            }
+        }
+        return Map.copyOf(timings);
+    }
     static LaunchGeometry parseGeometry(String output) {
         return new LaunchGeometry(
                 field(output, "GPU"),
