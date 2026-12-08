@@ -11,6 +11,8 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.ListSelectionModel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
@@ -40,6 +42,14 @@ final class CudaSummaryPanel extends JPanel {
             model.refreshMeasurement();
         });
         controls.add(measurement);
+        var compare = new JButton("Compare selected");
+        compare.setEnabled(false);
+        compare.setToolTipText("Select two rows with the same computer and step counts.");
+        compare.addActionListener(event -> compareSelection());
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        table.getSelectionModel().addListSelectionListener(event ->
+                compare.setEnabled(table.getSelectedRowCount() == 2));
+        controls.add(compare);
         controls.add(status);
         add(controls, BorderLayout.NORTH);
 
@@ -71,6 +81,28 @@ final class CudaSummaryPanel extends JPanel {
     void showSummaries(List<CudaBenchmarkSummary> summaries) {
         model.summaries = List.copyOf(summaries);
         model.refreshMeasurement();
+    }
+
+    private void compareSelection() {
+        int[] selected = table.getSelectedRows();
+        if (selected.length != 2) {
+            return;
+        }
+        var first = model.summaries.get(table.convertRowIndexToModel(selected[0]));
+        var second = model.summaries.get(table.convertRowIndexToModel(selected[1]));
+        try {
+            var comparison = CudaSummaryComparison.compare(first, second, model.metric);
+            String ratio = comparison.ratio().isPresent()
+                    ? String.format(Locale.ROOT, "%.6g×", comparison.ratio().getAsDouble()) : "Unavailable";
+            String message = String.format(Locale.ROOT,
+                    "%s%nConfiguration %d median: %.6g%nConfiguration %d median: %.6g%n"
+                            + "Second minus first: %+.6g%nFirst divided by second: %s",
+                    model.metric, first.configurationId(), comparison.firstMedian(), second.configurationId(),
+                    comparison.secondMedian(), comparison.difference(), ratio);
+            JOptionPane.showMessageDialog(this, message, "Benchmark comparison", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
+        }
     }
 
     private void chooseCsv() {
