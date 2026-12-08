@@ -78,7 +78,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 238 | Diagnostic result model | COMPLETED | `735e5cc` | 240 | Verified the immutable result fields and rejected negative elapsed time |
 | 239 | Diagnostic execution service | COMPLETED | `52a81f3` | 241 | Environment, GPU inventory, simulation, CPU reference and CUDA utility processes passed locally |
 | 240 | Diagnostic output parsing | COMPLETED | `e3c9fed` | 242 | Verified 39 CUDA utility and four CPU reference checks; contradictory output was rejected |
-| 241–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 241 | GUI diagnostics dashboard | COMPLETED | `09238a9` | 243 | A Swing action ran the real CPU reference process and showed its verified status |
+| 242–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -87,4 +88,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 241, GUI diagnostics dashboard.
+Next: milestone 242, run-all-diagnostics functionality.

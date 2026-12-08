@@ -2,7 +2,9 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
@@ -23,6 +25,7 @@ import static cybershield.CudaDiagnosticResult.Check;
 final class CudaDiagnosticsPanel extends JPanel {
     private final JComboBox<Check> check = new JComboBox<>(Check.values());
     private final JButton run = new JButton("Run check");
+    private final JButton runAll = new JButton("Run all checks");
     private final JLabel status = new JLabel("Ready to run diagnostics.");
     private final DefaultTableModel model = new DefaultTableModel(
             new String[]{"Check", "Status", "Elapsed (ms)", "Detail"}, 0) {
@@ -33,7 +36,7 @@ final class CudaDiagnosticsPanel extends JPanel {
     private final EnumMap<Check, CudaDiagnosticResult> results = new EnumMap<>(Check.class);
     private final CudaDiagnosticService service;
     private final Consumer<Boolean> busy;
-    private SwingWorker<CudaDiagnosticResult, Void> worker;
+    private SwingWorker<List<CudaDiagnosticResult>, CudaDiagnosticResult> worker;
 
     CudaDiagnosticsPanel(ProjectPaths paths, Consumer<Boolean> busy) {
         super(new BorderLayout());
@@ -43,6 +46,7 @@ final class CudaDiagnosticsPanel extends JPanel {
         check.getAccessibleContext().setAccessibleName("Diagnostic check");
         controls.add(check);
         controls.add(run);
+        controls.add(runAll);
         add(controls, BorderLayout.NORTH);
 
         output.setEditable(false);
@@ -60,27 +64,53 @@ final class CudaDiagnosticsPanel extends JPanel {
         split.setDividerLocation(140);
         add(split, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
-        run.addActionListener(event -> start((Check) check.getSelectedItem()));
+        run.addActionListener(event -> start(List.of((Check) check.getSelectedItem())));
+        runAll.addActionListener(event -> start(List.of(Check.values())));
     }
 
     void setAvailable(boolean available) {
         check.setEnabled(available);
         run.setEnabled(available);
+        runAll.setEnabled(available);
     }
 
-    private void start(Check selection) {
-        status.setText("Running " + selection + "...");
+    private void start(List<Check> checks) {
+        status.setText(checks.size() == 1 ? "Running " + checks.get(0) + "..." : "Running all diagnostics...");
         busy.accept(true);
         worker = new SwingWorker<>() {
-            @Override protected CudaDiagnosticResult doInBackground() throws Exception {
-                return service.run(selection);
+            @Override protected List<CudaDiagnosticResult> doInBackground() throws Exception {
+                var completed = new ArrayList<CudaDiagnosticResult>();
+                for (Check selected : checks) {
+                    if (isCancelled()) {
+                        break;
+                    }
+                    var result = service.run(selected);
+                    completed.add(result);
+                    publish(result);
+                }
+                return List.copyOf(completed);
+            }
+
+            @Override protected void process(List<CudaDiagnosticResult> completed) {
+                if (worker == this) {
+                    completed.forEach(CudaDiagnosticsPanel.this::showResult);
+                }
             }
 
             @Override protected void done() {
                 try {
-                    var result = get();
-                    showResult(result);
-                    status.setText(result.detail());
+                    var completed = get();
+                    completed.forEach(CudaDiagnosticsPanel.this::showResult);
+                    if (completed.size() == 1) {
+                        status.setText(completed.get(0).detail());
+                    } else {
+                        long passed = completed.stream().filter(r ->
+                                r.status() == CudaDiagnosticResult.Status.PASSED).count();
+                        long unavailable = completed.stream().filter(r ->
+                                r.status() == CudaDiagnosticResult.Status.UNAVAILABLE).count();
+                        status.setText(passed + " passed · " + (completed.size() - passed - unavailable)
+                                + " failed · " + unavailable + " unavailable");
+                    }
                 } catch (CancellationException failure) {
                     status.setText("Diagnostics cancelled.");
                 } catch (ExecutionException failure) {
