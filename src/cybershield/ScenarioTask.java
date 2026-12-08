@@ -16,10 +16,14 @@ public class ScenarioTask implements Runnable {
 
     @Override
     public void run() {
+        compromisedCount = -1;
         SequentialSimulator simulator =
                 new SequentialSimulator(network);
 
         for (int step = 0; step < steps; step++) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new java.util.concurrent.CancellationException("Scenario execution interrupted.");
+            }
             simulator.runStep();
         }
 

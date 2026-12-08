@@ -14,12 +14,13 @@ public class ConsumerWorker implements Runnable {
     @Override
     public void run() {
         try {
-            ScenarioTask task = queue.take();
-
-            while (task != null) {
+            while (!Thread.currentThread().isInterrupted()) {
+                ScenarioTask task = queue.take();
+                if (task == null) {
+                    return;
+                }
                 // Simulation runs outside the queue's lock.
                 task.run();
-                task = queue.take();
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();

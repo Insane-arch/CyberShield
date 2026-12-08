@@ -190,7 +190,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 350 | Structured execution results | COMPLETED | `de4f059` | 353 | Verified identical per-step history and final node states across sequential, per-step and pooled execution |
 | 351 | Worker validation | COMPLETED | `22a38b0` | 354 | Verified both worker ceilings and rejected zero, oversubscribed, and above-cap selections |
 | 352 | Background execution | COMPLETED | `e49b0ce` | 355 | Verified pooled Java simulation completed off-thread and delivered its structured result on the EDT |
-| 353–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 353 | Producer-consumer integration | COMPLETED | `f286b73` | 356 | The shared adapter ran produced scenarios through the bounded queue and verified final CPU states |
+| 354–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -201,4 +202,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 353, producer-consumer integration.
+Next: milestone 354, blocking queue integration.
