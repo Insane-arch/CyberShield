@@ -32,13 +32,17 @@ final class CpuBackgroundExecution {
             try {
                 outcome = new Completion<>(job.call(), null);
             } catch (Exception failure) {
-                if (failure instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
                 outcome = new Completion<>(null, failure);
             }
             var completedOutcome = outcome;
-            SwingUtilities.invokeLater(() -> completed.accept(completedOutcome));
+            boolean interrupted = Thread.interrupted() || completedOutcome.failure() instanceof InterruptedException;
+            try {
+                SwingUtilities.invokeLater(() -> completed.accept(completedOutcome));
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }, "CyberShield-CPU-Execution");
         thread.start();
         return thread;
