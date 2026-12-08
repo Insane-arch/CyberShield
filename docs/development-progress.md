@@ -64,11 +64,12 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 224 | CSV import and filtering | COMPLETED | `a588485` | 225 | Swing loaded two file-backed configurations in the background and filtered them |
 | 225 | Automated CSV regression tests | COMPLETED | `66a7c26` | 226 | UTF-8 and malformed CSV fixtures passed with one native trial round trip |
 | 226 | Benchmark summary model | COMPLETED | `0664ea1` | 227 | Verified metric selection and rejected mean outside the reported range |
-| 227–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 227 | Existing summary schema parser | COMPLETED | `5e79c41` | 228 | Imported a real two-trial summary and rejected duplicate configurations |
+| 228–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
-Next: milestone 227, existing summary schema parser.
+Next: milestone 228, statistical results table.

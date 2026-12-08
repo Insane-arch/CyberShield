@@ -28,6 +28,7 @@ final class CudaBenchmarkPanel extends JPanel {
     private final JTextArea output = new JTextArea();
     private final JTabbedPane views = new JTabbedPane();
     private final CudaTrialPanel trialPanel = new CudaTrialPanel();
+    private final CudaSummaryPanel summaryPanel = new CudaSummaryPanel();
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
     private final ProjectPaths paths;
@@ -58,6 +59,7 @@ final class CudaBenchmarkPanel extends JPanel {
         output.getAccessibleContext().setAccessibleName("CUDA benchmark output");
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Measured trials", trialPanel);
+        views.addTab("Statistics", summaryPanel);
         add(views, BorderLayout.CENTER);
         status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
         var footer = new JPanel(new BorderLayout(8, 0));
@@ -110,6 +112,7 @@ final class CudaBenchmarkPanel extends JPanel {
                 if (failure == null) {
                     output.setText(result.getStandardOutput());
                     trialPanel.openCsv(trialCsv);
+                    summaryPanel.openCsv(summaryCsv);
                     status.setText("Benchmark verified. Trial and summary CSV files were saved in out.");
                 } else {
                     status.setText("CUDA benchmark failed.");
