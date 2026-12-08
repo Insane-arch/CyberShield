@@ -1,5 +1,6 @@
 package cybershield;
 
+import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
@@ -16,6 +17,13 @@ final class CpuBackgroundExecution {
 
     static Thread benchmark(CpuBenchmarkPlan plan, Consumer<Completion<CpuBenchmarkResult>> completed) {
         return start(() -> new CpuBenchmarkService().run(plan), completed);
+    }
+
+    static Thread export(Path destination, CpuBenchmarkResult result, Consumer<Completion<Path>> completed) {
+        return start(() -> {
+            CpuBenchmarkCsv.write(destination, result);
+            return destination;
+        }, completed);
     }
 
     private static <T> Thread start(Callable<T> job, Consumer<Completion<T>> completed) {

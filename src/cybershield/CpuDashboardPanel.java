@@ -3,8 +3,10 @@ package cybershield;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.nio.file.Path;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
@@ -28,6 +30,7 @@ final class CpuDashboardPanel extends JPanel {
     private final JSpinner workers = new JSpinner(new SpinnerNumberModel(3, 1, 32, 1));
     private final JTextField benchmarkWorkers = new JTextField("1,2,4", 8);
     private final JButton run = new JButton("Run CPU simulation");
+    private final JButton export = new JButton("Export CPU benchmark CSV");
     private final JButton benchmark = new JButton("Run CPU benchmark");
     private final JButton cancel = new JButton("Cancel CPU run");
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CpuBenchmarkConfig.MAX_WARMUPS, 1));
@@ -41,10 +44,12 @@ final class CpuDashboardPanel extends JPanel {
     private final JScrollPane statesView = table(states, "CPU simulation final states");
     private final CpuBenchmarkTable timings = new CpuBenchmarkTable("CPU step benchmark timing");
     private final JScrollPane timingView = new JScrollPane(timings);
+    private final CpuBenchmarkTable scheduling = new CpuBenchmarkTable("CPU scenario scheduling benchmarks");
     private final JLabel status = new JLabel("CPU execution workspace");
 
     private Thread worker;
     private boolean stopping;
+    private boolean writing;
     private CpuExecutionResult latestSimulation;
     private CpuBenchmarkResult latestBenchmark;
 
@@ -80,6 +85,9 @@ final class CpuDashboardPanel extends JPanel {
         actions.add(run);
         actions.add(benchmark);
         actions.add(cancel);
+        actions.add(export);
+        export.setEnabled(false);
+        export.addActionListener(event -> chooseExport());
         addLabeled(actions, "Benchmark warm-ups", warmups);
         addLabeled(actions, "Measured trials", trials);
         header.add(actions);
@@ -91,6 +99,7 @@ final class CpuDashboardPanel extends JPanel {
         views.addTab("Simulation steps", historyView);
         views.addTab("Final states", statesView);
         views.addTab("Step benchmark", timingView);
+        views.addTab("Scheduling benchmark", new JScrollPane(scheduling));
         add(views, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
     }
@@ -154,6 +163,7 @@ final class CpuDashboardPanel extends JPanel {
                 if (outcome.failure() == null && !stopping) {
                     latestBenchmark = outcome.result();
                     timings.showResult(latestBenchmark, CpuTimingSeries.Kind.STEP);
+                    scheduling.showResult(latestBenchmark, CpuTimingSeries.Kind.SCENARIO_BATCH);
                     views.setSelectedComponent(timingView);
                 }
                 finish(outcome.failure(), outcome.result() == null ? "" :
@@ -168,6 +178,7 @@ final class CpuDashboardPanel extends JPanel {
 
     private void finish(Exception failure, String success) {
         worker = null;
+        writing = false;
         if (stopping || failure instanceof InterruptedException) {
             status.setText("CPU run cancelled.");
         } else if (failure != null) {
@@ -181,15 +192,36 @@ final class CpuDashboardPanel extends JPanel {
     private void setRunning(boolean active) {
         run.setEnabled(!active);
         benchmark.setEnabled(!active);
-        cancel.setEnabled(active && !stopping);
+        cancel.setEnabled(active && !stopping && !writing);
+        export.setEnabled(!active && latestBenchmark != null);
         for (var input : java.util.List.of(computers, steps, mode, topology, defence, benchmarkWorkers, warmups, trials)) {
             input.setEnabled(!active);
         }
         updateWorkers();
     }
 
+    private void chooseExport() {
+        var chooser = new JFileChooser(Path.of("out").toFile());
+        chooser.setSelectedFile(Path.of("out", "cpu-benchmark.csv").toFile());
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            exportBenchmark(chooser.getSelectedFile().toPath());
+        }
+    }
+
+    void exportBenchmark(Path destination) {
+        if (worker != null || latestBenchmark == null) {
+            return;
+        }
+        writing = true;
+        stopping = false;
+        worker = CpuBackgroundExecution.export(destination, latestBenchmark,
+                outcome -> finish(outcome.failure(), "CPU benchmark CSV exported."));
+        status.setText("Writing CPU benchmark CSV...");
+        setRunning(true);
+    }
+
     private void cancel() {
-        if (worker != null && !stopping) {
+        if (worker != null && !stopping && !writing) {
             stopping = true;
             cancel.setEnabled(false);
             status.setText("Cancelling CPU run...");
