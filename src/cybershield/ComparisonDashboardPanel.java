@@ -44,6 +44,9 @@ final class ComparisonDashboardPanel extends JPanel {
         super(new BorderLayout(8, 8));
         this.distributed = distributed;
         this.historySink = historySink;
+        for (var input : java.util.List.of(computers, steps, repetitions, workers)) {
+            IntegerInputs.preserveUncommittedText(input);
+        }
         JPanel workload = new JPanel(new GridLayout(0, 6, 8, 4));
         field(workload, "Topology", topology);
         field(workload, "Computers", computers);
@@ -70,16 +73,19 @@ final class ComparisonDashboardPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(compare);
         actions.add(cancel);
-        actions.add(status);
-        add(actions, BorderLayout.SOUTH);
+        status.getAccessibleContext().setAccessibleName("Comparison execution status");
+        JPanel footer = new JPanel(new BorderLayout(4, 4));
+        footer.add(actions, BorderLayout.NORTH);
+        footer.add(status, BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
         cancel.setEnabled(false);
         compare.addActionListener(event -> start());
         cancel.addActionListener(event -> cancelRun());
         topology.addActionListener(event -> updateModes());
-        computers.addChangeListener(event -> updateModes());
+        computers.addChangeListener(event -> updateComputerLimit());
         steps.addChangeListener(event -> updateModes());
         repetitions.addChangeListener(event -> updateModes());
-        updateModes();
+        updateComputerLimit();
     }
 
     private void addCharts(ComparisonChart.Metric metric) {
@@ -103,6 +109,15 @@ final class ComparisonDashboardPanel extends JPanel {
         panel.add(input);
     }
 
+    private void updateComputerLimit() {
+        int limit = CpuWorkload.maximumWorkers((int) computers.getValue());
+        if ((int) workers.getValue() > limit) {
+            workers.setValue(limit);
+        }
+        ((SpinnerNumberModel) workers.getModel()).setMaximum(limit);
+        updateModes();
+    }
+
     private void updateModes() {
         modes.updateAvailability(new ComparisonWorkload((CpuWorkload.Topology) topology.getSelectedItem(),
                 (int) computers.getValue(), (int) steps.getValue(), (int) repetitions.getValue()));
@@ -115,7 +130,7 @@ final class ComparisonDashboardPanel extends JPanel {
         var workload = new ComparisonWorkload((CpuWorkload.Topology) topology.getSelectedItem(),
                 (int) computers.getValue(), (int) steps.getValue(), (int) repetitions.getValue());
         var selected = modes.selectedModes();
-        return new ComparisonRequest(workload, selected, Math.min((int) workers.getValue(), CpuWorkload.maximumWorkers(workload.computers())),
+        return new ComparisonRequest(workload, selected, (int) workers.getValue(),
                 (int) cudaBlock.getSelectedItem(), selected.contains(ComparisonMode.TCP_WORKERS) ? distributed.selectedConfiguration() : null,
                 distributed.managesLocalWorkers(), selected.contains(ComparisonMode.MPI_RANKS) ? distributed.selectedMpiConfiguration() : null);
     }

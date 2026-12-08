@@ -59,6 +59,7 @@ final class DistributedDashboardPanel extends JPanel {
         for (int index = 0; index < DistributedConfiguration.WORKER_COUNT; index++) {
             JTextField host = new JTextField("127.0.0.1", 20);
             JSpinner port = new JSpinner(new SpinnerNumberModel(5001 + index, 1, 65535, 1));
+            IntegerInputs.preserveUncommittedText(port);
             hosts.add(host);
             ports.add(port);
             JLabel label = new JLabel("Worker " + (index + 1) + " host");
@@ -68,6 +69,9 @@ final class DistributedDashboardPanel extends JPanel {
             port.getAccessibleContext().setAccessibleName("Worker " + (index + 1) + " port");
             addField(label, host, index + 1, 0);
             addField(portLabel, port, index + 1, 2);
+        }
+        for (var input : List.of(connectTimeout, readTimeout, ranks)) {
+            IntegerInputs.preserveUncommittedText(input);
         }
         addField(new JLabel("Connection timeout (ms)"), connectTimeout, 4, 0);
         addField(new JLabel("Read timeout (ms)"), readTimeout, 4, 2);
@@ -79,13 +83,13 @@ final class DistributedDashboardPanel extends JPanel {
         addField(new JLabel("MPI ranks"), ranks, 6, 0);
         add(configuration, BorderLayout.NORTH);
         status.getAccessibleContext().setAccessibleName("Distributed execution status");
-        JPanel actions = new JPanel();
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
         actions.add(run);
         actions.add(runMpi);
         actions.add(cancel);
-        actions.add(status);
         JPanel footer = new JPanel(new BorderLayout());
         footer.add(actions, BorderLayout.NORTH);
+        footer.add(status, BorderLayout.CENTER);
         timing.setToolTipText("Process time includes startup, verification and communication. Separate communication time is unavailable.");
         footer.add(timing, BorderLayout.SOUTH);
         add(footer, BorderLayout.SOUTH);

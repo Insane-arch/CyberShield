@@ -34,12 +34,28 @@ public final class LocalApplicationChecks {
         }
         missingDependencies();
         responsiveComparison();
+        accessibleInputs();
         window();
         history();
         if (args.length > 0) {
             distributed(Path.of(args[0]));
         }
         System.out.println("Local desktop checks passed.");
+    }
+
+    private static void accessibleInputs() throws Exception {
+        onEdt(() -> {
+            var comparison = new ComparisonDashboardPanel(new DistributedDashboardPanel());
+            var computers = find(comparison, JSpinner.class, spinner -> "Computers".equals(spinner.getAccessibleContext().getAccessibleName()));
+            var workers = find(comparison, JSpinner.class, spinner -> "CPU workers".equals(spinner.getAccessibleContext().getAccessibleName()));
+            computers.setValue(3);
+            require((int) workers.getValue() == 3, "Worker bounds update when the network shrinks");
+            ((JSpinner.DefaultEditor) computers.getEditor()).getTextField().setText("invalid");
+            button(comparison, "Run comparison").doClick(0);
+            var status = find(comparison, JLabel.class, label -> "Comparison execution status".equals(label.getAccessibleContext().getAccessibleName()));
+            require(status.getText().equals("Check the comparison settings."), "Invalid typed input is reported in the accessible status");
+            return null;
+        });
     }
 
     private static void responsiveComparison() throws Exception {

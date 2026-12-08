@@ -49,11 +49,13 @@ final class RunHistoryPanel extends JPanel {
         this.store = store;
         JLabel workspaceLabel = new JLabel("Workspace");
         workspaceLabel.setLabelFor(workspace);
+        workspaceLabel.setDisplayedMnemonic(java.awt.event.KeyEvent.VK_W);
         workspace.getAccessibleContext().setAccessibleName("Filter by workspace");
         filters.add(workspaceLabel);
         filters.add(workspace);
         JLabel searchLabel = new JLabel("Search runs");
         searchLabel.setLabelFor(search);
+        searchLabel.setDisplayedMnemonic(java.awt.event.KeyEvent.VK_S);
         search.getAccessibleContext().setAccessibleName(searchLabel.getText());
         filters.add(searchLabel);
         filters.add(search);
@@ -74,8 +76,11 @@ final class RunHistoryPanel extends JPanel {
         actions.add(remove);
         actions.add(export);
         actions.add(report);
-        actions.add(status);
-        add(actions, BorderLayout.SOUTH);
+        status.getAccessibleContext().setAccessibleName("History operation status");
+        JPanel footer = new JPanel(new BorderLayout(4, 4));
+        footer.add(actions, BorderLayout.NORTH);
+        footer.add(status, BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
         updateActions();
         reload.addActionListener(event -> requestReload());
         remove.addActionListener(event -> deleteSelected());
