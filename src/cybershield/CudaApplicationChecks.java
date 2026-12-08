@@ -27,7 +27,7 @@ public final class CudaApplicationChecks {
         if (args.length == 0 || args[0].equals("config")) {
             checkWorkloadConsistency();
         }
-        if (args.length == 0 || args[0].equals("benchmark")) {
+        if (args.length == 1 && args[0].equals("benchmark")) {
             checkBenchmarkWorkspace(false);
         }
         if (args.length == 0 || args[0].equals("csv")) {

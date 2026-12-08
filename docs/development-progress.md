@@ -89,7 +89,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 249 | Configuration and result consistency tests | COMPLETED | `3a0fd1d` | 251 | Three workloads verified zero/partial/full propagation and launch-block boundaries |
 | 250 | Benchmark execution integration | COMPLETED | `8efb62a` | 252 | A Swing benchmark produced both exports in a temporary workspace and restored the simulation controls |
 | 251 | CSV import integration | COMPLETED | `6224eca` | 253 | Both native benchmark exports were loaded into the correct Swing tables with workload metadata |
-| 252–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 252 | Error handling integration | COMPLETED | `a69dd22` | 254 | Swing rejected malformed typed input, explained a missing executable, restored Run and kept results empty |
+| 253–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 Phases 4–11 are complete.
@@ -98,4 +99,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 252, error handling integration.
+Next: milestone 253, complete CUDA application workflow verification.
