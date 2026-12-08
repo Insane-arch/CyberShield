@@ -2,6 +2,7 @@ package cybershield;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
@@ -12,6 +13,7 @@ public final class CpuExecutionChecks {
     public static void main(String[] args) throws Exception {
         checkCpuStates();
         checkInterruptedWorker();
+        checkBenchmarkMetrics();
         System.out.println("CPU execution checks passed.");
     }
 
@@ -59,6 +61,25 @@ public final class CpuExecutionChecks {
         var next = new CpuExecutionService().run(new CpuWorkload(CpuWorkload.Topology.CHAIN, 7, 2,
                 CpuWorkload.Defence.NONE, 2), CpuExecutionResult.Mode.POOLED);
         require(next.compromisedCount() == 3, "pooled execution recovers after interruption");
+    }
+
+    private static void checkBenchmarkMetrics() throws Exception {
+        var workload = new CpuWorkload(CpuWorkload.Topology.CHAIN, 17, 6, CpuWorkload.Defence.NONE, 3);
+        var plan = new CpuBenchmarkPlan(workload, new CpuBenchmarkConfig(List.of(1, 3), 1, 2));
+        var result = new CpuBenchmarkService().run(plan);
+        require(result.rows().stream().allMatch(row -> row.medianNanos() > 0
+                && row.series().elapsedNanos().size() == 2 && row.speedup().isPresent()), "measured CPU benchmark");
+        var zero = new CpuBenchmarkResult(plan, List.of(
+                new CpuTimingSeries(CpuTimingSeries.Kind.STEP, "Sequential", 1, List.of(0L, 0L)),
+                new CpuTimingSeries(CpuTimingSeries.Kind.STEP, "Pooled data parallel", 3, List.of(0L, 0L))));
+        require(zero.rows().stream().allMatch(row -> row.speedup().isEmpty() && row.efficiencyPercent().isEmpty()),
+                "zero-time inputs keep speedup and efficiency unavailable");
+
+        var archived = CsvReader.read(Path.of("docs/benchmarks/cpu-parallelism-local.csv"));
+        require(archived.size() == 61 && archived.stream().allMatch(row -> row.size() == 13),
+                "archived benchmark includes 60 trials and complete metrics");
+        require(archived.stream().skip(1).map(row -> row.get(0)).distinct().count() == 2,
+                "archive records both measurement families");
     }
 
     private static void require(boolean valid, String message) {
