@@ -15,7 +15,7 @@ final class DistributedCoordinatorService {
 
     private final NativeProcessExecutor processes = new NativeProcessExecutor();
 
-    NativeProcessResult executeWithLoopbackWorkers(DistributedConfiguration config, Consumer<String> output)
+    DistributedResult executeWithLoopbackWorkers(DistributedConfiguration config, Consumer<String> output)
             throws IOException, InterruptedException {
         var workers = Executors.newVirtualThreadPerTaskExecutor();
         try {
@@ -44,7 +44,7 @@ final class DistributedCoordinatorService {
                 }));
             }
             CompletableFuture.allOf(ready.toArray(CompletableFuture[]::new)).get(10, TimeUnit.SECONDS);
-            NativeProcessResult result = execute(config, output);
+            DistributedResult result = execute(config, output);
             for (var worker : completed) {
                 worker.get(5, TimeUnit.SECONDS);
             }
@@ -59,7 +59,7 @@ final class DistributedCoordinatorService {
         }
     }
 
-    NativeProcessResult execute(DistributedConfiguration config, Consumer<String> output)
+    DistributedResult execute(DistributedConfiguration config, Consumer<String> output)
             throws IOException, InterruptedException {
         var command = new ArrayList<>(DistributedPrograms.javaCommand(config.classes(), DistributedPrograms.COORDINATOR));
         command.add(1, "-Dcybershield.connectTimeoutMs=" + config.connectMillis());
@@ -68,6 +68,26 @@ final class DistributedCoordinatorService {
             command.add(endpoint.host());
             command.add(Integer.toString(endpoint.port()));
         }
-        return processes.executeChecked(command, config.classes(), config.timeout(), output);
+        return parse(processes.executeChecked(command, config.classes(), config.timeout(), output), config);
+    }
+
+    static DistributedResult parse(NativeProcessResult output, DistributedConfiguration config) throws IOException {
+        String[] scenarios = {"No defence", "Isolate Computer 1", "Protect Computer 51"};
+        var defences = CpuWorkload.Defence.values();
+        int[] expected = {100, 1, 50};
+        var tasks = new ArrayList<DistributedResult.Task>();
+        for (int index = 0; index < scenarios.length; index++) {
+            var endpoint = config.endpoints().get(index);
+            var row = java.util.regex.Pattern.compile("^\\s*" + java.util.regex.Pattern.quote(scenarios[index])
+                    + "\\s+" + java.util.regex.Pattern.quote(endpoint.label()) + "\\s+(\\d+)\\s+(\\d+)\\s+YES\\s*$",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+            var rows = output.getOutputLines().stream().map(row::matcher).filter(java.util.regex.Matcher::matches).toList();
+            if (rows.size() != 1 || !rows.getFirst().group(1).equals(Integer.toString(expected[index]))
+                    || !rows.getFirst().group(2).equals(Integer.toString(expected[index]))) {
+                throw new IOException("Missing or unverified coordinator result for " + endpoint.label() + ".");
+            }
+            tasks.add(new DistributedResult.Task(index + 1, endpoint.label(), defences[index], expected[index], expected[index]));
+        }
+        return new DistributedResult(COMPUTERS, STEPS, output.getDuration(), tasks);
     }
 }

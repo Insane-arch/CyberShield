@@ -97,12 +97,9 @@ final class DistributedDashboardPanel extends JPanel {
             try {
                 var coordinator = new DistributedCoordinatorService();
                 java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
-                if (manageWorkers) {
-                    coordinator.executeWithLoopbackWorkers(selected, stream);
-                } else {
-                    coordinator.execute(selected, stream);
-                }
-                message = "Coordinator completed.";
+                DistributedResult result = manageWorkers ? coordinator.executeWithLoopbackWorkers(selected, stream)
+                        : coordinator.execute(selected, stream);
+                message = result.tasks().size() + " worker results match the local reference.";
             } catch (InterruptedException failure) {
                 message = "Distributed run cancelled.";
                 Thread.currentThread().interrupt();
