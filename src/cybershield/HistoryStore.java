@@ -84,6 +84,10 @@ final class HistoryStore {
         return new Load(records, problems);
     }
 
+    synchronized boolean delete(UUID id) throws IOException {
+        return Files.deleteIfExists(file(id));
+    }
+
     private Path file(UUID id) {
         return directory.resolve(id.toString() + EXTENSION);
     }
