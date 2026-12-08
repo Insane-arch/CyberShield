@@ -21,6 +21,7 @@ final class CudaResultsPanel extends JPanel {
     private final JProgressBar coverage = new JProgressBar();
     private final JPanel diagramView = new JPanel(new BorderLayout());
     private final JLabel chainSummary = new JLabel("Select a result to view the final chain.", SwingConstants.CENTER);
+    private final JLabel workloadSummary = new JLabel("Run a CUDA comparison to see results.");
     private CudaSimulationConfig configuration;
 
     CudaResultsPanel() {
@@ -39,6 +40,7 @@ final class CudaResultsPanel extends JPanel {
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, diagramView);
         split.setResizeWeight(0.25);
         split.setDividerLocation(140);
+        add(workloadSummary, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
     }
 
@@ -46,6 +48,17 @@ final class CudaResultsPanel extends JPanel {
         configuration = view.configuration();
         model.rows = view.rows();
         model.fireTableDataChanged();
+        workloadSummary.setText(configuration.computers() + " computers · " + configuration.steps()
+                + " steps · " + configuration.blockSize() + " threads per block");
+        table.setRowSelectionInterval(0, 0);
+        updateDiagram();
+    }
+
+    void clearResult() {
+        configuration = null;
+        model.rows = List.of();
+        model.fireTableDataChanged();
+        workloadSummary.setText("Run a CUDA comparison to see results.");
         updateDiagram();
     }
 

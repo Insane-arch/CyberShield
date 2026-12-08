@@ -109,10 +109,14 @@ final class CudaSimulationPanel extends JPanel {
             }
             var config = configuration();
             output.setText("");
+            results.clearResult();
             views.setSelectedIndex(0);
             controller.start(config, output::append, (result, failure) -> {
                 if (result != null) {
                     results.showResult(CudaResultPresentation.from(result));
+                    if (views.getSelectedIndex() == 0) {
+                        views.setSelectedComponent(results);
+                    }
                 }
                 progress.setIndeterminate(false);
                 progress.setVisible(false);
