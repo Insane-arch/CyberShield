@@ -292,7 +292,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 453 | Actual locally available performance comparison | COMPLETED | `6153969` | 453 | Archived 27 observations from three complete matched runs on the i7-12700H and RTX 3060, with loopback TCP and local MPJ |
 | 454 | Technical Markdown documentation | COMPLETED | `56e025d` | 454 | Checked all documented labels and verification entry points and derived every median from the measured CSV |
 | 455 | Simulation history model | COMPLETED | `5589cdc` | 455 | Compiled bounded simulation counts, optional step fields and immutable result rows |
-| 456–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 456 | Benchmark history model | COMPLETED | `38a9301` | 456 | Compiled optional trial, timing, efficiency and verification fields with validated measured values |
+| 457–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–27 are complete. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -305,4 +306,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 456, benchmark history model.
+Next: milestone 457, execution metadata.
