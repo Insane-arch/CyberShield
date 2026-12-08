@@ -154,7 +154,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 314 | Boundary-condition verification | COMPLETED | `8b3b35e` | 317 | Regular CUDA build passed five valid workloads and rejected three invalid boundary cases |
 | 315 | Repeated baseline measurements | COMPLETED | `ebb9b0b` | 318 | Rebuilt matching SHA-256 baseline from verified source and archived 112 passed scenario profiles |
 | 316 | Repeated optimized measurements | COMPLETED | `a61fffd` | 319 | Captured 112 verified optimized scenario profiles using the same 4 workloads, 2 warm-ups and 7 trials as baseline |
-| 317–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 317 | Transfer timing analysis | COMPLETED | `f30b8bf` | 320 | Validated comparable workload and trial identities, then reported both transfer medians for all four workloads |
+| 318–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -165,4 +166,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 317, transfer timing analysis.
+Next: milestone 318, overall timing analysis.

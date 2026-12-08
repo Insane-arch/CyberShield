@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $culture = [Globalization.CultureInfo]::InvariantCulture
-$metrics = @('UploadMs', 'DownloadMs')
+$metrics = @('AllocationMs', 'UploadMs', 'DownloadMs', 'ReleaseMs', 'PropagationMs', 'GpuTotalMs')
 
 function Read-Profile {
     param([string] $Path)

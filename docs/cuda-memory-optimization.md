@@ -55,6 +55,21 @@ The repeated comparison used two warm-ups and seven measured trials for each of 
 | 1000 | 999 | Upload | 1.440400 | 0.204400 | 85.81% |
 | 1000 | 999 | Download | 0.214600 | 0.208700 | 2.75% |
 
+## Overall timing
+
+| Computers | Steps | Interval | Baseline median (ms) | Optimized median (ms) | Reduction |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 129 | 0 | Propagation | 0.000000 | 0.000000 | Unavailable |
+| 129 | 0 | GPU total | 1.865900 | 0.675300 | 63.81% |
+| 129 | 128 | Propagation | 6.297600 | 5.624576 | 10.69% |
+| 129 | 128 | GPU total | 8.559700 | 6.611800 | 22.76% |
+| 1000 | 0 | Propagation | 0.000000 | 0.000000 | Unavailable |
+| 1000 | 0 | GPU total | 1.858600 | 0.748700 | 59.72% |
+| 1000 | 999 | Propagation | 50.001664 | 46.750784 | 6.50% |
+| 1000 | 999 | GPU total | 53.631900 | 48.617500 | 9.35% |
+
+GPU total includes allocation, transfers, propagation and release. Propagation is the CUDA event interval, so zero-step runs report zero and their relative propagation reduction is undefined. The shared allocation and release are charged to the first and last scenarios respectively. Each whole-trial sum includes both costs.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
