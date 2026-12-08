@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S10 are verified locally. Next is S11 scalability and repeatable worker/rank sweeps.
+- S1 through S10 are verified locally. Current work is S11 scalability verification.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -106,6 +106,7 @@
 | 375–384, 386–388 | Configurable workload, endpoint validation and resource limits | PREVIOUSLY SATISFIED | `e708b72`, `f13e5b0`, `52753a5`, `14dc203`, `fb47dbd` | The scheduler limits each worker to one active request. Workload and endpoint counts are validated, workers reuse processes between sessions, and attempt timings and cancellation expose connection costs and cleanup |
 | 385 | Combine several dynamic tasks per connection | PENDING | — | The legacy fixed coordinator supports multi-task sessions. Dynamic scheduling uses one request per connection for worker-level reassignment and cancellation |
 | 389, 391–396 | TCP worker and workload sweeps, strong and weak scaling, and CSV summaries | COMPLETED | `b90deda` | Strong sweeps used one, two and four workers for two workloads. A weak sweep increased tasks with the worker count. All eight cases verified locally. Pushed at 165 reachable commits, 140 Sultan author-email matches |
+| 390 | MPI rank-count benchmark sweep | COMPLETED | `2181498` | The one-, three- and five-rank runs verified 12 tasks in every run and exported six measured rows each. Pushed at 166 reachable commits, 141 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
