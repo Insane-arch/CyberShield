@@ -81,6 +81,15 @@ GPU total includes allocation, transfers, propagation and release. Propagation i
 
 The seven measurements per configuration describe variation in this session. Baseline and optimized phases ran in separate batches, so device clocks and host load may contribute to the ranges.
 
+## Native memory verification
+
+```powershell
+.\scripts\check-cuda-memory.ps1
+.\scripts\check-cuda-memory.ps1 -NativeRegression
+```
+
+The first command exercises the shared-buffer lifecycle with isolated builds. The second also runs the full native build and propagation regression from a temporary copy of the sources and scripts. The checkout's existing native binaries stay available for the original application and historical benchmarks.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.

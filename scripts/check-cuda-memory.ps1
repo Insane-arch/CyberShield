@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string] $Architecture = 'sm_86')
+param([string] $Architecture = 'sm_86', [switch] $NativeRegression)
 
 $ErrorActionPreference = 'Stop'
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
@@ -31,5 +31,32 @@ try {
 } finally {
     if (Test-Path -LiteralPath $profile -PathType Leaf) {
         Remove-Item -LiteralPath $profile
+    }
+}
+
+if ($NativeRegression) {
+    $root = Split-Path -Parent $PSScriptRoot
+    $fixture = Join-Path $tempRoot ('CyberShield-native-regression-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $fixture | Out-Null
+    try {
+        Copy-Item -LiteralPath @((Join-Path $root 'cuda'), (Join-Path $root 'scripts')) -Destination $fixture -Recurse
+        Push-Location -LiteralPath $fixture
+        try {
+            & '.\scripts\build-cuda.cmd' $Architecture
+            if ($LASTEXITCODE -ne 0) {
+                throw 'The full native CUDA build and regression suite failed.'
+            }
+            & '.\scripts\check-cuda-propagation.ps1'
+            if ($LASTEXITCODE -ne 0) {
+                throw 'The optimized containment propagation checks failed.'
+            }
+        } finally {
+            Pop-Location
+        }
+    } finally {
+        $resolved = (Resolve-Path -LiteralPath $fixture).ProviderPath
+        if ($resolved -eq $fixture -and [IO.Path]::GetDirectoryName($resolved) -eq $tempRoot.TrimEnd('\', '/')) {
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+        }
     }
 }
