@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 public final class DistributedBatchChecks {
     private static final DistributedBatch.Options OPTIONS = new DistributedBatch.Options(1000, 2000, 1);
@@ -46,6 +47,26 @@ public final class DistributedBatchChecks {
         expectInvalid(() -> new DistributedBatch.Task(3, 1001, 0), "above maximum steps");
         expectInvalid(() -> new DistributedBatch.Task(3, 0, -1), "below minimum scenario");
         expectInvalid(() -> new DistributedBatch.Task(3, 0, 3), "above maximum scenario");
+    }
+
+    private static void testEndpointValidation() {
+        InetAddress address = InetAddress.getLoopbackAddress();
+        InetSocketAddress first = new InetSocketAddress(address, 1);
+        InetSocketAddress last = new InetSocketAddress(address, 65535);
+        new DistributedBatch.Request(List.of(), List.of(first, last), OPTIONS);
+        expectInvalid(() -> new DistributedBatch.Request(List.of(), List.of(), OPTIONS), "no endpoints");
+        expectInvalid(() -> new DistributedBatch.Request(List.of(), List.of(first, first), OPTIONS),
+                "duplicate endpoints");
+        var unresolved = InetSocketAddress.createUnresolved("worker.invalid", 5000);
+        expectInvalid(() -> new DistributedBatch.Request(List.of(), List.of(unresolved), OPTIONS),
+                "unresolved endpoint");
+        var zeroPort = new InetSocketAddress(address, 0);
+        expectInvalid(() -> new DistributedBatch.Request(List.of(), List.of(zeroPort), OPTIONS), "port zero");
+
+        var endpoints = IntStream.rangeClosed(1, 65)
+                .mapToObj(port -> new InetSocketAddress(address, port)).toList();
+        new DistributedBatch.Request(List.of(), endpoints.subList(0, 64), OPTIONS);
+        expectInvalid(() -> new DistributedBatch.Request(List.of(), endpoints, OPTIONS), "above endpoint limit");
     }
 
     private static final class Worker implements AutoCloseable {
@@ -195,6 +216,8 @@ public final class DistributedBatchChecks {
     public static void main(String[] args) throws Exception {
         testConfiguration();
         System.out.println("PASS: Execution options and task configuration bounds");
+        testEndpointValidation();
+        System.out.println("PASS: Resolved worker endpoint validation and limits");
         List<DistributedBatch.Task> tasks = List.of(new DistributedBatch.Task(100, 99, 0),
                 new DistributedBatch.Task(3, 0, 1), new DistributedBatch.Task(5, 10, 2),
                 new DistributedBatch.Task(1000, 0, 0));

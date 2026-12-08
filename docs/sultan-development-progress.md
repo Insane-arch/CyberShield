@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- Current work is S1 phase 3. The next milestone is 118. Later features remain subject to reconciliation against the [roadmap](sultan-development-roadmap.md).
+- Current work is S1 phase 3. The next milestone is 119. Later features remain subject to reconciliation against the [roadmap](sultan-development-roadmap.md).
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -23,6 +23,7 @@
 | 111, 120 | Sequential reference adapter and targeted verification | COMPLETED | `b85a601` | Fresh compilation and a check of known totals across four chain workloads. Pushed at 110 reachable commits, 85 Sultan author-email matches |
 | 112–115 | Chain scenario, workload model and bounds, and expected result | PREVIOUSLY SATISFIED | `c6a5b18` | Task records represent the scenario and apply size, step and scenario bounds. The coordinator validates known chain totals |
 | 116–117 | Local/remote comparison and consistency checks | PREVIOUSLY SATISFIED | `c6a5b18` | Batch regression checks known ordered totals and rejects incorrect in-range responses. The fixed coordinator also compares each worker result with its local reference |
+| 118 | Execution and workload configuration regressions | COMPLETED | `eadb9d6` | Task, timeout and retry boundaries passed. Pushed at 111 reachable commits, 86 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
