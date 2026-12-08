@@ -36,7 +36,7 @@ The verified local copies of both CUDA executables are under `out`. To generate 
 ```powershell
 cmd.exe /c scripts\build-cuda.cmd sm_86
 if ($LASTEXITCODE -ne 0) { throw 'CUDA containment build failed.' }
-cmd.exe /c scripts\build-cuda-device-info.cmd sm_86
+cmd.exe /c scripts\build-cuda-device-info.cmd
 if ($LASTEXITCODE -ne 0) { throw 'CUDA device information build failed.' }
 ```
 
