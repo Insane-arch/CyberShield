@@ -59,9 +59,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 219 | Benchmark integration tests | COMPLETED | `60bbb90` | 220 | RTX 3060 benchmark passed one warm-up, two measured trials, dual CSV validation and overwrite protection |
 | 220 | CSV reader | COMPLETED | `90f0dd9` | 221 | Verified BOM, escapes, embedded CRLF, trailing empty fields and malformed quotes |
 | 221 | Benchmark trial data model | COMPLETED | `50cd510` | 222 | Checked workload identity and rejection of contradictory GPU timings |
-| 222–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 222 | Trial CSV schema validation | COMPLETED | `38a8ed2` | 223 | Imported two real measured trials and rejected a duplicate native row |
+| 223–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 222, trial CSV schema validation.
+Next: milestone 223, trial results table.

@@ -14,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingWorker;
@@ -25,6 +26,8 @@ final class CudaBenchmarkPanel extends JPanel {
             1, CudaBenchmarkConfig.MAX_TRIALS, 1));
     private final JButton run = new JButton("Run benchmark");
     private final JTextArea output = new JTextArea();
+    private final JTabbedPane views = new JTabbedPane();
+    private final CudaTrialPanel trialPanel = new CudaTrialPanel();
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
     private final ProjectPaths paths;
@@ -53,7 +56,9 @@ final class CudaBenchmarkPanel extends JPanel {
         add(controls, BorderLayout.NORTH);
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("CUDA benchmark output");
-        add(new JScrollPane(output), BorderLayout.CENTER);
+        views.addTab("Run output", new JScrollPane(output));
+        views.addTab("Measured trials", trialPanel);
+        add(views, BorderLayout.CENTER);
         status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
         var footer = new JPanel(new BorderLayout(8, 0));
         progressBar.setVisible(false);
@@ -83,6 +88,7 @@ final class CudaBenchmarkPanel extends JPanel {
                     (int) warmups.getValue(), (int) trials.getValue(),
                     Optional.of(trialCsv), Optional.of(summaryCsv));
             output.setText("");
+            views.setSelectedIndex(0);
             status.setText("Benchmarking " + config.computers() + " computers for " + config.steps() + " steps...");
             var progress = new CudaBenchmarkProgress(config);
             progressBar.setMaximum(config.totalExecutions());
