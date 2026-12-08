@@ -40,6 +40,7 @@ final class CudaSimulationPanel extends JPanel {
     private final CudaResultsPanel results = new CudaResultsPanel();
     private final CudaPerformancePanel performance = new CudaPerformancePanel();
     private final CudaBenchmarkPanel benchmarks;
+    private final CudaDiagnosticsPanel diagnostics;
 
     private void updateSteps() {
         boolean automatic = automaticSteps.isSelected();
@@ -64,6 +65,7 @@ final class CudaSimulationPanel extends JPanel {
         controller = new CudaExecutionController(new CudaSimulationService(paths));
         benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
                 benchmarking -> updateControls(!benchmarking));
+        diagnostics = new CudaDiagnosticsPanel(paths, checking -> updateControls(!checking));
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         controls.add(computerLabel);
@@ -98,6 +100,7 @@ final class CudaSimulationPanel extends JPanel {
         views.addTab("Performance", performance);
         views.addTab("Benchmarks", benchmarks);
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
+        views.addTab("Diagnostics", diagnostics);
         add(views, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.add(status, BorderLayout.CENTER);
@@ -173,6 +176,7 @@ final class CudaSimulationPanel extends JPanel {
         run.setEnabled(ready);
         cancel.setEnabled(controller.state() == CudaExecutionController.State.RUNNING);
         benchmarks.setAvailable(ready);
+        diagnostics.setAvailable(ready);
     }
 
     @Override
