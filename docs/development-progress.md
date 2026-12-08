@@ -214,7 +214,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 374 | Execution mode selection | COMPLETED | `256a9cd` | 374 | Verified the Swing selector exposes sequential, per-step and pooled data parallel engines |
 | 375 | Worker controls | COMPLETED | `9671f8a` | 375 | Verified sequential mode disables the simulation worker selector and benchmark worker counts remain independently configurable |
 | 376 | Simulation controls | COMPLETED | `a417999` | 376 | Verified topology, computer and step controls create a valid zero-step workload and reused shared numeric validation |
-| 377–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 377 | Run and cancel functionality | COMPLETED | `ad79ea6` | 377 | Verified Swing starts work off-thread, enables cancellation, and restores controls after the cancellation outcome |
+| 378–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -225,4 +226,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 377, run and cancel functionality.
+Next: milestone 378, result tables.

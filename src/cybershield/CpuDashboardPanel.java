@@ -8,10 +8,13 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTabbedPane;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.JTextField;
+import javax.swing.table.DefaultTableModel;
 
 final class CpuDashboardPanel extends JPanel {
     private final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
@@ -30,6 +33,12 @@ final class CpuDashboardPanel extends JPanel {
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CpuBenchmarkConfig.MAX_WARMUPS, 1));
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CpuBenchmarkConfig.MAX_TRIALS, 1));
     private final JTabbedPane views = new JTabbedPane();
+    private final DefaultTableModel history = readOnly(new String[]{"Step", "New compromises", "Compromised", "Healthy"},
+            new Class<?>[]{Integer.class, Integer.class, Integer.class, Integer.class});
+    private final DefaultTableModel states = readOnly(new String[]{"Computer", "Compromised", "Isolated", "Protected"},
+            new Class<?>[]{Integer.class, Boolean.class, Boolean.class, Boolean.class});
+    private final JScrollPane historyView = table(history, "CPU simulation step history");
+    private final JScrollPane statesView = table(states, "CPU simulation final states");
     private final JLabel status = new JLabel("CPU execution workspace");
 
     private Thread worker;
@@ -77,8 +86,37 @@ final class CpuDashboardPanel extends JPanel {
         cancel.addActionListener(event -> cancel());
         cancel.setEnabled(false);
         add(header, BorderLayout.NORTH);
+        views.addTab("Simulation steps", historyView);
+        views.addTab("Final states", statesView);
         add(views, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+    }
+
+    private static DefaultTableModel readOnly(String[] columns, Class<?>[] types) {
+        return new DefaultTableModel(columns, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) { return types[column]; }
+        };
+    }
+
+    private static JScrollPane table(DefaultTableModel model, String name) {
+        var table = new JTable(model);
+        table.setAutoCreateRowSorter(true);
+        table.setFillsViewportHeight(true);
+        table.getAccessibleContext().setAccessibleName(name);
+        return new JScrollPane(table);
+    }
+
+    private void showSimulation(CpuExecutionResult result) {
+        history.setRowCount(0);
+        for (var step : result.history()) {
+            history.addRow(new Object[]{step.step(), step.newlyCompromised(), step.totalCompromised(), step.healthy()});
+        }
+        states.setRowCount(0);
+        for (var state : result.states()) {
+            states.addRow(new Object[]{state.id(), state.compromised(), state.isolated(), state.protectedNode()});
+        }
+        views.setSelectedComponent(historyView);
     }
 
     private void startSimulation() {
@@ -89,6 +127,7 @@ final class CpuDashboardPanel extends JPanel {
             worker = CpuBackgroundExecution.start(workload, selection, outcome -> {
                 if (outcome.failure() == null && !stopping) {
                     latestSimulation = outcome.result();
+                    showSimulation(latestSimulation);
                 }
                 finish(outcome.failure(), outcome.result() == null ? "" :
                         "CPU simulation finished with " + outcome.result().compromisedCount() + " compromised computers.");
