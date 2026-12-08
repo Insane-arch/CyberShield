@@ -62,6 +62,9 @@ try {
         Invoke-Verification "ExperimentArchiveChecks" {
             & $java -cp $coreClasspath cybershield.ExperimentArchiveChecks $core
         }
+        Invoke-Verification "DistributedBackendMatrixChecks" {
+            & $java -cp $coreClasspath cybershield.DistributedBackendMatrixChecks $core
+        }
         $mpjClasspath = @($testClasses, $core, (Join-Path $core "mpi"), (Join-Path $env:MPJ_HOME "lib\mpj.jar")) -join
             [IO.Path]::PathSeparator
         $mpjTests = @(Get-ChildItem -LiteralPath (Join-Path $workspace "tests\cybershieldmpi") -Filter "*.java" -File |

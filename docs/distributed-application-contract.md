@@ -65,3 +65,29 @@ The MPI benchmark excludes process startup, which is included in the separate
 
 The local TCP and MPJ integration tests verified the default application
 contracts. Physical integration belongs to the project members.
+
+## Advanced execution interfaces
+
+| Application operation | Interface | Progress and result |
+| --- | --- | --- |
+| Run one chain partitioned across MPJ ranks | `MpjGraphExecution.run(Configuration, onOutput)` | Reader-thread launcher output plus verified totals, rank metrics and elapsed process time |
+| Restart independent TCP tasks | `CheckpointedBatch.run(Request, Configuration, onProgress)` | Caller-thread callbacks with original task IDs and restored-result flags |
+| Inspect TCP scheduling | `BatchDiagnostics.run(Request, Scheduling, onResult)` | Existing terminal results plus a bounded event snapshot with worker filtering and CSV export |
+
+Use the graph configuration for rank count, computer count, scenario, step
+limit, exchange mode and optional convergence. The verified graph result
+includes one metric row per rank. Workload, boundary payloads and time in
+exchange calls have explicit fields. For socket tasks, select framed mode
+only for upgraded workers and keep the legacy constructor for existing
+worker deployments.
+
+The latest cross-backend test used an 11-node chain and eight steps.
+Sequential, both TCP modes, independent-task MPI and partitioned MPI agreed
+on totals of 9 for no defence, 1 for isolation and 5 for protection. A
+separate test interrupted an active MPI graph and verified that the child
+process exited. The read-only Hamza integration check also passed against
+Sultan's advanced build, including independent MPI at 1, 3, 5 and 12 ranks.
+
+See [graph configuration](mpj-graph-simulation.md),
+[checkpoint configuration](distributed-checkpoints.md) and
+[diagnostic integration](distributed-diagnostics.md).

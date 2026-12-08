@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public final class WorkerHealthIntegrationChecks {
-    private static void awaitHealth(InetSocketAddress endpoint, WorkerHealth.State expected) throws Exception {
+    static void awaitHealth(InetSocketAddress endpoint, WorkerHealth.State expected) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         WorkerHealth.Observation last;
         do {
@@ -25,7 +25,7 @@ public final class WorkerHealthIntegrationChecks {
         throw new AssertionError("Expected worker state " + expected + ", received " + last);
     }
 
-    private static Process startWorker(String java, InetSocketAddress simulation, InetSocketAddress health,
+    static Process startWorker(String java, InetSocketAddress simulation, InetSocketAddress health,
             int sessions, String allowedPeers) throws java.io.IOException {
         return new ProcessBuilder(java, "-Dcybershield.allowedPeers=" + allowedPeers,
                 "-cp", System.getProperty("java.class.path"), "cybershield.WorkerServer",
