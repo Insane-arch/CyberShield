@@ -147,7 +147,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 307 | Host-to-device transfer reduction | COMPLETED | `53f7877` | 309 | Verified one remaining upload and correct zero, partial and full propagation on small odd/even and boundary chains |
 | 308 | Device-to-host transfer reduction | COMPLETED | `a7a9686` | 310 | Verified byte-sized states retained full CPU and expected-state comparisons at zero, odd, and even iteration counts |
 | 309 | Memory access improvements | COMPLETED | `2cafb96` | 312 | Verified the single-store kernel on early, partial-block and full-propagation workloads |
-| 310–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 310 | Host buffer management | COMPLETED | `e427cce` | 313 | Verified reused initial and output host buffers across zero, partial and complete propagation |
+| 311–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -158,4 +159,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 310, host buffer management.
+Next: milestone 311, resource lifetime and error handling.

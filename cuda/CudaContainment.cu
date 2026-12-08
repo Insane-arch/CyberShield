@@ -16,7 +16,6 @@
 // Muhammad Hamza Naseer - 247121
 // Sultan Majeed - 247187
 
-using cybershield::cuda::checkCuda;
 using cybershield::cuda::calculateBlocks;
 using cybershield::cuda::isPowerOfTwo;
 
@@ -26,6 +25,13 @@ using DeviceState = unsigned char;
 constexpr int DEFAULT_BLOCK_SIZE = 128;
 constexpr int MIN_BLOCK_SIZE = 32;
 constexpr int MAX_BLOCK_SIZE = 1024;
+
+// CUDA failures unwind scenario resources before main reports the error.
+void requireCuda(cudaError_t result, const char* operation) {
+    if (result != cudaSuccess) {
+        throw std::runtime_error(std::string(operation) + ": " + cudaGetErrorString(result));
+    }
+}
 
 // Store performance measurements for each scenario.
 struct ScenarioTiming {
@@ -133,7 +139,7 @@ void validateBlockSize(
 
     cudaFuncAttributes attributes{};
 
-    checkCuda(
+    requireCuda(
         cudaFuncGetAttributes(&attributes, spreadOneStep),
         "Read kernel execution limits"
     );
@@ -189,6 +195,10 @@ struct DeviceBuffers {
     DeviceState* next = nullptr;
 
     DeviceBuffers() = default;
+    ~DeviceBuffers() {
+        if (current != nullptr) cudaFree(current);
+        if (next != nullptr) cudaFree(next);
+    }
     DeviceBuffers(const DeviceBuffers&) = delete;
     DeviceBuffers& operator=(const DeviceBuffers&) = delete;
 
@@ -196,15 +206,41 @@ struct DeviceBuffers {
         if (current != nullptr) {
             return;
         }
-        checkCuda(cudaMalloc(reinterpret_cast<void**>(&current), bytes), "Allocate current states");
-        checkCuda(cudaMalloc(reinterpret_cast<void**>(&next), bytes), "Allocate next states");
+        requireCuda(cudaMalloc(reinterpret_cast<void**>(&current), bytes), "Allocate current states");
+        requireCuda(cudaMalloc(reinterpret_cast<void**>(&next), bytes), "Allocate next states");
     }
 
     void release() {
-        checkCuda(cudaFree(current), "Free current states");
+        requireCuda(cudaFree(current), "Free current states");
         current = nullptr;
-        checkCuda(cudaFree(next), "Free next states");
+        requireCuda(cudaFree(next), "Free next states");
         next = nullptr;
+    }
+};
+
+struct PropagationEvents {
+    cudaEvent_t start{};
+    cudaEvent_t finish{};
+
+    PropagationEvents() = default;
+    PropagationEvents(const PropagationEvents&) = delete;
+    PropagationEvents& operator=(const PropagationEvents&) = delete;
+
+    ~PropagationEvents() {
+        if (start != nullptr) cudaEventDestroy(start);
+        if (finish != nullptr) cudaEventDestroy(finish);
+    }
+
+    void create() {
+        requireCuda(cudaEventCreate(&start), "Create propagation start event");
+        requireCuda(cudaEventCreate(&finish), "Create propagation finish event");
+    }
+
+    void release() {
+        requireCuda(cudaEventDestroy(start), "Destroy propagation start event");
+        start = nullptr;
+        requireCuda(cudaEventDestroy(finish), "Destroy propagation finish event");
+        finish = nullptr;
     }
 };
 
@@ -285,18 +321,8 @@ bool runScenario(
     );
 
     // Prepare GPU timing events before starting the total-time interval.
-    cudaEvent_t propagationStart{};
-    cudaEvent_t propagationFinish{};
-
-    checkCuda(
-        cudaEventCreate(&propagationStart),
-        "Create propagation start event"
-    );
-
-    checkCuda(
-        cudaEventCreate(&propagationFinish),
-        "Create propagation finish event"
-    );
+    PropagationEvents propagation;
+    propagation.create();
 
     // Begin end-to-end GPU measurement.
     auto gpuStart = Clock::now();
@@ -310,7 +336,7 @@ bool runScenario(
 #endif
 
     // Transfer input data to the GPU.
-    checkCuda(
+    requireCuda(
         cudaMemcpy(
             deviceCurrent,
             host.initial.data(),
@@ -333,8 +359,8 @@ bool runScenario(
     // Measure the GPU propagation interval.
     if (steps > 0) {
 
-        checkCuda(
-            cudaEventRecord(propagationStart),
+        requireCuda(
+            cudaEventRecord(propagation.start),
             "Record propagation start"
         );
     }
@@ -359,7 +385,7 @@ bool runScenario(
 
         // Detect kernel launch errors without blocking
         // the host until the kernel finishes.
-        checkCuda(
+        requireCuda(
             cudaGetLastError(),
             "Launch propagation kernel"
         );
@@ -378,26 +404,26 @@ bool runScenario(
     if (steps > 0) {
 
         // Record completion after all queued kernels.
-        checkCuda(
-            cudaEventRecord(propagationFinish),
+        requireCuda(
+            cudaEventRecord(propagation.finish),
             "Record propagation finish"
         );
 
         // Wait once for all preceding propagation kernels.
         // This also checks for asynchronous execution errors
         // reported by the CUDA runtime.
-        checkCuda(
-            cudaEventSynchronize(propagationFinish),
+        requireCuda(
+            cudaEventSynchronize(propagation.finish),
             "Synchronize propagation timing"
         );
 
         float propagationTime = 0.0f;
 
-        checkCuda(
+        requireCuda(
             cudaEventElapsedTime(
                 &propagationTime,
-                propagationStart,
-                propagationFinish
+                propagation.start,
+                propagation.finish
             ),
             "Calculate GPU propagation time"
         );
@@ -415,7 +441,7 @@ bool runScenario(
 #endif
 
     // Retrieve final GPU simulation states.
-    checkCuda(
+    requireCuda(
         cudaMemcpy(
             gpuResult.data(),
             deviceCurrent,
@@ -449,15 +475,7 @@ bool runScenario(
 #endif
 
     // Release timing events.
-    checkCuda(
-        cudaEventDestroy(propagationStart),
-        "Destroy propagation start event"
-    );
-
-    checkCuda(
-        cudaEventDestroy(propagationFinish),
-        "Destroy propagation finish event"
-    );
+    propagation.release();
 
     // Compare complete CPU and GPU state arrays.
     bool match = std::equal(cpuResult.begin(), cpuResult.end(), gpuResult.begin(), gpuResult.end());
@@ -657,12 +675,12 @@ int main(int argc, char* argv[]) {
 
         cudaDeviceProp properties{};
 
-        checkCuda(
+        requireCuda(
             cudaGetDevice(&device),
             "Read active GPU"
         );
 
-        checkCuda(
+        requireCuda(
             cudaGetDeviceProperties(&properties, device),
             "Read GPU properties"
         );
