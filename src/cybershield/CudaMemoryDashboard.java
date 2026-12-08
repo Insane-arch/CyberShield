@@ -115,10 +115,12 @@ final class CudaMemoryDashboard extends JPanel {
         this.comparisons = List.copyOf(comparisons);
         metrics.removeAllItems();
         for (var metric : CudaMemoryComparison.Metric.values()) {
-            if (metric != CudaMemoryComparison.Metric.TOTAL
-                    && comparisons.stream().anyMatch(item -> item.metric() == metric)) {
+            if (comparisons.stream().anyMatch(item -> item.metric() == metric)) {
                 metrics.addItem(metric);
             }
+        }
+        if (comparisons.stream().anyMatch(item -> item.metric() == CudaMemoryComparison.Metric.TOTAL)) {
+            metrics.setSelectedItem(CudaMemoryComparison.Metric.TOTAL);
         }
         status.setText(comparisons.size() + " verified memory comparisons.");
         status.setToolTipText(null);

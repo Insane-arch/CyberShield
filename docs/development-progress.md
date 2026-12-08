@@ -171,7 +171,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 331 | Optimization dashboard | COMPLETED | `69f9d47` | 334 | Verified nested Swing navigation and asynchronous comparison of the archived baseline and optimized profiles |
 | 332 | Baseline versus optimized timing chart | COMPLETED | `4b6557c` | 335 | Verified archived allocation medians populate four baseline/optimized chart rows |
 | 333 | GPU propagation comparison | COMPLETED | `a58bb5e` | 336 | Verified the archived propagation chart distinguishes zero-step and positive-step intervals |
-| 334–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 334 | Memory transfer comparison | COMPLETED | `a7060e8` | 337 | Verified available upload/download options and display of the measured download regression; missing metrics stayed out of the selector |
+| 335–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -182,4 +183,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 334, memory transfer comparison.
+Next: milestone 335, total execution comparison.
