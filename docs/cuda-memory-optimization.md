@@ -34,6 +34,10 @@ Across the original 129-computer zero-step scenarios, mean allocation took 0.154
 
 The reuse design charges allocation to the first scenario and release to the last. The combined GPU total therefore measures the whole sequence's allocation, transfers, propagation and cleanup. The resulting per-scenario totals carry these different lifetime costs.
 
+## Candidate correctness
+
+The original and optimized profiles both passed the four complete state comparisons at 129 and 1,000 computers, using zero steps and full propagation. The comparison matched all 16 workload/scenario pairs. For each pair, the executable compares the complete GPU state array with the sequential CPU outcome and independently calculated expected state. The optimized implementation reuses capacity, passes defence IDs to the kernel, and downloads one byte per simulated computer.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
