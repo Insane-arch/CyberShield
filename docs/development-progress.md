@@ -236,7 +236,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 396 | Worker endpoint configuration | COMPLETED | `ef6918e` | 397 | Compiled labelled Swing inputs with loopback defaults and editable ports, classpath and timeouts |
 | 397 | Connection status presentation | COMPLETED | `8091beb` | 398 | Compiled accessible idle status which does not consume a worker session |
 | 398 | Coordinator execution adapter | COMPLETED | `6c4ba82` | 399 | Compiled child-process delegation with explicit endpoint arguments and bounded cleanup |
-| 399–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 399 | Worker execution adapter | COMPLETED | `73d50a0` | 400 | Compiled local loopback launch using the external worker class and cancellable process lifecycle |
+| 400–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -249,4 +250,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 399, worker execution adapter.
+Next: milestone 400, multi-worker configuration.

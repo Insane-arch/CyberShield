@@ -7,6 +7,7 @@ import java.awt.Insets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -15,6 +16,7 @@ import javax.swing.SpinnerNumberModel;
 
 final class DistributedDashboardPanel extends JPanel {
     private final JPanel configuration = new JPanel(new GridBagLayout());
+    private final JCheckBox localWorkers = new JCheckBox("Launch three local loopback workers for this run");
     private final JLabel status = new JLabel("Workers have not been contacted.");
     private final JTextField classes = new JTextField(28);
     private final List<JTextField> hosts = new ArrayList<>();
@@ -43,6 +45,11 @@ final class DistributedDashboardPanel extends JPanel {
         }
         addField(new JLabel("Connection timeout (ms)"), connectTimeout, 4, 0);
         addField(new JLabel("Read timeout (ms)"), readTimeout, 4, 2);
+        GridBagConstraints workerOptions = new GridBagConstraints();
+        workerOptions.gridy = 5;
+        workerOptions.gridwidth = 4;
+        workerOptions.anchor = GridBagConstraints.LINE_START;
+        configuration.add(localWorkers, workerOptions);
         add(configuration, BorderLayout.NORTH);
         status.getAccessibleContext().setAccessibleName("Distributed execution status");
         add(status, BorderLayout.SOUTH);
@@ -69,6 +76,9 @@ final class DistributedDashboardPanel extends JPanel {
         List<DistributedConfiguration.Endpoint> endpoints = new ArrayList<>();
         for (int index = 0; index < hosts.size(); index++) {
             endpoints.add(new DistributedConfiguration.Endpoint(hosts.get(index).getText(), number(ports.get(index))));
+        }
+        if (localWorkers.isSelected() && endpoints.stream().anyMatch(endpoint -> !endpoint.host().equals("127.0.0.1"))) {
+            throw new IllegalArgumentException("Local workers require 127.0.0.1 for all three hosts.");
         }
         return new DistributedConfiguration(Path.of(classes.getText().strip()), endpoints,
                 number(connectTimeout), number(readTimeout));
