@@ -37,6 +37,7 @@
 | 134–142 | Response ID validation, socket options, lifecycle, transport, and endpoint diagnostics | PREVIOUSLY SATISFIED | `d5b66bd`, `4698a78`, `ac79159`, `c6a5b18` | Timeouts, interruption cleanup, transport retries, malformed IDs and invalid totals covered by current Java and PowerShell checks |
 | 143–144 | Wire compatibility and bounded messages | PREVIOUSLY SATISFIED | `d5b66bd`, `2a80b7f` | Existing sessions use a bounded task count followed by fixed-size records. Compatibility checks continue in S2 phase 3 |
 | 145 | Task encoding regression | COMPLETED | `b13b53b` | Exact legacy bytes and task decoding passed. Pushed at 120 reachable commits, 95 Sultan author-email matches |
+| 146 | Response decoding regression | COMPLETED | `ce4da99` | Legacy response decode and exact re-encoding passed. Pushed at 121 reachable commits, 96 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
