@@ -22,13 +22,17 @@ final class CpuExecutionService {
             }
         }
 
-        var states = new ArrayList<CpuExecutionResult.NodeState>(workload.computers());
-        for (int id = 1; id <= workload.computers(); id++) {
+        return new CpuExecutionResult(workload, mode, elapsed, history, snapshot(network));
+    }
+
+    static java.util.List<CpuExecutionResult.NodeState> snapshot(Network network) {
+        var states = new ArrayList<CpuExecutionResult.NodeState>(network.getSize());
+        for (int id = 1; id <= network.getSize(); id++) {
             var computer = network.getComputer(id);
             states.add(new CpuExecutionResult.NodeState(id, computer.isCompromised(),
                     computer.isIsolated(), computer.isProtected()));
         }
-        return new CpuExecutionResult(workload, mode, elapsed, history, states);
+        return java.util.List.copyOf(states);
     }
 
     private static CpuStepExecution open(Network network, CpuWorkload workload, CpuExecutionResult.Mode mode) {

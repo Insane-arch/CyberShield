@@ -193,7 +193,11 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 353 | Producer-consumer integration | COMPLETED | `f286b73` | 356 | The shared adapter ran produced scenarios through the bounded queue and verified final CPU states |
 | 354 | Blocking queue integration | COMPLETED | `37a6a3b` | 357 | Verified close wakes a blocked producer and queued work drains in order; consumers observe interruption between tasks and steps |
 | 355 | Worker queue integration | COMPLETED | `3a1028c` | 358 | The queued adapter completed the original verification workflow against sequential final node states |
-| 356–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 356 | Fork/Join integration | COMPLETED | `8a2237c` | 359 | Verified all 12 Fork/Join task totals against the existing sequential demonstration |
+| 357 | Static scheduling integration | PREVIOUSLY SATISFIED | `eb08002` | 349 | Existing round-robin adapter passed the static versus queued scheduling benchmark |
+| 358 | Dynamic scheduling integration | PREVIOUSLY SATISFIED | `3a1028c` | 358 | Existing shared queue passed the matched scheduling benchmark with three workers |
+| 359 | Thread reuse integration | PREVIOUSLY SATISFIED | `cb570ac` | 351 | Existing pooled adapter and thread reuse benchmark verified the same 24-computer workload |
+| 360–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -204,4 +208,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 356, Fork/Join integration.
+Next: milestone 360, task parallelism integration.
