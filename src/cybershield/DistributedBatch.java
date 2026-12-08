@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -91,6 +92,19 @@ public final class DistributedBatch {
     }
 
     private DistributedBatch() {
+    }
+
+    /** Builds a repeatable chain workload in no-defence, isolation and protection order. */
+    public static List<Task> chainWorkload(int computers, int steps, int taskCount) {
+        if (taskCount < 1 || taskCount > 100) {
+            throw new IllegalArgumentException("Use 1 to 100 workload tasks.");
+        }
+        List<Task> tasks = new ArrayList<>(taskCount);
+        int[] scenarios = {NetworkFactory.NO_DEFENCE, NetworkFactory.ISOLATION, NetworkFactory.PROTECTION};
+        for (int index = 0; index < taskCount; index++) {
+            tasks.add(new Task(computers, steps, scenarios[index % scenarios.length]));
+        }
+        return List.copyOf(tasks);
     }
 
     public static Report run(List<Task> tasks, List<InetSocketAddress> endpoints, Options options,

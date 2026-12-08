@@ -1,8 +1,7 @@
 package cybershieldmpi;
 
-import cybershield.Network;
+import cybershield.DistributedBatch;
 import cybershield.NetworkFactory;
-import cybershield.ScenarioTask;
 import mpi.MPI;
 
 // Project members:
@@ -26,17 +25,6 @@ public class BatchSimulation {
             throw new IllegalArgumentException("Use 3 to 1000 computers, 0 to 1000 steps, and 1 to 100 tasks.");
         }
         return new int[] {1, size, steps, tasks};
-    }
-
-    private static int scenarioForTask(int taskId) {
-        switch (taskId % 3) {
-            case 0:
-                return NetworkFactory.NO_DEFENCE;
-            case 1:
-                return NetworkFactory.ISOLATION;
-            default:
-                return NetworkFactory.PROTECTION;
-        }
     }
 
     private static String scenarioName(int scenario) {
@@ -65,18 +53,6 @@ public class BatchSimulation {
             default:
                 throw new IllegalArgumentException("Unknown scenario.");
         }
-    }
-
-    private static int runSimulation(
-            int size, int steps, int scenario) {
-
-        Network network =
-                NetworkFactory.createChainScenario(size, scenario);
-
-        ScenarioTask task = new ScenarioTask(network, steps);
-        task.run();
-
-        return task.getCompromisedCount();
     }
 
     public static void main(String[] args) throws Exception {
@@ -118,6 +94,7 @@ public class BatchSimulation {
             int size = configuration[1];
             int steps = configuration[2];
             int taskCount = configuration[3];
+            var tasks = DistributedBatch.chainWorkload(size, steps, taskCount);
 
             // Divide tasks into contiguous blocks.
             // The first remainder ranks receive one additional task.
@@ -175,10 +152,9 @@ public class BatchSimulation {
 
             for (int index = 0; index < localTaskIds.length; index++) {
                 int taskId = localTaskIds[index];
-                int scenario = scenarioForTask(taskId);
 
                 localResults[index * 2] = taskId;
-                int compromised = runSimulation(size, steps, scenario);
+                int compromised = tasks.get(taskId).sequentialTotal();
                 localResults[index * 2 + 1] = compromised;
                 localCompromised[0] += compromised;
             }
@@ -212,9 +188,9 @@ public class BatchSimulation {
                         int returnedTaskId = gatheredResults[offset];
                         int gatheredTotal = gatheredResults[offset + 1];
 
-                        int scenario = scenarioForTask(taskId);
-                        int localTotal =
-                                runSimulation(size, steps, scenario);
+                        DistributedBatch.Task task = tasks.get(taskId);
+                        int scenario = task.scenario();
+                        int localTotal = task.sequentialTotal();
                         referenceCompromised += localTotal;
                         int expected =
                                 expectedTotal(size, steps, scenario);
