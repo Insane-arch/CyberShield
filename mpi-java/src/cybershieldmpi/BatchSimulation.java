@@ -2,6 +2,7 @@ package cybershieldmpi;
 
 import cybershield.DistributedBatch;
 import cybershield.NetworkFactory;
+import java.util.Arrays;
 import mpi.MPI;
 
 // Project members:
@@ -54,6 +55,34 @@ public class BatchSimulation {
             default:
                 throw new IllegalArgumentException("Unknown scenario.");
         }
+    }
+
+    static int[] orderResults(int[] gathered, int[] assignedIds) {
+        if (gathered.length != assignedIds.length * 2) {
+            throw new IllegalStateException("Incomplete gathered result buffer.");
+        }
+        int[] totals = new int[assignedIds.length];
+        boolean[] seen = new boolean[assignedIds.length];
+        for (int position = 0; position < assignedIds.length; position++) {
+            int expectedId = assignedIds[position];
+            int returnedId = gathered[position * 2];
+            if (returnedId == -1) {
+                throw new IllegalStateException("Missing result for task " + (expectedId + 1));
+            }
+            if (returnedId < 0 || returnedId >= totals.length) {
+                throw new IllegalStateException("Out-of-range task ID " + returnedId);
+            }
+            if (seen[returnedId]) {
+                throw new IllegalStateException("Duplicate result for task " + (returnedId + 1));
+            }
+            if (returnedId != expectedId) {
+                throw new IllegalStateException("Unexpected task " + (returnedId + 1)
+                        + " in the result slot for task " + (expectedId + 1));
+            }
+            seen[returnedId] = true;
+            totals[returnedId] = gathered[position * 2 + 1];
+        }
+        return totals;
     }
 
     public static void main(String[] args) throws Exception {
@@ -122,12 +151,15 @@ public class BatchSimulation {
             }
 
             int[] allTaskIds = new int[taskCount];
+            int[] ownersByTask = new int[taskCount];
 
             if (rank == 0) {
                 for (int owner = 0; owner < rankCount; owner++) {
                     for (int index = 0; index < taskCounts[owner]; index++) {
                         int position = taskOffsets[owner] + index;
-                        allTaskIds[position] = roundRobin ? owner + index * rankCount : position;
+                        int taskId = roundRobin ? owner + index * rankCount : position;
+                        allTaskIds[position] = taskId;
+                        ownersByTask[taskId] = owner;
                     }
                 }
 
@@ -166,6 +198,7 @@ public class BatchSimulation {
             }
 
             int[] gatheredResults = new int[taskCount * 2];
+            Arrays.fill(gatheredResults, -1);
 
             MPI.COMM_WORLD.Gatherv(
                     localResults, 0, localResults.length, MPI.INT,
@@ -178,48 +211,34 @@ public class BatchSimulation {
             if (rank == 0) {
                 boolean allPassed = true;
                 int referenceCompromised = 0;
+                int[] totals = orderResults(gatheredResults, allTaskIds);
 
                 System.out.printf(
                         "%n%5s %5s %-12s %8s %8s %9s %7s%n",
                         "Task", "Rank", "Scenario",
                         "Local", "Gathered", "Expected", "Check");
 
-                for (int owner = 0; owner < rankCount; owner++) {
-                    for (int index = 0;
-                            index < taskCounts[owner];
-                            index++) {
+                for (int taskId = 0; taskId < taskCount; taskId++) {
+                    int gatheredTotal = totals[taskId];
+                    DistributedBatch.Task task = tasks.get(taskId);
+                    int scenario = task.scenario();
+                    int localTotal = task.sequentialTotal();
+                    referenceCompromised += localTotal;
+                    int expected = expectedTotal(size, steps, scenario);
+                    boolean passed = localTotal == expected && gatheredTotal == localTotal;
 
-                        int position = taskOffsets[owner] + index;
-                        int taskId = allTaskIds[position];
-                        int offset = position * 2;
-                        int returnedTaskId = gatheredResults[offset];
-                        int gatheredTotal = gatheredResults[offset + 1];
+                    System.out.printf(
+                            "%5d %5d %-12s %8d %8d %9d %7s%n",
+                            taskId + 1,
+                            ownersByTask[taskId],
+                            scenarioName(scenario),
+                            localTotal,
+                            gatheredTotal,
+                            expected,
+                            passed ? "PASS" : "FAIL");
 
-                        DistributedBatch.Task task = tasks.get(taskId);
-                        int scenario = task.scenario();
-                        int localTotal = task.sequentialTotal();
-                        referenceCompromised += localTotal;
-                        int expected =
-                                expectedTotal(size, steps, scenario);
-
-                        boolean passed =
-                                returnedTaskId == taskId
-                                && localTotal == expected
-                                && gatheredTotal == localTotal;
-
-                        System.out.printf(
-                                "%5d %5d %-12s %8d %8d %9d %7s%n",
-                                taskId + 1,
-                                owner,
-                                scenarioName(scenario),
-                                localTotal,
-                                gatheredTotal,
-                                expected,
-                                passed ? "PASS" : "FAIL");
-
-                        if (!passed) {
-                            allPassed = false;
-                        }
+                    if (!passed) {
+                        allPassed = false;
                     }
                 }
 

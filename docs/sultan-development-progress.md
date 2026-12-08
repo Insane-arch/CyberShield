@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S5 are verified locally. Next is S6 reconciliation of workload and scheduling infrastructure.
+- S1 through S5 are verified locally. Current work is S6 phase 3, result validation after partitioning.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -64,6 +64,8 @@
 | 237–241 | Workload, independent tasks, batches, task IDs and validation | PREVIOUSLY SATISFIED | `c6a5b18`, `e5750ce`, `e708b72` | TCP request snapshots and MPJ IDs preserve workload order. Both entry points validate workload bounds |
 | 242 | Shared deterministic chain workloads | COMPLETED | `f13e5b0` | Fresh Java and MPJ builds and all nine MPJ launcher cases passed using the shared scenario generator. Pushed at 134 reachable commits, 109 Sultan author-email matches |
 | 243–245, 247–250 | Balanced/counted contiguous rank partitions, endpoint assignment, remainder and idle ranks | PREVIOUSLY SATISFIED | `8c138f0`, `e5750ce`, `c15d494` | Fixed workers receive their assigned scenarios. Balanced and uneven MPJ counts preserve all tasks; the launcher verified five ranks with two tasks |
+| 246 | Round-robin rank partitioning | COMPLETED | `b9aff3d` | Five ranks verified a 12-task round-robin workload with a reduced total of 52. The launcher rejected an invalid partition option. Pushed at 135 reachable commits, 110 Sultan author-email matches |
+| 251–256 | Batch requests, serialization, result collection | PREVIOUSLY SATISFIED | `d5b66bd`, `e5750ce`, `2a80b7f`, `eb0e17a` | Real TCP multi-task and MPI batch executions verify the wire and rank buffer formats |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
