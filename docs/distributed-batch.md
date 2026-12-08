@@ -31,9 +31,9 @@ Java report is the task's one-based position in the input list.
   callback receives each terminal result once on the calling thread as it
   becomes available.
 - Worker statistics report attempts, accepted results, cumulative request
-  duration, and the most recent observed status. A worker with zero attempts
-  has no observed status. No extra connection is opened to check health,
-  because every accepted connection counts toward the worker's session limit.
+  duration, the most recent observed status and the last successful request
+  time. A worker with zero attempts has no observed status. For active status
+  outside a batch, use a configured [worker health port](persistent-worker-server.md#worker-health-monitoring).
 - A transport failure removes that endpoint from the current batch and allows
   reassignment to another worker up to the configured limit. An invalid response
   removes the endpoint and ends that task. A lost response can lead to duplicate

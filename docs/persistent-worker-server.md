@@ -53,7 +53,7 @@ to terminate immediately.
 
 ## Command-Line Interface
 
-    java -cp out cybershield.WorkerServer [bind-address] [port] [read-timeout-ms] [max-sessions]
+    java -cp out cybershield.WorkerServer [bind-address] [port] [read-timeout-ms] [max-sessions] [health-port]
 
 ### Default Configuration
 
@@ -64,6 +64,7 @@ to terminate immediately.
 | Read timeout | 10000 ms |
 | Maximum sessions | 1 |
 | Worker mode | Single session |
+| Health listener | Disabled |
 
 The maximum session count must be a positive integer.
 
@@ -71,6 +72,38 @@ A session limit greater than one enables persistent mode. The CLI validates the
 settings through the immutable `WorkerServer.Configuration` record before
 creating the server socket. The record requires a resolved bind address,
 a port from 1 to 65535, and positive read timeout and session limit values.
+
+## Worker health monitoring
+
+Pass a distinct fifth port to serve health requests on the worker's bind address.
+
+```powershell
+java -cp out cybershield.WorkerServer 127.0.0.1 5001 2000 1 5101
+```
+
+Register the simulation and health endpoints together in the coordinator
+application. Call `refresh()` on a background thread.
+
+```java
+var worker = new WorkerMonitor.Worker(new InetSocketAddress("127.0.0.1", 5001),
+    new InetSocketAddress("127.0.0.1", 5101));
+var monitor = new WorkerMonitor(List.of(worker), 500);
+var report = monitor.refresh();
+```
+
+The monitor records ready, busy, invalid-response, or unreachable observations.
+A ready or busy response updates the last-response timestamp. The first valid
+reply after a failure is marked as recovered. Refreshes visit configured health
+ports sequentially and apply the timeout to each connection and blocking read.
+
+The health listener responds independently of simulation traffic and closes
+with the worker. Health requests leave simulation session counts intact.
+Point monitors at configured health ports. A registered simulation endpoint is
+rejected as a health target.
+
+The Java health integration test verified that a monitored worker still ran its
+single simulation session. The monitor regression verified protocol versions,
+timeouts, and recovery.
 
 ## Implementation Design
 
