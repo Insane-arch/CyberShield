@@ -18,7 +18,9 @@ final class CudaMemoryTimingTable extends JTable {
         AFTER("Optimized median (ms)", Double.class),
         ACCELERATION("Baseline / optimized (×)", Double.class),
         SAVED("Time saved (ms)", Double.class),
-        REDUCTION("Reduction (%)", Double.class);
+        REDUCTION("Reduction (%)", Double.class),
+        BASE_SD("Baseline population SD (ms)", Double.class),
+        OPT_SD("Optimized population SD (ms)", Double.class);
 
         private final String title;
         private final Class<?> type;
@@ -43,6 +45,8 @@ final class CudaMemoryTimingTable extends JTable {
         addChart(Column.BEFORE, new Color(47, 91, 159), "%.6g");
         addChart(Column.AFTER, new Color(12, 125, 115), "%.6g");
         addChart(Column.ACCELERATION, new Color(111, 72, 162), "%.4f×");
+        addChart(Column.BASE_SD, new Color(47, 91, 159), "%.6g");
+        addChart(Column.OPT_SD, new Color(12, 125, 115), "%.6g");
         var numeric = new DefaultTableCellRenderer();
         setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) -> {
             int modelColumn = table.convertColumnIndexToModel(column);
@@ -65,10 +69,20 @@ final class CudaMemoryTimingTable extends JTable {
                 return new JLabel("Unavailable");
             }
             double measurement = (double) value;
-            double maximum = column == Column.ACCELERATION ? memoryModel.accelerationMaximum : memoryModel.maximum;
+            double maximum = switch (column) {
+                case ACCELERATION -> memoryModel.accelerationMaximum;
+                case BASE_SD, OPT_SD -> memoryModel.deviationMaximum;
+                default -> memoryModel.maximum;
+            };
             bar.setValue(maximum == 0 ? 0 : (int) Math.round(1000 * (measurement / maximum)));
             bar.setString(String.format(Locale.ROOT, format, measurement));
             bar.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
+            if (column == Column.BASE_SD || column == Column.OPT_SD) {
+                var data = memoryModel.rows.get(table.convertRowIndexToModel(row));
+                var timing = column == Column.BASE_SD ? data.baseline() : data.optimized();
+                bar.setToolTipText(String.format(Locale.ROOT, "Range %.6g–%.6g ms across %d trials",
+                        timing.minimum(), timing.maximum(), data.workload().trials()));
+            }
             return bar;
         });
     }
@@ -78,6 +92,7 @@ final class CudaMemoryTimingTable extends JTable {
         private List<CudaMemoryComparison> rows = List.of();
         private double maximum;
         private double accelerationMaximum;
+        private double deviationMaximum;
 
         void update(List<CudaMemoryComparison> data) {
             rows = List.copyOf(data);
@@ -85,6 +100,8 @@ final class CudaMemoryTimingTable extends JTable {
                     .max().orElse(0);
             accelerationMaximum = Math.max(1, rows.stream().mapToDouble(row -> row.acceleration().orElse(0))
                     .max().orElse(0));
+            deviationMaximum = rows.stream().mapToDouble(row -> Math.max(row.baseline().populationDeviation(),
+                    row.optimized().populationDeviation())).max().orElse(0);
             fireTableDataChanged();
         }
 
@@ -105,6 +122,8 @@ final class CudaMemoryTimingTable extends JTable {
                 case ACCELERATION -> row.acceleration().isPresent() ? row.acceleration().getAsDouble() : null;
                 case SAVED -> row.savedMilliseconds();
                 case REDUCTION -> row.reductionPercent().isPresent() ? row.reductionPercent().getAsDouble() : null;
+                case BASE_SD -> row.baseline().populationDeviation();
+                case OPT_SD -> row.optimized().populationDeviation();
             };
         }
     }
