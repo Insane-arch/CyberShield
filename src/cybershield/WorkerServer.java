@@ -144,98 +144,58 @@ public class WorkerServer {
         }
     }
 
-    public static void main(String[] args)
-            throws IOException {
+    public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions) {
+        public Configuration {
+            if (endpoint.isUnresolved()) {
+                throw new IllegalArgumentException("Cannot resolve bind address: " + endpoint.getHostString());
+            }
+            if (endpoint.getPort() == 0) {
+                throw new IllegalArgumentException("Port must be between 1 and 65535.");
+            }
+            if (readTimeoutMs <= 0 || maxSessions <= 0) {
+                throw new IllegalArgumentException("Read timeout and maximum sessions must be positive.");
+            }
+        }
 
-        String bindAddress = DEFAULT_BIND_ADDRESS;
+        private static Configuration fromArguments(String[] args) {
+            if (args.length > 4) {
+                throw new IllegalArgumentException("Too many arguments.");
+            }
+            String bindAddress = args.length >= 1 ? args[0].trim() : DEFAULT_BIND_ADDRESS;
+            if (bindAddress.isEmpty()) {
+                throw new IllegalArgumentException("Bind address cannot be empty.");
+            }
+            int port = args.length >= 2 ? parsePositiveInteger(args[1], "Port") : DEFAULT_PORT;
+            if (port > 65535) {
+                throw new IllegalArgumentException("Port must be between 1 and 65535.");
+            }
+            int readTimeoutMs = args.length >= 3
+                    ? parsePositiveInteger(args[2], "Read timeout") : DEFAULT_READ_TIMEOUT_MS;
+            int maxSessions = args.length >= 4
+                    ? parsePositiveInteger(args[3], "Maximum sessions") : DEFAULT_MAX_SESSIONS;
+            return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions);
+        }
+    }
 
-        int port = DEFAULT_PORT;
-
-        int readTimeoutMs =
-                DEFAULT_READ_TIMEOUT_MS;
-
-        int maxSessions =
-                DEFAULT_MAX_SESSIONS;
-
-        if (args.length == 1
-                && "--help".equals(args[0])) {
-
+    public static void main(String[] args) throws IOException {
+        if (args.length == 1 && "--help".equals(args[0])) {
             printUsage();
             return;
         }
 
-        if (args.length > 4) {
-
-            configurationError("Too many arguments.");
-            return;
-        }
-
-        if (args.length >= 1) {
-
-            bindAddress = args[0].trim();
-
-            if (bindAddress.isEmpty()) {
-
-                configurationError(
-                        "Bind address cannot be empty.");
-
-                return;
-            }
-        }
-
+        Configuration config;
         try {
-
-            if (args.length >= 2) {
-
-                port = parsePositiveInteger(
-                        args[1],
-                        "Port");
-
-                if (port > 65535) {
-
-                    throw new IllegalArgumentException(
-                            "Port must be between 1 and 65535.");
-                }
-            }
-
-            if (args.length >= 3) {
-
-                readTimeoutMs =
-                        parsePositiveInteger(
-                                args[2],
-                                "Read timeout");
-            }
-
-            if (args.length >= 4) {
-
-                maxSessions =
-                        parsePositiveInteger(
-                                args[3],
-                                "Maximum sessions");
-            }
-
-        } catch (IllegalArgumentException exception) {
-
-            configurationError(
-                    exception.getMessage());
-
+            config = Configuration.fromArguments(args);
+        } catch (IllegalArgumentException failure) {
+            configurationError(failure.getMessage());
             return;
         }
 
-        InetSocketAddress endpoint =
-                new InetSocketAddress(
-                        bindAddress,
-                        port);
-
-        if (endpoint.isUnresolved()) {
-
-            configurationError(
-                    "Cannot resolve bind address: "
-                    + bindAddress);
-
-            return;
-        }
-
+        InetSocketAddress endpoint = config.endpoint();
+        String bindAddress = endpoint.getHostString();
+        int port = endpoint.getPort();
+        int readTimeoutMs = config.readTimeoutMs();
+        int maxSessions = config.maxSessions();
         System.out.println(
                 "CyberShield - Multi-Task Worker Server");
 

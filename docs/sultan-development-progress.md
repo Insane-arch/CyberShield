@@ -40,6 +40,7 @@
 | 146 | Response decoding regression | COMPLETED | `ce4da99` | Legacy response decode and exact re-encoding passed. Pushed at 121 reachable commits, 96 Sultan author-email matches |
 | 147 | Invalid message regressions | COMPLETED | `b1ebc6d` | Truncated request, invalid workload and mismatched response ID checks passed. Pushed at 122 reachable commits, 97 Sultan author-email matches |
 | 148–149 | Loopback round trip and wire compatibility | COMPLETED | `b1ebc6d` (verified source) | Real coordinator and worker exchanged three tasks over one connection. The worker and coordinator timeout suites and the persistent worker suite passed all 79 checks. Legacy fixed bytes passed in the Java protocol suite |
+| 150 | Socket protocol technical documentation | COMPLETED | `7ec4c11` | Documented the verified wire format and runnable local example. Pushed at 123 reachable commits, 98 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
