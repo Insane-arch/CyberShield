@@ -1,25 +1,37 @@
 package cybershield;
 
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 
 final class CpuBackgroundExecution {
-    record Completion(CpuExecutionResult result, Exception failure) {}
+    record Completion<T>(T result, Exception failure) {}
 
     private CpuBackgroundExecution() {}
 
-    static Thread start(CpuWorkload workload, CpuExecutionResult.Mode mode, Consumer<Completion> completed) {
+    static Thread start(CpuWorkload workload, CpuExecutionResult.Mode mode,
+                        Consumer<Completion<CpuExecutionResult>> completed) {
+        return start(() -> new CpuExecutionService().run(workload, mode), completed);
+    }
+
+    static Thread benchmark(CpuBenchmarkPlan plan, Consumer<Completion<CpuBenchmarkResult>> completed) {
+        return start(() -> new CpuBenchmarkService().run(plan), completed);
+    }
+
+    private static <T> Thread start(Callable<T> job, Consumer<Completion<T>> completed) {
         var thread = new Thread(() -> {
+            Completion<T> outcome;
             try {
-                var result = new CpuExecutionService().run(workload, mode);
-                SwingUtilities.invokeLater(() -> completed.accept(new Completion(result, null)));
-            } catch (InterruptedException failure) {
-                Thread.currentThread().interrupt();
-                SwingUtilities.invokeLater(() -> completed.accept(new Completion(null, failure)));
-            } catch (RuntimeException failure) {
-                SwingUtilities.invokeLater(() -> completed.accept(new Completion(null, failure)));
+                outcome = new Completion<>(job.call(), null);
+            } catch (Exception failure) {
+                if (failure instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                outcome = new Completion<>(null, failure);
             }
-        }, "CyberShield-CPU-Simulation");
+            var completedOutcome = outcome;
+            SwingUtilities.invokeLater(() -> completed.accept(completedOutcome));
+        }, "CyberShield-CPU-Execution");
         thread.start();
         return thread;
     }

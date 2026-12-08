@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
@@ -23,8 +24,18 @@ final class CpuDashboardPanel extends JPanel {
     private final JSpinner steps = new JSpinner(new SpinnerNumberModel(32, 0, CpuWorkload.MAX_STEPS, 1));
     private final JSpinner workers = new JSpinner(new SpinnerNumberModel(3, 1, 32, 1));
     private final JTextField benchmarkWorkers = new JTextField("1,2,4", 8);
+    private final JButton run = new JButton("Run CPU simulation");
+    private final JButton benchmark = new JButton("Run CPU benchmark");
+    private final JButton cancel = new JButton("Cancel CPU run");
+    private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CpuBenchmarkConfig.MAX_WARMUPS, 1));
+    private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CpuBenchmarkConfig.MAX_TRIALS, 1));
     private final JTabbedPane views = new JTabbedPane();
     private final JLabel status = new JLabel("CPU execution workspace");
+
+    private Thread worker;
+    private boolean stopping;
+    private CpuExecutionResult latestSimulation;
+    private CpuBenchmarkResult latestBenchmark;
 
     CpuDashboardPanel() {
         super(new BorderLayout(8, 8));
@@ -40,7 +51,7 @@ final class CpuDashboardPanel extends JPanel {
         addLabeled(workloadControls, "Computers", computers);
         addLabeled(workloadControls, "Simulation steps", steps);
         addLabeled(workloadControls, "Defence", defence);
-        for (var input : java.util.List.of(computers, steps, workers)) {
+        for (var input : java.util.List.of(computers, steps, workers, warmups, trials)) {
             IntegerInputs.preserveUncommittedText(input);
         }
         computers.addChangeListener(event -> {
@@ -54,9 +65,97 @@ final class CpuDashboardPanel extends JPanel {
         var header = new JPanel(new GridLayout(0, 1));
         header.add(workloadControls);
         header.add(controls);
+        var actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
+        actions.add(run);
+        actions.add(benchmark);
+        actions.add(cancel);
+        addLabeled(actions, "Benchmark warm-ups", warmups);
+        addLabeled(actions, "Measured trials", trials);
+        header.add(actions);
+        run.addActionListener(event -> startSimulation());
+        benchmark.addActionListener(event -> startBenchmark());
+        cancel.addActionListener(event -> cancel());
+        cancel.setEnabled(false);
         add(header, BorderLayout.NORTH);
         add(views, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+    }
+
+    private void startSimulation() {
+        try {
+            var workload = workload();
+            var selection = (CpuExecutionResult.Mode) mode.getSelectedItem();
+            stopping = false;
+            worker = CpuBackgroundExecution.start(workload, selection, outcome -> {
+                if (outcome.failure() == null && !stopping) {
+                    latestSimulation = outcome.result();
+                }
+                finish(outcome.failure(), outcome.result() == null ? "" :
+                        "CPU simulation finished with " + outcome.result().compromisedCount() + " compromised computers.");
+            });
+            status.setText("Running CPU simulation...");
+            setRunning(true);
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
+        }
+    }
+
+    private void startBenchmark() {
+        try {
+            IntegerInputs.commit(warmups, "Benchmark warm-up count");
+            IntegerInputs.commit(trials, "Measured trial count");
+            var plan = new CpuBenchmarkPlan(workload(), new CpuBenchmarkConfig(
+                    IntegerInputs.parseSelections(benchmarkWorkers.getText()),
+                    (int) warmups.getValue(), (int) trials.getValue()));
+            stopping = false;
+            worker = CpuBackgroundExecution.benchmark(plan, outcome -> {
+                if (outcome.failure() == null && !stopping) {
+                    latestBenchmark = outcome.result();
+                }
+                finish(outcome.failure(), outcome.result() == null ? "" :
+                        outcome.result().series().size() + " verified CPU timing series.");
+            });
+            status.setText("Running CPU benchmark...");
+            setRunning(true);
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
+        }
+    }
+
+    private void finish(Exception failure, String success) {
+        worker = null;
+        if (stopping || failure instanceof InterruptedException) {
+            status.setText("CPU run cancelled.");
+        } else if (failure != null) {
+            status.setText("CPU run failed. " + failure.getMessage());
+        } else {
+            status.setText(success);
+        }
+        setRunning(false);
+    }
+
+    private void setRunning(boolean active) {
+        run.setEnabled(!active);
+        benchmark.setEnabled(!active);
+        cancel.setEnabled(active && !stopping);
+        for (var input : java.util.List.of(computers, steps, mode, topology, defence, benchmarkWorkers, warmups, trials)) {
+            input.setEnabled(!active);
+        }
+        updateWorkers();
+    }
+
+    private void cancel() {
+        if (worker != null && !stopping) {
+            stopping = true;
+            cancel.setEnabled(false);
+            status.setText("Cancelling CPU run...");
+            worker.interrupt();
+        }
+    }
+
+    @Override public void removeNotify() {
+        cancel();
+        super.removeNotify();
     }
 
     CpuWorkload workload() {
@@ -72,7 +171,7 @@ final class CpuDashboardPanel extends JPanel {
     }
 
     private void updateWorkers() {
-        workers.setEnabled(mode.getSelectedItem() != CpuExecutionResult.Mode.SEQUENTIAL);
+        workers.setEnabled(worker == null && mode.getSelectedItem() != CpuExecutionResult.Mode.SEQUENTIAL);
     }
 
     private static void addLabeled(JPanel panel, String caption, javax.swing.JComponent control) {
