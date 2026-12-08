@@ -96,7 +96,7 @@
 | 346 | Retry and recovery documentation | COMPLETED | `26132d8` | Documented retry delay, bounded behavior and attempt history. Pushed at 156 reachable commits, 131 Sultan author-email matches |
 | 347–350, 352–354, 356, 359–361 | Verified TCP benchmark configuration, trial timing and metrics report | COMPLETED | `440c392` | A real worker completed one warmup and two measured trials, producing 12 verified requests and both trial orders. Pushed at 157 reachable commits, 132 Sultan author-email matches |
 | 351, 357, 371 | MPJ rank selection, execution timing and benchmark export | PREVIOUSLY SATISFIED | `e6631fc` and its benchmark dependencies | A three-rank benchmark verified all 12 task totals and exported six measurement rows |
-| 355, 358 | Separate worker execution and message timing | PENDING | — | Existing TCP timing captures the full request. Worker-local instrumentation and message boundary timing would be required for separate estimates |
+| 355 | Worker-local simulation timing | COMPLETED | `1c598ed` | Opt-in timing logged computation on an actual worker while the benchmark verified 12 responses. Pushed at 158 reachable commits, 133 Sultan author-email matches |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.

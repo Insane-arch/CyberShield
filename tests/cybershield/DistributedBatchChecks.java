@@ -145,6 +145,12 @@ public final class DistributedBatchChecks {
             check(report.workers().get(0).completed() == 1 && report.workers().get(1).completed() == 3,
                     "Wrong worker allocation");
             check(report.completedTaskSpread() == 2, "Incorrect dynamic worker task spread");
+            check(report.attempts().stream().allMatch(attempt -> {
+                var timing = attempt.timing();
+                return timing != null && timing.connectNanos() >= 0 && timing.requestWriteNanos() >= 0
+                        && timing.responseReadNanos() >= 0 && attempt.elapsedNanos()
+                        >= timing.connectNanos() + timing.requestWriteNanos() + timing.responseReadNanos();
+            }), "TCP exchange timing must fit inside each request");
             slow.verify();
             fast.verify();
         } finally {

@@ -124,7 +124,13 @@ public final class DistributedBatch {
         }
     }
 
-    public record Attempt(Result outcome, long elapsedNanos) {
+    public record ExchangeTiming(long connectNanos, long requestWriteNanos, long responseReadNanos) {
+    }
+
+    public record Attempt(Result outcome, long elapsedNanos, ExchangeTiming timing) {
+        public Attempt(Result outcome, long elapsedNanos) {
+            this(outcome, elapsedNanos, null);
+        }
     }
 
     public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos, List<Attempt> attempts) {
@@ -156,7 +162,8 @@ public final class DistributedBatch {
     private record Active(int taskIndex, int workerIndex, Socket socket) {
     }
 
-    private record Outcome(Status status, Integer count, String error, FailureKind failureKind, long nanos) {
+    private record Outcome(Status status, Integer count, String error, FailureKind failureKind,
+            long nanos, ExchangeTiming timing) {
     }
 
     private DistributedBatch() {
@@ -303,7 +310,7 @@ public final class DistributedBatch {
                         completed ? Instant.now() : previous.lastSuccessfulRequest());
                 Result result = new Result(task + 1, previous.endpoint(), attempts[task],
                         outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
-                history.add(new Attempt(result, outcome.nanos()));
+                history.add(new Attempt(result, outcome.nanos(), outcome.timing()));
 
                 if (completed) {
                     available.addLast(worker);
@@ -353,18 +360,19 @@ public final class DistributedBatch {
     private static Outcome exchange(Socket socket, InetSocketAddress endpoint, Task task, Options options) {
         long started = System.nanoTime();
         try (socket) {
-            int count = WorkerExchange.execute(socket, endpoint, task.computers(), task.steps(),
+            WorkerExchange.TimedResponse response = WorkerExchange.executeTimed(socket, endpoint, task.computers(), task.steps(),
                     task.scenario(), options.connectTimeoutMs(), options.readTimeoutMs());
+            int count = response.count();
             if (count != task.expectedTotal()) {
                 return new Outcome(Status.INVALID_RESPONSE, null,
                         "Expected " + task.expectedTotal() + " compromised computers, received " + count,
-                        FailureKind.RESULT_MISMATCH, System.nanoTime() - started);
+                        FailureKind.RESULT_MISMATCH, System.nanoTime() - started, response.timing());
             }
-            return new Outcome(Status.COMPLETED, count, null, null, System.nanoTime() - started);
+            return new Outcome(Status.COMPLETED, count, null, null, System.nanoTime() - started, response.timing());
         } catch (IOException failure) {
             FailureKind kind = WorkerExchange.classify(failure);
             Status status = kind.retryable() ? Status.TRANSPORT_FAILURE : Status.INVALID_RESPONSE;
-            return new Outcome(status, null, failure.toString(), kind, System.nanoTime() - started);
+            return new Outcome(status, null, failure.toString(), kind, System.nanoTime() - started, null);
         }
     }
 }

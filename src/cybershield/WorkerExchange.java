@@ -52,8 +52,17 @@ final class WorkerExchange {
         }
     }
 
+    record TimedResponse(int count, DistributedBatch.ExchangeTiming timing) {
+    }
+
     static int execute(Socket connection, InetSocketAddress endpoint, int size, int steps,
             int scenario, int connectTimeoutMs, int readTimeoutMs) throws IOException {
+        return executeTimed(connection, endpoint, size, steps, scenario, connectTimeoutMs, readTimeoutMs).count();
+    }
+
+    static TimedResponse executeTimed(Socket connection, InetSocketAddress endpoint, int size, int steps,
+            int scenario, int connectTimeoutMs, int readTimeoutMs) throws IOException {
+        long connecting = System.nanoTime();
         try {
             connection.connect(endpoint, connectTimeoutMs);
         } catch (SocketTimeoutException failure) {
@@ -61,17 +70,23 @@ final class WorkerExchange {
                     "Connection timeout after " + connectTimeoutMs
                     + " ms at " + endpointLabel(endpoint), failure);
         }
+        long connectNanos = System.nanoTime() - connecting;
         connection.setSoTimeout(readTimeoutMs);
         DataOutputStream output = new DataOutputStream(connection.getOutputStream());
         DataInputStream input = new DataInputStream(connection.getInputStream());
 
         // Each connection contains one task, whose wire ID is always one.
+        long writing = System.nanoTime();
         output.writeInt(1);
         new WorkerTaskMessage(1, new DistributedBatch.Task(size, steps, scenario)).writeTo(output);
         output.flush();
 
+        long reading = System.nanoTime();
         try {
-            return WorkerResponse.readFrom(input, 1, size).compromisedCount();
+            int count = WorkerResponse.readFrom(input, 1, size).compromisedCount();
+            var timing = new DistributedBatch.ExchangeTiming(connectNanos, reading - writing,
+                    System.nanoTime() - reading);
+            return new TimedResponse(count, timing);
         } catch (SocketTimeoutException failure) {
             throw new TimeoutFailure(DistributedBatch.FailureKind.READ_TIMEOUT,
                     "Read timeout after " + readTimeoutMs
