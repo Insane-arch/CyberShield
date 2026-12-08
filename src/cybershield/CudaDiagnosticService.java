@@ -35,8 +35,13 @@ final class CudaDiagnosticService {
         }
         try {
             var result = executor.executeChecked(command, paths.getProjectRoot(), Duration.ofSeconds(30));
-            return new CudaDiagnosticResult(check, Status.PASSED, result.getDuration(), "Executable completed.",
-                    output(result));
+            try {
+                String detail = CudaDiagnosticOutput.describe(check, result.getStandardOutput());
+                return new CudaDiagnosticResult(check, Status.PASSED, result.getDuration(), detail, output(result));
+            } catch (IllegalArgumentException failure) {
+                return new CudaDiagnosticResult(check, Status.FAILED, result.getDuration(),
+                        "Could not verify native output. " + failure.getMessage(), output(result));
+            }
         } catch (NativeProcessExecutor.NativeProcessException failure) {
             return new CudaDiagnosticResult(check, Status.FAILED, failure.getResult().getDuration(),
                     "Native check exited with code " + failure.getExitCode() + ".", output(failure.getResult()));
