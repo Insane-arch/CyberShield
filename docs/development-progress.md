@@ -137,7 +137,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 297 | GUI integration tests | COMPLETED | `623a874` | 299 | Actual two-workload, two-block-size Swing sweep checked busy controls, availability and launch geometry |
 | 298 | Workflow verification | COMPLETED | `bec89a0` | 300 | Full native application suite passed, including Swing sweep, export, re-import and exact table round-trip |
 | 299 | Technical Markdown documentation | COMPLETED | `e5e8f71` | 301 | Verified Swing action names, output paths, progress controls, ranking explanation and links |
-| 300–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 300 | Memory allocation analysis | COMPLETED | `754e2b9` | 302 | Verified four arrays per scenario, 16 allocations and frees per executable run, and existing total timing boundaries |
+| 301–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20 and 21 are complete. CUDA application usage and verification are documented in [CUDA application](cuda-application.md). The [block-size benchmark](cuda-block-size-benchmark.md) documents the repeatable sweep, archived results and Swing workflow.
@@ -146,4 +147,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 300, memory allocation analysis.
+Next: milestone 301, host-to-device transfer analysis.

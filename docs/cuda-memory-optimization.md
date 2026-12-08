@@ -6,4 +6,10 @@ In the original [native simulator](../cuda/CudaContainment.cu), each scenario al
 
 The scenario releases all four arrays after the final state download. The four standard scenarios therefore perform 16 allocations and 16 frees in one executable run. Peak live payload is 16 bytes per computer, or 160,000 bytes for 10,000 computers with the Windows CUDA build. CUDA driver metadata and allocation granularity are separate from these payload sizes.
 
+## Host-to-device inputs
+
+The original scenario uploads three synchronous integer arrays before its first kernel. They hold the initial compromise, isolation flags and protection flags, respectively. The combined payload per scenario is 12 bytes per computer, or 120,000 bytes at the maximum chain size. Across all scenarios the original executable uploads 48 bytes per computer. The next-state buffer is written by the kernel.
+
+The initial state always represents a compromise at Computer 1. The simulator accepts a single isolated computer ID and a single protected computer ID per scenario. A zero ID disables that defence. These invariants make the three uploads candidates for compact device initialization, subject to state-by-state verification and measured timing.
+
 The host also creates initial state, defence flags, GPU result, CPU result and independent expected-state vectors. Two CUDA events measure the propagation interval. The existing GPU total-time clock starts after event creation and stops before event destruction.
