@@ -1,0 +1,25 @@
+# Sultan distributed development checkpoint
+
+## December 8, 2026 PKT baseline
+
+- Workspace `D:\CyberShield`, branch `sultan-distributed-mpi`.
+- Starting HEAD `46999856d9be671acde4d414e55c70e8fee9c639`. Clean tree before this work.
+- Local branch reachable commits 107. Sultan author-email matches 82. Fetched Sultan remote reachable commits 105 at `5a52373598e656babe68010c10b0d12e8c2af33a`.
+- Hamza's fetched tip was `b42ca26b09570716b9fb4014869ea8738e674efa`. Both tips shared 25 ancestors with merge base `f056db7`. The two tips together reached 579 unique commits.
+- Sultan authorized local commits and pushes. The working identity is Sultan Majeed, `247187@students.au.edu.pk`.
+- Windows PowerShell 5.1, Microsoft OpenJDK and javac 25.0.4.1, MPJ Express 0.44 with `mpj.jar` present. Current shell reports 12 logical processors.
+- Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
+- The first confirmed open milestone is 107 in S1 phase 1. Later features exist and require reconciliation against the [roadmap](sultan-development-roadmap.md).
+
+| Milestone | Description | Status | Supporting commit | Verification |
+| --- | --- | --- | --- | --- |
+| 103 | Distributed execution options | PREVIOUSLY SATISFIED | `c6a5b18` | API options applied by the passing batch cases |
+| 104 | Resolved worker endpoint representation | PREVIOUSLY SATISFIED | `c6a5b18` | Batch cases use configured loopback endpoints |
+| 105–106 | Endpoint address and port validation | PREVIOUSLY SATISFIED | `8d6c9dd`, `c6a5b18` | Resolved endpoints and nonzero ports enforced in source. Explicit boundary checks tracked under 119 |
+| 107 | Structured distributed execution request | IN PROGRESS | — | Existing API accepts the workload, workers and options as separate arguments |
+| 108–110 | Structured task result, status and diagnostic | PREVIOUSLY SATISFIED | `c6a5b18` | Batch cases verify successful, invalid, exhausted and transport outcomes |
+| 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
+| 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
+| 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
+
+Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
