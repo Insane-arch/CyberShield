@@ -38,6 +38,8 @@ The reuse design charges allocation to the first scenario and release to the las
 
 The original and optimized profiles both passed the four complete state comparisons at 129 and 1,000 computers, using zero steps and full propagation. The comparison matched all 16 workload/scenario pairs. For each pair, the executable compares the complete GPU state array with the sequential CPU outcome and independently calculated expected state. The optimized implementation reuses capacity, passes defence IDs to the kernel, and downloads one byte per simulated computer.
 
+The normal CUDA build passed at zero steps, minimum size, a partial block, and the 10,000-computer and 10,000-step limits. It rejected 10,001 steps, 10,001 computers, and a 48-thread block. These checks used an isolated compiler output directory.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
