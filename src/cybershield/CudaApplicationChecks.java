@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
@@ -40,6 +41,9 @@ public final class CudaApplicationChecks {
         }
         if (args.length == 0 || args[0].equals("sweep")) {
             checkBlockSweepWorkspace();
+        }
+        if (args.length == 0 || args[0].equals("memory")) {
+            checkMemoryDashboard();
         }
         System.out.println("CUDA application checks passed.");
     }
@@ -191,6 +195,40 @@ public final class CudaApplicationChecks {
             } finally {
                 cleanWorkspace(directory);
             }
+        } finally {
+            onEdt(() -> {
+                window.dispose();
+                return null;
+            });
+        }
+    }
+
+    private static void checkMemoryDashboard() throws Exception {
+        var window = onEdt(CyberShieldGUI::new);
+        try {
+            var dashboard = onEdt(() -> {
+                var navigation = (JTabbedPane) window.getContentPane();
+                navigation.setSelectedIndex(navigation.indexOfTab("CUDA / GPU"));
+                var cuda = (Container) tab(navigation, "CUDA / GPU");
+                var tabs = find(cuda, JTabbedPane.class, pane -> pane.indexOfTab("Memory optimization") >= 0);
+                tabs.setSelectedIndex(tabs.indexOfTab("Memory optimization"));
+                var memory = (CudaMemoryDashboard) tab(tabs, "Memory optimization");
+                memory.compare(Path.of("docs/benchmarks/cuda-memory-baseline-repeated.csv"),
+                        Path.of("docs/benchmarks/cuda-memory-optimized.csv"));
+                require(!button(cuda, "Run CUDA").isEnabled(), "memory comparison owns the workspace while calculating");
+                return memory;
+            });
+            await(() -> hasLabel(dashboard, "24 verified memory comparisons."));
+            onEdt(() -> {
+                var chart = namedTable(dashboard, "CUDA memory timing comparison");
+                require(chart.getRowCount() == 4 && (Double) chart.getValueAt(0, 3) > (Double) chart.getValueAt(0, 4),
+                        "initial GPU total comparison uses real measurements");
+                var metric = find(dashboard, JComboBox.class, choice ->
+                        "CUDA memory interval".equals(choice.getAccessibleContext().getAccessibleName()));
+                metric.setSelectedItem(CudaMemoryComparison.Metric.DOWNLOAD);
+                require((Double) chart.getValueAt(0, 6) < 0, "UI displays the observed download regression");
+                return null;
+            });
         } finally {
             onEdt(() -> {
                 window.dispose();
