@@ -38,9 +38,13 @@ The project does not execute malware or attack real computers.
 - Java sockets for distributed communication
 
 ## Current Status
-Project initialization and planning.
-Implementation has not started.
+The Swing application implements local CPU and native CUDA simulation, CUDA benchmarks, CSV analysis, and diagnostics. Two-laptop deployment and the final integration handover are pending.
 
-## Documentation Plan
-Maintain requirements, architecture, implementation notes,
-test evidence, performance results, and a user guide.
+## Documentation
+
+- [CUDA application build, usage, and verification](docs/cuda-application.md)
+- [CUDA performance timing](docs/cuda-performance-timing.md)
+- [Benchmark CSV format and verification](docs/cuda-benchmark-export.md)
+- [Optimization and comparison results](docs/cuda-synchronization-optimization.md)
+- [Development roadmap](docs/development-roadmap.md)
+- [Development progress](docs/development-progress.md)
