@@ -12,6 +12,12 @@ The original scenario uploads three synchronous integer arrays before its first 
 
 The initial state always represents a compromise at Computer 1. The simulator accepts a single isolated computer ID and a single protected computer ID per scenario. A zero ID disables that defence. These invariants make the three uploads candidates for compact device initialization, subject to state-by-state verification and measured timing.
 
+## Measuring memory overhead
+
+Build the native simulator with `CYBERSHIELD_PROFILE_MEMORY` defined to report host-observed allocation, input transfer, final-state transfer and release intervals for each verified scenario. It also prints the existing CUDA propagation event interval and wall-clock GPU total. The diagnostic clock observations introduce some overhead, so both baseline and candidate use the same profiling build configuration when comparing these categories.
+
+A zero-step run isolates setup, memory operations and cleanup from propagation. GPU total minus propagation in the normal output is a residual that includes several host and CUDA runtime operations. The diagnostic build measures those memory operations separately.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.

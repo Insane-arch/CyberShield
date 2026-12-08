@@ -33,6 +33,12 @@ struct ScenarioTiming {
     double cpuMilliseconds = 0.0;
     double gpuPropagationMilliseconds = 0.0;
     double gpuTotalMilliseconds = 0.0;
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    double allocationMilliseconds = 0.0;
+    double uploadMilliseconds = 0.0;
+    double downloadMilliseconds = 0.0;
+    double releaseMilliseconds = 0.0;
+#endif
 };
 
 // Convert elapsed host time to milliseconds.
@@ -309,6 +315,10 @@ bool runScenario(
         "Allocate protection flags"
     );
 
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    auto allocationFinish = Clock::now();
+#endif
+
     // Transfer input data to the GPU.
     checkCuda(
         cudaMemcpy(
@@ -339,6 +349,10 @@ bool runScenario(
         ),
         "Copy protection flags"
     );
+
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    auto uploadFinish = Clock::now();
+#endif
 
     int blocks = calculateBlocks(
         count,
@@ -425,6 +439,10 @@ bool runScenario(
         timing.gpuPropagationMilliseconds = 0.0;
     }
 
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    auto downloadStart = Clock::now();
+#endif
+
     // Retrieve final GPU simulation states.
     checkCuda(
         cudaMemcpy(
@@ -435,6 +453,10 @@ bool runScenario(
         ),
         "Copy final states"
     );
+
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    auto downloadFinish = Clock::now();
+#endif
 
     // Release allocated GPU memory.
     checkCuda(
@@ -464,6 +486,13 @@ bool runScenario(
         gpuStart,
         gpuFinish
     );
+
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+    timing.allocationMilliseconds = elapsedMilliseconds(gpuStart, allocationFinish);
+    timing.uploadMilliseconds = elapsedMilliseconds(allocationFinish, uploadFinish);
+    timing.downloadMilliseconds = elapsedMilliseconds(downloadStart, downloadFinish);
+    timing.releaseMilliseconds = elapsedMilliseconds(downloadFinish, gpuFinish);
+#endif
 
     // Release timing events.
     checkCuda(
@@ -800,6 +829,15 @@ int main(int argc, char* argv[]) {
         if (passed) {
 
             printPerformance(timings);
+#ifdef CYBERSHIELD_PROFILE_MEMORY
+            for (const auto& measurement : timings) {
+                std::printf("MEMORY_PROFILE,%s,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+                    measurement.name.c_str(), measurement.allocationMilliseconds,
+                    measurement.uploadMilliseconds, measurement.downloadMilliseconds,
+                    measurement.releaseMilliseconds, measurement.gpuPropagationMilliseconds,
+                    measurement.gpuTotalMilliseconds);
+            }
+#endif
         }
 
         std::printf(
