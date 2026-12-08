@@ -5,6 +5,7 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -13,6 +14,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.JTextField;
 
 final class CudaBlockSweepPanel extends JPanel {
@@ -22,11 +24,17 @@ final class CudaBlockSweepPanel extends JPanel {
     private final Map<Integer, JCheckBox> blockChoices = new LinkedHashMap<>();
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CudaBenchmarkConfig.MAX_WARMUPS, 1));
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CudaBenchmarkConfig.MAX_TRIALS, 1));
-    private final JButton run = new JButton("Check sweep settings");
+    private final JButton run = new JButton("Run block-size sweep");
     private final JLabel status = new JLabel("Block-size benchmark setup");
 
-    CudaBlockSweepPanel() {
+    private final ProjectPaths paths;
+    private final Consumer<Boolean> busy;
+    private Thread worker;
+
+    CudaBlockSweepPanel(ProjectPaths paths, Consumer<Boolean> busy) {
         super(new BorderLayout(8, 8));
+        this.paths = paths;
+        this.busy = busy;
         setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         getAccessibleContext().setAccessibleName("CUDA block-size benchmark workspace");
         var label = new JLabel("Chain sizes");
@@ -37,7 +45,7 @@ final class CudaBlockSweepPanel extends JPanel {
         addSpinner(warmups, "Sweep warm-ups");
         addSpinner(trials, "Sweep measured trials");
         controls.add(run);
-        run.addActionListener(event -> preview());
+        run.addActionListener(event -> start());
         blockControls.add(new JLabel("Threads per block"));
         for (int size : CudaSimulationConfig.SUPPORTED_BLOCK_SIZES) {
             var choice = new JCheckBox(Integer.toString(size), true);
@@ -51,14 +59,60 @@ final class CudaBlockSweepPanel extends JPanel {
         add(status, BorderLayout.SOUTH);
     }
 
-    private void preview() {
+    private void start() {
+        CudaBlockSweepConfig config;
         try {
-            var config = configuration();
-            var plan = new CudaBlockSweepPlan(config.workloads(), config.warmups(), config.trials());
-            status.setText(plan.workloads().size() + " configurations · " + plan.totalExecutions() + " native runs");
+            config = configuration();
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
+            return;
         }
+        status.setText("Checking CUDA device and starting the sweep...");
+        worker = new Thread(() -> execute(config), "CyberShield-CUDA-Block-Sweep");
+        setAvailable(false);
+        busy.accept(true);
+        worker.start();
+    }
+
+    private void execute(CudaBlockSweepConfig config) {
+        try {
+            var device = CudaBlockHardware.activeDevice(paths);
+            var plan = CudaBlockSweepPlan.create(config, device);
+            var result = new CudaBlockSweepService(paths).run(plan);
+            SwingUtilities.invokeLater(() -> finish(result, null));
+        } catch (Exception failure) {
+            if (failure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            SwingUtilities.invokeLater(() -> finish(null, failure));
+        }
+    }
+
+    private void finish(CudaBlockSweepResult result, Exception failure) {
+        worker = null;
+        if (failure == null) {
+            status.setText(result.measuredTrials().size() + " measured trials completed.");
+        } else {
+            status.setText(CudaFailureFeedback.summary(failure));
+        }
+        setAvailable(true);
+        busy.accept(false);
+    }
+
+    void setAvailable(boolean available) {
+        boolean editable = available && worker == null;
+        run.setEnabled(editable);
+        computerCounts.setEnabled(editable);
+        warmups.setEnabled(editable);
+        trials.setEnabled(editable);
+        blockChoices.values().forEach(choice -> choice.setEnabled(editable));
+    }
+
+    @Override public void removeNotify() {
+        if (worker != null) {
+            worker.interrupt();
+        }
+        super.removeNotify();
     }
 
     private CudaBlockSweepConfig configuration() {

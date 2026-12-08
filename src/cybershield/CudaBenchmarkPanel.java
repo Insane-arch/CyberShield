@@ -28,7 +28,7 @@ final class CudaBenchmarkPanel extends JPanel {
     private final JTabbedPane views = new JTabbedPane();
     private final CudaTrialPanel trialPanel = new CudaTrialPanel();
     private final CudaSummaryPanel summaryPanel = new CudaSummaryPanel();
-    private final CudaBlockSweepPanel blockSweep = new CudaBlockSweepPanel();
+    private final CudaBlockSweepPanel blockSweep;
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
     private final ProjectPaths paths;
@@ -43,6 +43,7 @@ final class CudaBenchmarkPanel extends JPanel {
         this.service = new CudaBenchmarkService(paths);
         this.workload = workload;
         this.busy = busy;
+        blockSweep = new CudaBlockSweepPanel(paths, busy);
         CudaIntegerInput.preserveUncommittedText(warmups);
         CudaIntegerInput.preserveUncommittedText(trials);
 
@@ -81,6 +82,7 @@ final class CudaBenchmarkPanel extends JPanel {
         run.setEnabled(available);
         warmups.setEnabled(available);
         trials.setEnabled(available);
+        blockSweep.setAvailable(available);
     }
 
     private void start() {
