@@ -66,6 +66,74 @@ public final class WorkerProtocolChecks {
         }
     }
 
+    private static DataInputStream integers(int... values) throws IOException {
+        var buffer = new ByteArrayOutputStream();
+        var output = new DataOutputStream(buffer);
+        for (int value : values) {
+            output.writeInt(value);
+        }
+        return new DataInputStream(new ByteArrayInputStream(buffer.toByteArray()));
+    }
+
+    private static void testFramedProtocol() throws Exception {
+        var protocol = WorkerProtocol.FRAMED_V1;
+        var hello = new ByteArrayOutputStream();
+        protocol.negotiate(integers(WorkerProtocol.MAGIC, 0, 1, 1), new DataOutputStream(hello), 2);
+        var reply = new ByteArrayOutputStream();
+        var offered = new DataInputStream(new ByteArrayInputStream(hello.toByteArray()));
+        check(WorkerProtocol.accept(offered, new DataOutputStream(reply))
+                .equals(new WorkerProtocol.Greeting(protocol, 2)), "Negotiation changed the task count");
+        var response = new DataInputStream(new ByteArrayInputStream(reply.toByteArray()));
+        check(response.readInt() == WorkerProtocol.MAGIC && response.readInt() == 0, "Invalid negotiation reply");
+        reply.reset();
+        check(WorkerProtocol.accept(integers(1), new DataOutputStream(reply)).protocol() == WorkerProtocol.LEGACY
+                && reply.size() == 0, "Legacy request must receive no negotiation reply");
+
+        checkRejection(2, 1, 1, WorkerProtocol.Problem.UNSUPPORTED_VERSION);
+        checkRejection(1, 2, 1, WorkerProtocol.Problem.UNSUPPORTED_CAPABILITIES);
+        checkRejection(1, 1, 101, WorkerProtocol.Problem.BATCH_LIMIT);
+
+        var task = new WorkerTaskMessage(1, new DistributedBatch.Task(10, 3, 0));
+        var frame = new ByteArrayOutputStream();
+        protocol.writeTask(new DataOutputStream(frame), task);
+        var input = new DataInputStream(new ByteArrayInputStream(frame.toByteArray()));
+        check(protocol.readTask(input, 1).equals(task) && input.read() == -1, "Framed task did not round trip");
+        checkFrameRejection(integers(2, 16), 1, WorkerProtocol.Problem.UNEXPECTED_TYPE);
+        checkFrameRejection(integers(1, 17), 1, WorkerProtocol.Problem.INVALID_LENGTH);
+        checkFrameRejection(integers(1, 16, 1, 10, 3, 0), 2, WorkerProtocol.Problem.INVALID_TASK);
+        try {
+            protocol.readTask(integers(1, 16, 1, 10), 1);
+            throw new AssertionError("Accepted a truncated frame");
+        } catch (EOFException expected) {
+            // The worker reports truncated sessions and closes the connection.
+        }
+    }
+
+    private static void checkRejection(int version, int capabilities, int tasks, WorkerProtocol.Problem expected)
+            throws IOException {
+        var reply = new ByteArrayOutputStream();
+        try {
+            WorkerProtocol.accept(integers(WorkerProtocol.MAGIC, version, capabilities, tasks),
+                    new DataOutputStream(reply));
+            throw new AssertionError("Invalid negotiation succeeded");
+        } catch (WorkerProtocol.Violation failure) {
+            check(failure.problem == expected, "Unexpected negotiation failure");
+            var response = new DataInputStream(new ByteArrayInputStream(reply.toByteArray()));
+            check(response.readInt() == WorkerProtocol.MAGIC && response.readInt() == expected.code,
+                    "Negotiation reply did not contain the rejection code");
+        }
+    }
+
+    private static void checkFrameRejection(DataInputStream input, int expectedId, WorkerProtocol.Problem expected)
+            throws IOException {
+        try {
+            WorkerProtocol.FRAMED_V1.readTask(input, expectedId);
+            throw new AssertionError("Invalid frame decoded");
+        } catch (WorkerProtocol.Violation failure) {
+            check(failure.problem == expected, "Unexpected frame failure");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         testTaskEncoding();
         System.out.println("PASS: Task wire bytes and legacy task decoding");
@@ -73,5 +141,7 @@ public final class WorkerProtocolChecks {
         System.out.println("PASS: Response wire bytes and legacy response decoding");
         testInvalidMessages();
         System.out.println("PASS: Malformed and incomplete messages are rejected");
+        testFramedProtocol();
+        System.out.println("PASS: Version negotiation, legacy compatibility and bounded framed messages");
     }
 }

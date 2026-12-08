@@ -2,11 +2,16 @@ package cybershield;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 // Project members:
@@ -25,6 +30,7 @@ public class WorkerServer {
             10000;
 
     private static final int DEFAULT_MAX_SESSIONS = 1;
+    private static final int CONNECTION_BACKLOG = 16;
 
     private static void printUsage() {
 
@@ -102,15 +108,8 @@ public class WorkerServer {
                                 connection.getOutputStream())
         ) {
 
-            // The first integer declares the number of tasks.
-
-            int taskCount = input.readInt();
-
-            if (taskCount < 1 || taskCount > 100) {
-
-                throw new IOException(
-                        "Task count must be between 1 and 100.");
-            }
+            var greeting = WorkerProtocol.accept(input, output);
+            int taskCount = greeting.tasks();
 
             System.out.println(
                     "Tasks expected: " + taskCount);
@@ -120,7 +119,7 @@ public class WorkerServer {
                     index < taskCount;
                     index++) {
 
-                WorkerTaskMessage message = WorkerTaskMessage.readFrom(input, index + 1);
+                WorkerTaskMessage message = greeting.protocol().readTask(input, index + 1);
                 int taskId = message.id();
                 DistributedBatch.Task task = message.task();
                 System.out.println(
@@ -133,7 +132,7 @@ public class WorkerServer {
                 int result = task.sequentialTotal();
                 long simulationNanos = reportTiming ? System.nanoTime() - started : 0;
 
-                new WorkerResponse(taskId, result).writeTo(output);
+                greeting.protocol().writeResult(output, new WorkerResponse(taskId, result));
                 output.flush();
 
                 System.out.println(
@@ -193,6 +192,19 @@ public class WorkerServer {
         }
     }
 
+    private static Set<InetAddress> allowedPeers() {
+        String property = System.getProperty("cybershield.allowedPeers");
+        if (property == null) {
+            return Set.of();
+        }
+        String[] peers = property.split(",", -1);
+        if (peers.length > 64) {
+            throw new IllegalArgumentException("Configure at most 64 allowed peer addresses.");
+        }
+        return Arrays.stream(peers).map(String::trim).map(InetAddress::ofLiteral)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     public static void main(String[] args) throws IOException {
         if (args.length == 1 && "--help".equals(args[0])) {
             printUsage();
@@ -200,8 +212,10 @@ public class WorkerServer {
         }
 
         Configuration config;
+        Set<InetAddress> peers;
         try {
             config = Configuration.fromArguments(args);
+            peers = allowedPeers();
         } catch (IllegalArgumentException failure) {
             configurationError(failure.getMessage());
             return;
@@ -251,7 +265,7 @@ public class WorkerServer {
 
         AtomicBoolean busy = new AtomicBoolean();
         int healthPort = config.healthPort();
-        try (ServerSocket server = new ServerSocket(port, 0, endpoint.getAddress());
+        try (ServerSocket server = new ServerSocket(port, CONNECTION_BACKLOG, endpoint.getAddress());
                 WorkerHealth.Listener health = healthPort == 0 ? null : new WorkerHealth.Listener(
                         new InetSocketAddress(endpoint.getAddress(), healthPort), busy)) {
             if (health != null) {
@@ -285,6 +299,10 @@ public class WorkerServer {
                 try (Socket connection =
                         acceptedConnection) {
 
+                    if (!peers.isEmpty() && !peers.contains(connection.getInetAddress())) {
+                        throw new WorkerProtocol.Violation(WorkerProtocol.Problem.PEER_DENIED,
+                                "Coordinator address is outside the configured peer list.", null);
+                    }
                     int tasks =
                             processSession(
                                     connection,
@@ -316,6 +334,14 @@ public class WorkerServer {
 
                     System.err.println(
                             "Worker session terminated.");
+
+                } catch (WorkerProtocol.Violation | EOFException exception) {
+
+                    failedSessions++;
+                    var problem = exception instanceof WorkerProtocol.Violation violation
+                            ? violation.problem : WorkerProtocol.Problem.TRUNCATED;
+                    System.err.println("Protocol violation " + problem + " in session " + acceptedSessions
+                            + ": " + exception.getMessage());
 
                 } catch (IOException exception) {
 

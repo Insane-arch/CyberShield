@@ -57,7 +57,9 @@ public final class SocketBenchmark {
         }
         var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(computers, steps, tasks),
                 endpoints, new DistributedBatch.Options(5000, 10000, 0,
-                        Integer.parseInt(System.getProperty("cybershield.connectionBatchSize", "1"))));
+                        Integer.parseInt(System.getProperty("cybershield.connectionBatchSize", "1")),
+                        WorkerProtocol.valueOf(System.getProperty("cybershield.workerProtocol", "LEGACY")
+                                .toUpperCase(Locale.ROOT))));
         return new SocketBatchBenchmark.Configuration(request, scheduling, warmups, trials);
     }
 

@@ -68,6 +68,11 @@ final class WorkerExchange {
 
     static Session open(Socket connection, InetSocketAddress endpoint, int taskCount,
             int connectTimeoutMs, int readTimeoutMs) throws IOException {
+        return open(connection, endpoint, taskCount, connectTimeoutMs, readTimeoutMs, WorkerProtocol.LEGACY);
+    }
+
+    static Session open(Socket connection, InetSocketAddress endpoint, int taskCount,
+            int connectTimeoutMs, int readTimeoutMs, WorkerProtocol protocol) throws IOException {
         long connecting = System.nanoTime();
         try {
             connection.connect(endpoint, connectTimeoutMs);
@@ -80,29 +85,39 @@ final class WorkerExchange {
         connection.setSoTimeout(readTimeoutMs);
         var output = new DataOutputStream(connection.getOutputStream());
         var input = new DataInputStream(connection.getInputStream());
-        return new Session(endpoint, readTimeoutMs, connectNanos, taskCount, input, output);
+        if (protocol == WorkerProtocol.FRAMED_V1) {
+            try {
+                protocol.negotiate(input, output, taskCount);
+            } catch (SocketTimeoutException failure) {
+                throw readTimeout(endpoint, readTimeoutMs, failure);
+            }
+        }
+        return new Session(endpoint, readTimeoutMs, connectNanos, taskCount, protocol, input, output);
+    }
+
+    private static TimeoutFailure readTimeout(InetSocketAddress endpoint, int timeout, SocketTimeoutException cause) {
+        return new TimeoutFailure(DistributedBatch.FailureKind.READ_TIMEOUT,
+                "Read timeout after " + timeout + " ms at " + endpointLabel(endpoint), cause);
     }
 
     record Session(InetSocketAddress endpoint, int readTimeoutMs, long connectNanos, int taskCount,
-            DataInputStream input, DataOutputStream output) {
+            WorkerProtocol protocol, DataInputStream input, DataOutputStream output) {
         TimedResponse execute(int id, DistributedBatch.Task task) throws IOException {
             long writing = System.nanoTime();
-            if (id == 1) {
+            if (id == 1 && protocol == WorkerProtocol.LEGACY) {
                 output.writeInt(taskCount);
             }
-            new WorkerTaskMessage(id, task).writeTo(output);
+            protocol.writeTask(output, new WorkerTaskMessage(id, task));
             output.flush();
 
             long reading = System.nanoTime();
             try {
-                int count = WorkerResponse.readFrom(input, id, task.computers()).compromisedCount();
+                int count = protocol.readResult(input, id, task.computers()).compromisedCount();
                 var timing = new DistributedBatch.ExchangeTiming(id == 1 ? connectNanos : 0, reading - writing,
                         System.nanoTime() - reading);
                 return new TimedResponse(count, timing);
             } catch (SocketTimeoutException failure) {
-                throw new TimeoutFailure(DistributedBatch.FailureKind.READ_TIMEOUT,
-                        "Read timeout after " + readTimeoutMs
-                        + " ms at " + endpointLabel(endpoint), failure);
+                throw readTimeout(endpoint, readTimeoutMs, failure);
             }
         }
     }

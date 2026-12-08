@@ -47,17 +47,23 @@ public final class DistributedBatch {
         }
     }
 
-    public record Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments, int connectionBatchSize) {
+    public record Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments, int connectionBatchSize,
+            WorkerProtocol protocol) {
         public Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments) {
             this(connectTimeoutMs, readTimeoutMs, maxReassignments, 1);
         }
 
+        public Options(int connectTimeoutMs, int readTimeoutMs, int maxReassignments, int connectionBatchSize) {
+            this(connectTimeoutMs, readTimeoutMs, maxReassignments, connectionBatchSize, WorkerProtocol.LEGACY);
+        }
+
         public Options {
+            Objects.requireNonNull(protocol, "protocol");
             if (connectTimeoutMs < 1 || readTimeoutMs < 1
                     || maxReassignments < 0 || maxReassignments > 5) {
                 throw new IllegalArgumentException("Use positive timeouts and 0 to 5 reassignments.");
             }
-            if (connectionBatchSize < 1 || connectionBatchSize > 100) {
+            if (connectionBatchSize < 1 || connectionBatchSize > WorkerProtocol.MAX_TASKS) {
                 throw new IllegalArgumentException("Use 1 to 100 tasks per connection.");
             }
         }
@@ -405,7 +411,7 @@ public final class DistributedBatch {
         int completed = 0;
         try {
             WorkerExchange.Session session = WorkerExchange.open(socket, endpoint, selected.size(),
-                    options.connectTimeoutMs(), options.readTimeoutMs());
+                    options.connectTimeoutMs(), options.readTimeoutMs(), options.protocol());
             for (int index = 0; index < selected.size(); index++) {
                 Task task = workload.get(selected.get(index));
                 try {

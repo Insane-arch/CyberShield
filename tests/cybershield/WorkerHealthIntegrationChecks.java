@@ -8,6 +8,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public final class WorkerHealthIntegrationChecks {
@@ -24,6 +25,42 @@ public final class WorkerHealthIntegrationChecks {
         throw new AssertionError("Expected worker state " + expected + ", received " + last);
     }
 
+    private static Process startWorker(String java, InetSocketAddress simulation, InetSocketAddress health,
+            int sessions, String allowedPeers) throws java.io.IOException {
+        return new ProcessBuilder(java, "-Dcybershield.allowedPeers=" + allowedPeers,
+                "-cp", System.getProperty("java.class.path"), "cybershield.WorkerServer",
+                simulation.getAddress().getHostAddress(), String.valueOf(simulation.getPort()), "5000",
+                String.valueOf(sessions), String.valueOf(health.getPort())).redirectErrorStream(true).start();
+    }
+
+    private static void verifyDeniedPeer(String java, InetSocketAddress simulation, InetSocketAddress health)
+            throws Exception {
+        Process worker = startWorker(java, simulation, health, 1, "127.0.0.2");
+        try {
+            awaitHealth(health, WorkerHealth.State.READY);
+            try (Socket socket = new Socket()) {
+                socket.connect(simulation, 1000);
+                socket.setSoTimeout(2000);
+                if (socket.getInputStream().read() != -1) {
+                    throw new AssertionError("Disallowed peer received session data.");
+                }
+            }
+            if (!worker.waitFor(5, TimeUnit.SECONDS) || worker.exitValue() != 1) {
+                throw new AssertionError("Rejected connection should consume one configured session.");
+            }
+            String output = new String(worker.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (!output.contains("Protocol violation PEER_DENIED") || !output.contains("Failed sessions     : 1")) {
+                throw new AssertionError("Peer refusal missing from worker output.\n" + output);
+            }
+            awaitHealth(health, WorkerHealth.State.UNREACHABLE);
+        } finally {
+            if (worker.isAlive()) {
+                worker.destroyForcibly();
+                worker.waitFor(5, TimeUnit.SECONDS);
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
         InetSocketAddress simulation;
@@ -34,9 +71,7 @@ public final class WorkerHealthIntegrationChecks {
             health = (InetSocketAddress) second.getLocalSocketAddress();
         }
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        Process worker = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
-                "cybershield.WorkerServer", loopback.getHostAddress(), String.valueOf(simulation.getPort()),
-                "5000", "1", String.valueOf(health.getPort())).redirectErrorStream(true).start();
+        Process worker = startWorker(java, simulation, health, 2, "127.0.0.1");
         try {
             awaitHealth(health, WorkerHealth.State.READY);
             awaitHealth(health, WorkerHealth.State.READY);
@@ -56,11 +91,25 @@ public final class WorkerHealthIntegrationChecks {
                     throw new AssertionError("Simulation total changed with monitoring enabled.");
                 }
             }
+            awaitHealth(health, WorkerHealth.State.READY);
+            var tasks = DistributedBatch.chainWorkload(20, 19, 3);
+            var request = new DistributedBatch.Request(tasks, List.of(simulation),
+                    new DistributedBatch.Options(1000, 2000, 0, 3, WorkerProtocol.FRAMED_V1));
+            var batch = DistributedBatch.run(request, result -> {});
+            if (batch.establishedConnections() != 1 || batch.results().size() != tasks.size()) {
+                throw new AssertionError("Framed tasks did not share one connection.");
+            }
+            for (var result : batch.results()) {
+                if (result.status() != DistributedBatch.Status.COMPLETED
+                        || result.compromisedCount() != tasks.get(result.taskId() - 1).sequentialTotal()) {
+                    throw new AssertionError("Framed result differs from the sequential reference: " + result);
+                }
+            }
             if (!worker.waitFor(5, TimeUnit.SECONDS) || worker.exitValue() != 0) {
-                throw new AssertionError("Single-session worker did not exit successfully.");
+                throw new AssertionError("Two-session worker did not exit successfully.");
             }
             String output = new String(worker.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (!output.contains("Accepted sessions   : 1") || !output.contains("Successful sessions : 1")) {
+            if (!output.contains("Accepted sessions   : 2") || !output.contains("Successful sessions : 2")) {
                 throw new AssertionError("Health checks changed simulation accounting.\n" + output);
             }
             awaitHealth(health, WorkerHealth.State.UNREACHABLE);
@@ -70,6 +119,7 @@ public final class WorkerHealthIntegrationChecks {
                 worker.waitFor(5, TimeUnit.SECONDS);
             }
         }
-        System.out.println("PASS: A monitored worker preserves its simulation session and closes its health port");
+        verifyDeniedPeer(java, simulation, health);
+        System.out.println("PASS: Monitored legacy and framed sessions, denied peers and listener cleanup");
     }
 }
