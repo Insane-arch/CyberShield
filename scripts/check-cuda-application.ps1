@@ -27,6 +27,7 @@ try {
     }
 
     Invoke-Check SimulationChecks
+    Invoke-Check CpuSchedulingChecks
     Invoke-Check CudaSimulationConfigChecks
     Invoke-Check CudaSimulationOutputChecks
     Invoke-Check CudaBlockSweepChecks
