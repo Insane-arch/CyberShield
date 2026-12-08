@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position=0)] [string] $BaselineCsv,
-    [Parameter(Mandatory, Position=1)] [string] $OptimizedCsv
+    [Parameter(Mandatory, Position=1)] [string] $OptimizedCsv,
+    [string] $OutputCsv
 )
 
 $ErrorActionPreference = 'Stop'
@@ -90,7 +91,7 @@ $optimized = Read-Profile $OptimizedCsv
 if (Compare-Object -ReferenceObject @($baseline.Keys) -DifferenceObject @($optimized.Keys)) {
     throw 'The baseline and optimized files must contain the same workloads, architecture and warm-up counts.'
 }
-foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $baseline[$_].Steps })) {
+$results = foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $baseline[$_].Steps })) {
     $before = $baseline[$key]
     $after = $optimized[$key]
     if ($before.Trials -ne $after.Trials) {
@@ -121,3 +122,32 @@ foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $b
         }
     }
 }
+
+if ($OutputCsv) {
+    $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputCsv)
+    $parent = Split-Path -Parent $target
+    if (!(Test-Path -LiteralPath $parent -PathType Container) -or (Test-Path -LiteralPath $target)) {
+        throw 'Choose a new comparison CSV in an existing directory.'
+    }
+    $pending = Join-Path $parent ('.cybershield-memory-comparison-' + [guid]::NewGuid().ToString('N') + '.csv')
+    try {
+        $results | ForEach-Object {
+            $fields = [ordered]@{}
+            foreach ($field in $_.PSObject.Properties) {
+                $fields[$field.Name] = if ($field.Value -is [double]) {
+                    $field.Value.ToString('G17', $culture)
+                } else {
+                    $field.Value
+                }
+            }
+            [PSCustomObject]$fields
+        } | Export-Csv -LiteralPath $pending -Encoding UTF8 -NoTypeInformation
+        [IO.File]::Move($pending, $target)
+    } finally {
+        if (Test-Path -LiteralPath $pending -PathType Leaf) {
+            Remove-Item -LiteralPath $pending
+        }
+    }
+}
+
+$results
