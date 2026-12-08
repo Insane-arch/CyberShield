@@ -58,6 +58,7 @@
 | 223 | Batch result reduction | COMPLETED | `0227d6e` | Four one-, three- and five-rank runs verified aggregate totals of 151, 604, 9 and 12, including idle ranks and zero steps. Pushed at 129 reachable commits, 104 Sultan author-email matches |
 | 224–231 | Collective synchronization, verification, batches, idle ranks, non-blocking communication and launcher failure reporting | PREVIOUSLY SATISFIED | `bc79e30`, `e5750ce`, `5a52373`, `26b67b6`, `4699985` | Verified local batch and point-to-point runs through the launcher. Advanced protocol and workload checks continue in S5 phase 5 |
 | 232 | Rank configuration regressions | COMPLETED | `5416b7f` | Bounded launcher tests passed for two valid ranks and two invalid rank configurations. Pushed at 130 reachable commits, 105 Sultan author-email matches |
+| 233 | Point-to-point regression | COMPLETED | `0e1d5e6` | Both blocking and non-blocking runs returned task ID 1 and matching 50-computer totals. Pushed at 131 reachable commits, 106 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

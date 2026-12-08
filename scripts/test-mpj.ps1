@@ -62,3 +62,15 @@ Assert-MpjRun -Name "Blocking point-to-point" -LauncherArguments "-Program Point
 Assert-MpjRun -Name "Non-blocking point-to-point" `
     -LauncherArguments "-Program PointToPointDemo -Ranks 2 -ProgramArguments '--non-blocking'" `
     -ShouldSucceed $true -ExpectedOutput ($pointToPointResult + "Communication mode: non-blocking")
+
+Assert-MpjRun -Name "Fixed collective with zero steps" `
+    -LauncherArguments "-Program CollectiveSimulation -Ranks 3 -ProgramArguments @(8,0)" `
+    -ShouldSucceed $true -ExpectedOutput @("Steps per task: 0", "All 3 gathered results match local and expected totals.")
+Assert-MpjRun -Name "Uneven batch and reduced total" -LauncherArguments "-Program BatchSimulation -Ranks 5" `
+    -ShouldSucceed $true -ExpectedOutput @("Rank 0: 3 tasks", "Rank 4: 2 tasks", "Compromised total across all tasks: 604")
+Assert-MpjRun -Name "Batch with idle ranks" `
+    -LauncherArguments "-Program BatchSimulation -Ranks 5 -ProgramArguments @(8,7,2)" `
+    -ShouldSucceed $true -ExpectedOutput @("Rank 4: 0 tasks", "Compromised total across all tasks: 9")
+Assert-MpjRun -Name "Invalid collective workload" `
+    -LauncherArguments "-Program BatchSimulation -Ranks 3 -ProgramArguments @(8,7,0)" `
+    -ShouldSucceed $false -ExpectedOutput @("Task count must be a whole number between 1 and 100.")
