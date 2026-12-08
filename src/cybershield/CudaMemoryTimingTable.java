@@ -7,6 +7,7 @@ import javax.swing.JProgressBar;
 import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
 final class CudaMemoryTimingTable extends JTable {
     private enum Column {
@@ -15,7 +16,9 @@ final class CudaMemoryTimingTable extends JTable {
         BLOCK_SIZE("Threads per block", Integer.class),
         BEFORE("Baseline median (ms)", Double.class),
         AFTER("Optimized median (ms)", Double.class),
-        ACCELERATION("Baseline / optimized (×)", Double.class);
+        ACCELERATION("Baseline / optimized (×)", Double.class),
+        SAVED("Time saved (ms)", Double.class),
+        REDUCTION("Reduction (%)", Double.class);
 
         private final String title;
         private final Class<?> type;
@@ -40,6 +43,13 @@ final class CudaMemoryTimingTable extends JTable {
         addChart(Column.BEFORE, new Color(47, 91, 159), "%.6g");
         addChart(Column.AFTER, new Color(12, 125, 115), "%.6g");
         addChart(Column.ACCELERATION, new Color(111, 72, 162), "%.4f×");
+        var numeric = new DefaultTableCellRenderer();
+        setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) -> {
+            int modelColumn = table.convertColumnIndexToModel(column);
+            String format = modelColumn == Column.REDUCTION.ordinal() ? "%+.2f%%" : "%+.6f";
+            String shown = value == null ? "Unavailable" : String.format(Locale.ROOT, format, value);
+            return numeric.getTableCellRendererComponent(table, shown, selected, focus, row, column);
+        });
     }
 
     void showMetric(List<CudaMemoryComparison> comparisons, CudaMemoryComparison.Metric metric) {
@@ -93,6 +103,8 @@ final class CudaMemoryTimingTable extends JTable {
                 case BEFORE -> row.baseline().median();
                 case AFTER -> row.optimized().median();
                 case ACCELERATION -> row.acceleration().isPresent() ? row.acceleration().getAsDouble() : null;
+                case SAVED -> row.savedMilliseconds();
+                case REDUCTION -> row.reductionPercent().isPresent() ? row.reductionPercent().getAsDouble() : null;
             };
         }
     }
