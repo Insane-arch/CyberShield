@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.nio.file.Path;
 import java.util.List;
@@ -11,6 +12,7 @@ import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
@@ -35,7 +37,7 @@ final class CudaSummaryPanel extends JPanel {
         measurement.getAccessibleContext().setAccessibleName("Benchmark measurement");
         measurement.addActionListener(event -> {
             model.metric = (CudaBenchmarkSummary.Metric) measurement.getSelectedItem();
-            model.fireTableDataChanged();
+            model.refreshMeasurement();
         });
         controls.add(measurement);
         controls.add(status);
@@ -52,12 +54,23 @@ final class CudaSummaryPanel extends JPanel {
         table.setDefaultRenderer(Double.class, (grid, value, selected, focus, row, column) ->
                 renderer.getTableCellRendererComponent(grid, String.format(Locale.ROOT, "%.6g", value),
                         selected, focus, row, column));
+        var deviation = new JProgressBar(0, 1000);
+        deviation.setForeground(new Color(47, 91, 159));
+        deviation.setStringPainted(true);
+        table.getColumnModel().getColumn(10).setCellRenderer((grid, value, selected, focus, row, column) -> {
+            double standardDeviation = (double) value;
+            deviation.setValue(model.largestDeviation == 0 ? 0
+                    : (int) Math.round(1000 * (standardDeviation / model.largestDeviation)));
+            deviation.setString(String.format(Locale.ROOT, "%.6g", standardDeviation));
+            deviation.setBackground(selected ? grid.getSelectionBackground() : grid.getBackground());
+            return deviation;
+        });
         add(new JScrollPane(table), BorderLayout.CENTER);
     }
 
     void showSummaries(List<CudaBenchmarkSummary> summaries) {
         model.summaries = List.copyOf(summaries);
-        model.fireTableDataChanged();
+        model.refreshMeasurement();
     }
 
     private void chooseCsv() {
@@ -104,6 +117,13 @@ final class CudaSummaryPanel extends JPanel {
                 "Median-based speedup", "Winner"};
         private List<CudaBenchmarkSummary> summaries = List.of();
         private CudaBenchmarkSummary.Metric metric = CudaBenchmarkSummary.Metric.CPU;
+        private double largestDeviation;
+
+        void refreshMeasurement() {
+            largestDeviation = summaries.stream().mapToDouble(summary -> summary.statistics(metric)
+                    .standardDeviation()).max().orElse(0);
+            fireTableDataChanged();
+        }
 
         @Override public int getRowCount() { return summaries.size(); }
         @Override public int getColumnCount() { return HEADERS.length; }
