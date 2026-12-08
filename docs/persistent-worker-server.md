@@ -67,7 +67,10 @@ to terminate immediately.
 
 The maximum session count must be a positive integer.
 
-A session limit greater than one enables persistent mode.
+A session limit greater than one enables persistent mode. The CLI validates the
+settings through the immutable `WorkerServer.Configuration` record before
+creating the server socket. The record requires a resolved bind address,
+a port from 1 to 65535, and positive read timeout and session limit values.
 
 ## Implementation Design
 
@@ -119,6 +122,19 @@ configured maximum session limit.
 ```powershell
 javac -d out src/cybershield/*.java
 ```
+
+## Structured configuration regression
+
+```powershell
+javac -d out src/cybershield/*.java
+javac -cp out -d out tests/cybershield/*.java
+java -cp out cybershield.WorkerConfigurationChecks
+```
+
+The configuration test covers the highest allowed port, unresolved addresses,
+port zero, and invalid timeout and session limit values. The persistent-worker
+and worker-timeout suites also passed all 53 checks after the configuration
+change.
 
 ## Manual Persistent Execution Testing
 
