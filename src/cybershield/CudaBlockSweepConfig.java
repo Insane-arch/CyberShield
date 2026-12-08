@@ -1,5 +1,6 @@
 package cybershield;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -11,6 +12,17 @@ record CudaBlockSweepConfig(List<Integer> computerCounts, List<Integer> blockSiz
         CudaBenchmarkConfig.validateRunCounts(warmups, trials);
         computerCounts.forEach(CudaSimulationConfig::validateComputers);
         blockSizes.forEach(CudaSimulationConfig::validateBlockSize);
+    }
+
+    List<CudaSimulationConfig> workloads() {
+        var workloads = new ArrayList<CudaSimulationConfig>(computerCounts.size() * blockSizes.size());
+        for (int computers : computerCounts) {
+            int steps = CudaSimulationConfig.recommendedSteps(computers);
+            for (int blockSize : blockSizes) {
+                workloads.add(new CudaSimulationConfig(computers, steps, blockSize));
+            }
+        }
+        return List.copyOf(workloads);
     }
 
     private static List<Integer> checkedSelections(List<Integer> values, String label) {
