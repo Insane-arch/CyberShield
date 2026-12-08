@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S8 are verified locally. Current work is S9 phase 2, coordinator retry options and validation.
+- S1 through S9 are verified locally. Next is S10 distributed benchmarking and performance metrics.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -91,6 +91,8 @@
 | 323, 329 | Validated and interruptible fixed-coordinator retry delay | COMPLETED | `bc68f7f` | Negative CLI delay returned code 2. An interrupted delay cancelled the next attempt and preserved interruption. Pushed at 154 reachable commits, 129 Sultan author-email matches |
 | 331–339, 343 | Failed task tracking, safe reassignment and unique terminal results | PREVIOUSLY SATISFIED | `c6a5b18`, `532b3ad` | On transport failure the batch reassigns eligible independent tasks to a healthy worker. Tests verify bounded attempts, input order, one callback per task and recovery of unstarted tasks |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
+| 340 | Recovery statistics and attempt history | COMPLETED | `a8272b3` | A successful reassignment retained the first attempt's endpoint and diagnostic classification. Pushed at 155 reachable commits, 130 Sultan author-email matches |
+| 345 | Distributed recovery regression verification | COMPLETED | `a8272b3` (verified source) | Fresh Java suites passed, including six retry checks and 11 batch check groups. All 85 PowerShell reliability checks passed across the worker, coordinator and persistent worker suites |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.

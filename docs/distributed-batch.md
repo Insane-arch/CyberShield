@@ -38,6 +38,10 @@ Java report is the task's one-based position in the input list.
   reassignment to another worker up to the configured limit. An invalid response
   removes the endpoint and ends that task. A lost response can lead to duplicate
   simulation work. The coordinator accepts at most one result per input task.
+- Terminal failures carry a `failureKind()` and diagnostic. The report's
+  `attempts()` list retains each completed try, including failures that preceded
+  a successful reassignment. `retryAttempts()` counts second and later tries.
+  `recoveredTasks()` counts tasks that returned a verified result after a retry.
 - Run the API on a background thread for a GUI. Interrupt the calling thread to
   close requests in flight. A worker can finish computing a scenario whose
   connection has already closed.

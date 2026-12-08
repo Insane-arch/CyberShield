@@ -16,6 +16,11 @@ simulation and its response was lost, a retry may run that scenario again. The
 coordinator records one accepted result per scenario. Each attempt uses the
 configured connection and read timeouts.
 
+Set `-Dcybershield.retryDelayMs=250` to wait 250 milliseconds before a retry.
+The default is zero. The delay applies to the fixed coordinator's same-worker
+retry. Interrupting the coordinator cancels pending retry delays. Any current
+blocking socket calls finish or reach their configured timeouts.
+
 ```powershell
 javac -cp out -d out tests/cybershield/CoordinatorRetryChecks.java
 java -cp out cybershield.CoordinatorRetryChecks
@@ -367,8 +372,7 @@ worker becomes unresponsive.
 - Neither timeout represents a complete execution deadline.
 - Automated tests use local loopback communication.
 - Cross-laptop timeout recovery has not been verified.
-- Automatic retry and reconnection are not implemented.
-- Workers still accept one connection per execution.
+- Every accepted retry consumes one worker session. Start a worker with sufficient sessions for the expected retries.
 
 ## Related Implementation Commit
 
