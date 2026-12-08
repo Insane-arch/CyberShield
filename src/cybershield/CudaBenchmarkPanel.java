@@ -11,6 +11,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
@@ -24,6 +25,7 @@ final class CudaBenchmarkPanel extends JPanel {
             1, CudaBenchmarkConfig.MAX_TRIALS, 1));
     private final JButton run = new JButton("Run benchmark");
     private final JTextArea output = new JTextArea();
+    private final JProgressBar progressBar = new JProgressBar();
     private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
     private final ProjectPaths paths;
     private final CudaBenchmarkService service;
@@ -53,7 +55,13 @@ final class CudaBenchmarkPanel extends JPanel {
         output.getAccessibleContext().setAccessibleName("CUDA benchmark output");
         add(new JScrollPane(output), BorderLayout.CENTER);
         status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
-        add(status, BorderLayout.SOUTH);
+        var footer = new JPanel(new BorderLayout(8, 0));
+        progressBar.setVisible(false);
+        progressBar.setStringPainted(true);
+        progressBar.getAccessibleContext().setAccessibleName("Completed CUDA benchmark executions");
+        footer.add(progressBar, BorderLayout.LINE_END);
+        footer.add(status, BorderLayout.CENTER);
+        add(footer, BorderLayout.SOUTH);
         run.addActionListener(event -> start());
     }
 
@@ -76,13 +84,23 @@ final class CudaBenchmarkPanel extends JPanel {
                     Optional.of(trialCsv), Optional.of(summaryCsv));
             output.setText("");
             status.setText("Benchmarking " + config.computers() + " computers for " + config.steps() + " steps...");
+            var progress = new CudaBenchmarkProgress(config);
+            progressBar.setMaximum(config.totalExecutions());
+            progressBar.setValue(0);
+            progressBar.setString("0 / " + config.totalExecutions());
+            progressBar.setVisible(true);
             busy.accept(true);
             worker = service.start(config, chunk -> {
                 if (worker != null) {
                     output.append(chunk);
+                    progress.accept(chunk);
+                    progressBar.setValue(progress.completed());
+                    progressBar.setString(progress.completed() + " / " + config.totalExecutions());
+                    status.setText(progress.description());
                 }
             }, (result, failure) -> {
                 worker = null;
+                progressBar.setVisible(false);
                 if (failure == null) {
                     output.setText(result.getStandardOutput());
                     status.setText("Benchmark verified. Trial and summary CSV files were saved in out.");
