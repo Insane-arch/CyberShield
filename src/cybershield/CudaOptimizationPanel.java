@@ -21,6 +21,7 @@ import javax.swing.JTable;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
 final class CudaOptimizationPanel extends JPanel {
     private final JLabel status = new JLabel("Select two summary CSVs or open a comparison CSV.");
@@ -60,6 +61,23 @@ final class CudaOptimizationPanel extends JPanel {
         add(controls, BorderLayout.NORTH);
 
         table.setFillsViewportHeight(true);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.setAutoCreateRowSorter(true);
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            table.getColumnModel().getColumn(column).setPreferredWidth(column < 4 ? 90 : 155);
+        }
+        var numeric = new DefaultTableCellRenderer();
+        table.setDefaultRenderer(Double.class, (grid, value, selected, focus, row, column) -> {
+            int metric = grid.convertColumnIndexToModel(column);
+            String format = switch (metric) {
+                case 6, 8 -> "%+.2f%%";
+                case 7 -> "%+.6f";
+                case 9 -> "%.4f×";
+                default -> "%.6g";
+            };
+            return numeric.getTableCellRendererComponent(grid, String.format(Locale.ROOT, format, value),
+                    selected, focus, row, column);
+        });
         var baselineBar = createBar(new Color(47, 91, 159));
         var optimizedBar = createBar(new Color(12, 125, 115));
         table.getColumnModel().getColumn(4).setCellRenderer((grid, value, selected, focus, row, column) ->
@@ -169,7 +187,9 @@ final class CudaOptimizationPanel extends JPanel {
     }
 
     private static final class ComparisonTableModel extends AbstractTableModel {
-        private static final String[] HEADERS = {"Configuration", "Computers", "Steps", "Block size", "Baseline", "Optimized"};
+        private static final String[] HEADERS = {"Configuration", "Computers", "Steps", "Block size",
+                "Baseline", "Optimized", "GPU spread reduction", "GPU total time saved (ms)",
+                "GPU total reduction", "GPU acceleration", "Observed GPU status"};
         private List<CudaOptimizationComparison> rows = List.of();
         private Metric metric = Metric.GPU_TOTAL;
         private double maximum;
@@ -183,7 +203,12 @@ final class CudaOptimizationPanel extends JPanel {
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return HEADERS.length; }
         @Override public String getColumnName(int column) { return HEADERS[column]; }
-        @Override public Class<?> getColumnClass(int column) { return column < 4 ? Integer.class : Double.class; }
+        @Override public Class<?> getColumnClass(int column) {
+            if (column < 4) {
+                return Integer.class;
+            }
+            return column == 10 ? String.class : Double.class;
+        }
 
         @Override public Object getValueAt(int row, int column) {
             var entry = rows.get(row);
@@ -194,6 +219,11 @@ final class CudaOptimizationPanel extends JPanel {
                 case 3 -> entry.workload().blockSize();
                 case 4 -> metric.read.applyAsDouble(entry.baseline());
                 case 5 -> metric.read.applyAsDouble(entry.optimized());
+                case 6 -> entry.gpuSpreadReductionPercent();
+                case 7 -> entry.gpuTotalTimeSavedMs();
+                case 8 -> entry.gpuTotalReductionPercent();
+                case 9 -> entry.gpuAccelerationFactor();
+                case 10 -> entry.status().name();
                 default -> throw new IndexOutOfBoundsException(column);
             };
         }

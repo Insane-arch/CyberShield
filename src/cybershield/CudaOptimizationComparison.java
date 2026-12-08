@@ -43,6 +43,17 @@ record CudaOptimizationComparison(int configurationId, CudaSimulationConfig work
                 || !Double.isFinite(gpuTotalTimeSavedMs)) {
             throw new IllegalArgumentException("Invalid benchmark timing reduction.");
         }
+        boolean consistent = switch (status) {
+            case IMPROVED -> baseline.gpuTotalMedianMs() >= optimized.gpuTotalMedianMs()
+                    && gpuTotalTimeSavedMs >= 0 && gpuTotalReductionPercent >= 0 && gpuAccelerationFactor >= 1;
+            case REGRESSED -> baseline.gpuTotalMedianMs() <= optimized.gpuTotalMedianMs()
+                    && gpuTotalTimeSavedMs <= 0 && gpuTotalReductionPercent <= 0 && gpuAccelerationFactor <= 1;
+            case UNCHANGED -> baseline.gpuTotalMedianMs() == optimized.gpuTotalMedianMs()
+                    && gpuTotalTimeSavedMs == 0 && gpuTotalReductionPercent == 0 && gpuAccelerationFactor == 1;
+        };
+        if (!consistent) {
+            throw new IllegalArgumentException("Optimization status disagrees with the reported GPU total change.");
+        }
     }
 
     static List<CudaOptimizationComparison> compareSummaries(List<CudaBenchmarkSummary> baseline,
