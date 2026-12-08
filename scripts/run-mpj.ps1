@@ -72,11 +72,14 @@ try {
     $batchTaskCount = 12
     if ($Program -in @("CollectiveSimulation", "BatchSimulation")) {
         $argumentCount = if ($Program -eq "BatchSimulation") { 3 } else { 2 }
-        if ($ProgramArguments.Count -notin @(0, $argumentCount)) {
-            throw "$Program expects no arguments or $argumentCount workload arguments."
+        $roundRobin = $Program -eq "BatchSimulation" -and
+            $ProgramArguments.Count -eq 4 -and $ProgramArguments[3] -ceq "--round-robin"
+        if ($ProgramArguments.Count -notin @(0, $argumentCount) -and !$roundRobin) {
+            $option = if ($Program -eq "BatchSimulation") { " with optional --round-robin" } else { "" }
+            throw "$Program expects no arguments or $argumentCount workload arguments$option."
         }
 
-        if ($ProgramArguments.Count -eq $argumentCount) {
+        if ($ProgramArguments.Count -ge $argumentCount) {
             $computerCount = 0
             $stepCount = 0
 
@@ -105,6 +108,9 @@ try {
             $ProgramArguments = @([string]$computerCount, [string]$stepCount)
             if ($Program -eq "BatchSimulation") {
                 $ProgramArguments += [string]$batchTaskCount
+            }
+            if ($roundRobin) {
+                $ProgramArguments += "--round-robin"
             }
         }
     } elseif ($Program -eq "PointToPointDemo") {

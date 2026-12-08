@@ -62,6 +62,8 @@
 | 234–235 | Collective regressions and local multi-rank verification | COMPLETED | `c15d494` | Nine bounded launcher cases passed. A separate four-rank run verified all three worker totals. Pushed at 132 reachable commits, 107 Sultan author-email matches |
 | 236 | MPJ architecture and execution documentation | COMPLETED | `fb52a9f` | Documented the reduction, current batch options and regression suite. Pushed at 133 reachable commits, 108 Sultan author-email matches |
 | 237–241 | Workload, independent tasks, batches, task IDs and validation | PREVIOUSLY SATISFIED | `c6a5b18`, `e5750ce`, `e708b72` | TCP request snapshots and MPJ IDs preserve workload order. Both entry points validate workload bounds |
+| 242 | Shared deterministic chain workloads | COMPLETED | `f13e5b0` | Fresh Java and MPJ builds and all nine MPJ launcher cases passed using the shared scenario generator. Pushed at 134 reachable commits, 109 Sultan author-email matches |
+| 243–245, 247–250 | Balanced/counted contiguous rank partitions, endpoint assignment, remainder and idle ranks | PREVIOUSLY SATISFIED | `8c138f0`, `e5750ce`, `c15d494` | Fixed workers receive their assigned scenarios. Balanced and uneven MPJ counts preserve all tasks; the launcher verified five ranks with two tasks |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

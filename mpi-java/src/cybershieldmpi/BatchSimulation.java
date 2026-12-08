@@ -13,10 +13,11 @@ public class BatchSimulation {
 
     private static int[] readConfiguration(String[] args) {
         if (args.length == 0) {
-            return new int[] {1, 100, 99, 12};
+            return new int[] {1, 100, 99, 12, 0};
         }
-        if (args.length != 3) {
-            throw new IllegalArgumentException("Use no arguments or three: computers steps tasks.");
+        boolean roundRobin = args.length == 4 && "--round-robin".equals(args[3]);
+        if (args.length != 3 && !roundRobin) {
+            throw new IllegalArgumentException("Use no arguments or computers steps tasks [--round-robin].");
         }
         int size = Integer.parseInt(args[0]);
         int steps = Integer.parseInt(args[1]);
@@ -24,7 +25,7 @@ public class BatchSimulation {
         if (size < 3 || size > 1000 || steps < 0 || steps > 1000 || tasks < 1 || tasks > 100) {
             throw new IllegalArgumentException("Use 3 to 1000 computers, 0 to 1000 steps, and 1 to 100 tasks.");
         }
-        return new int[] {1, size, steps, tasks};
+        return new int[] {1, size, steps, tasks, roundRobin ? 1 : 0};
     }
 
     private static String scenarioName(int scenario) {
@@ -69,8 +70,8 @@ public class BatchSimulation {
                 return;
             }
 
-            // Status, computers, steps, task count.
-            int[] configuration = new int[4];
+            // Status, computers, steps, task count, round-robin flag.
+            int[] configuration = new int[5];
 
             if (rank == 0) {
                 System.out.println("CyberShield - MPJ Batch Simulation");
@@ -95,8 +96,9 @@ public class BatchSimulation {
             int steps = configuration[2];
             int taskCount = configuration[3];
             var tasks = DistributedBatch.chainWorkload(size, steps, taskCount);
+            boolean roundRobin = configuration[4] == 1;
 
-            // Divide tasks into contiguous blocks.
+            // Store each rank's assigned IDs in a contiguous scatter buffer.
             // The first remainder ranks receive one additional task.
             int[] taskCounts = new int[rankCount];
             int[] taskOffsets = new int[rankCount];
@@ -122,14 +124,18 @@ public class BatchSimulation {
             int[] allTaskIds = new int[taskCount];
 
             if (rank == 0) {
-                for (int taskId = 0; taskId < taskCount; taskId++) {
-                    allTaskIds[taskId] = taskId;
+                for (int owner = 0; owner < rankCount; owner++) {
+                    for (int index = 0; index < taskCounts[owner]; index++) {
+                        int position = taskOffsets[owner] + index;
+                        allTaskIds[position] = roundRobin ? owner + index * rankCount : position;
+                    }
                 }
 
                 System.out.println("\nRanks: " + rankCount);
                 System.out.println("Simulation tasks: " + taskCount);
                 System.out.println("Computers per task: " + size);
                 System.out.println("Steps per task: " + steps);
+                System.out.println("Task allocation policy: " + (roundRobin ? "round-robin" : "contiguous"));
                 System.out.println("Task allocation:");
 
                 for (int owner = 0; owner < rankCount; owner++) {
@@ -183,8 +189,9 @@ public class BatchSimulation {
                             index < taskCounts[owner];
                             index++) {
 
-                        int taskId = taskOffsets[owner] + index;
-                        int offset = taskId * 2;
+                        int position = taskOffsets[owner] + index;
+                        int taskId = allTaskIds[position];
+                        int offset = position * 2;
                         int returnedTaskId = gatheredResults[offset];
                         int gatheredTotal = gatheredResults[offset + 1];
 
