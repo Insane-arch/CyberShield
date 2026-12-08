@@ -25,6 +25,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private final Map<Integer, JCheckBox> blockChoices = new LinkedHashMap<>();
     private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(1, 0, CudaBenchmarkConfig.MAX_WARMUPS, 1));
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(3, 1, CudaBenchmarkConfig.MAX_TRIALS, 1));
+    private final JButton cancel = new JButton("Cancel sweep");
     private final JButton run = new JButton("Run block-size sweep");
     private final JProgressBar progress = new JProgressBar();
     private final JLabel status = new JLabel("Block-size benchmark setup");
@@ -32,6 +33,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private final ProjectPaths paths;
     private final Consumer<Boolean> busy;
     private Thread worker;
+    private boolean cancelRequested;
 
     CudaBlockSweepPanel(ProjectPaths paths, Consumer<Boolean> busy) {
         super(new BorderLayout(8, 8));
@@ -47,6 +49,9 @@ final class CudaBlockSweepPanel extends JPanel {
         addSpinner(warmups, "Sweep warm-ups");
         addSpinner(trials, "Sweep measured trials");
         controls.add(run);
+        controls.add(cancel);
+        cancel.setEnabled(false);
+        cancel.addActionListener(event -> cancel());
         run.addActionListener(event -> start());
         blockControls.add(new JLabel("Threads per block"));
         for (int size : CudaSimulationConfig.SUPPORTED_BLOCK_SIZES) {
@@ -75,6 +80,7 @@ final class CudaBlockSweepPanel extends JPanel {
             status.setText(failure.getMessage());
             return;
         }
+        cancelRequested = false;
         status.setText("Checking CUDA device and starting the sweep...");
         progress.setVisible(true);
         progress.setIndeterminate(true);
@@ -101,6 +107,9 @@ final class CudaBlockSweepPanel extends JPanel {
     }
 
     private void showProgress(CudaBlockSweepService.Progress update) {
+        if (cancelRequested || worker == null) {
+            return;
+        }
         progress.setIndeterminate(false);
         progress.setMaximum(update.total());
         progress.setValue(update.completed());
@@ -113,7 +122,9 @@ final class CudaBlockSweepPanel extends JPanel {
         progress.setIndeterminate(false);
         progress.setVisible(false);
         worker = null;
-        if (failure == null) {
+        if (cancelRequested) {
+            status.setText("Block-size sweep cancelled.");
+        } else if (failure == null) {
             status.setText(result.measuredTrials().size() + " measured trials completed.");
         } else {
             status.setText(CudaFailureFeedback.summary(failure));
@@ -125,16 +136,24 @@ final class CudaBlockSweepPanel extends JPanel {
     void setAvailable(boolean available) {
         boolean editable = available && worker == null;
         run.setEnabled(editable);
+        cancel.setEnabled(worker != null && !cancelRequested);
         computerCounts.setEnabled(editable);
         warmups.setEnabled(editable);
         trials.setEnabled(editable);
         blockChoices.values().forEach(choice -> choice.setEnabled(editable));
     }
 
-    @Override public void removeNotify() {
-        if (worker != null) {
+    private void cancel() {
+        if (worker != null && !cancelRequested) {
+            cancelRequested = true;
+            cancel.setEnabled(false);
+            status.setText("Cancelling block-size sweep...");
             worker.interrupt();
         }
+    }
+
+    @Override public void removeNotify() {
+        cancel();
         super.removeNotify();
     }
 
