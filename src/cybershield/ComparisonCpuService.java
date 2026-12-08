@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Map;
 
 final class ComparisonCpuService {
@@ -13,6 +14,24 @@ final class ComparisonCpuService {
     ComparisonResult multithreaded(ComparisonWorkload workload, int workers) throws InterruptedException {
         return runBatch(workload, ComparisonMode.MULTITHREADED_CPU, CpuBatchExecutionService.Schedule.STATIC,
                 Math.min(workers, workload.tasks()));
+    }
+
+    ComparisonResult dataParallel(ComparisonWorkload workload, int workers) throws InterruptedException {
+        return runSteps(workload, ComparisonMode.DATA_PARALLEL_CPU, CpuExecutionResult.Mode.PER_STEP, workers);
+    }
+
+    private ComparisonResult runSteps(ComparisonWorkload workload, ComparisonMode mode,
+                                      CpuExecutionResult.Mode engine, int workers) throws InterruptedException {
+        var steps = new CpuExecutionService();
+        var tasks = new ArrayList<ComparisonResult.Task>();
+        long elapsed = 0;
+        for (var scenario : workload.scenarios(workers)) {
+            var result = steps.run(scenario, engine);
+            elapsed += result.elapsedNanos();
+            tasks.add(new ComparisonResult.Task(scenario.defence(), result.compromisedCount(), result.states()));
+        }
+        return new ComparisonResult(mode, workload, tasks,
+                Map.of(ComparisonTiming.COMPUTE, Duration.ofNanos(elapsed)), workers, false);
     }
 
     private ComparisonResult runBatch(ComparisonWorkload workload, ComparisonMode mode,
