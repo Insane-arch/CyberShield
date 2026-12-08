@@ -24,6 +24,9 @@ final class CudaBlockSweepService {
     List<CudaSimulationResult> run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
         var measured = new ArrayList<CudaSimulationResult>(plan.workloads().size());
         for (var workload : plan.workloads()) {
+            for (int warmup = 0; warmup < plan.warmups(); warmup++) {
+                simulation.run(workload);
+            }
             measured.add(simulation.run(workload));
         }
         return List.copyOf(measured);
