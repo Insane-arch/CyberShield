@@ -19,10 +19,16 @@ final class CpuBenchmarkService {
         return measureStep(plan.repetitions(), workload, mode, reference);
     }
 
-    List<CpuTimingSeries> threadedTimings(CpuBenchmarkPlan plan) throws InterruptedException {
+    CpuBenchmarkResult run(CpuBenchmarkPlan plan) throws InterruptedException {
+        var measured = new ArrayList<CpuTimingSeries>();
+        measured.add(sequentialBaseline(plan));
+        measured.addAll(dataParallelTimings(plan));
         var workloads = plan.scenarioBatch();
         var reference = batch.run(workloads, CpuBatchExecutionService.Schedule.SEQUENTIAL, 1);
-        return measureSchedule(plan, workloads, CpuBatchExecutionService.Schedule.STATIC, reference);
+        for (var schedule : CpuBatchExecutionService.Schedule.values()) {
+            measured.addAll(measureSchedule(plan, workloads, schedule, reference));
+        }
+        return new CpuBenchmarkResult(plan, measured);
     }
 
     private List<CpuTimingSeries> measureSchedule(CpuBenchmarkPlan plan, List<CpuWorkload> workloads,
