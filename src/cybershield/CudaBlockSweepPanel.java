@@ -57,8 +57,15 @@ final class CudaBlockSweepPanel extends JPanel {
         }
     }
 
+    private final Consumer<HistoryRecord> history;
+
     CudaBlockSweepPanel(ProjectPaths paths, Consumer<Boolean> busy) {
+        this(paths, busy, ignored -> {});
+    }
+
+    CudaBlockSweepPanel(ProjectPaths paths, Consumer<Boolean> busy, Consumer<HistoryRecord> history) {
         super(new BorderLayout(8, 8));
+        this.history = history;
         this.paths = paths;
         this.busy = busy;
         setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
@@ -166,6 +173,7 @@ final class CudaBlockSweepPanel extends JPanel {
         } else if (failure == null) {
             showResult(result);
             status.setText("Block-size sweep verified.");
+            history.accept(ExternalHistoryCapture.blockSweep(result.result()));
         } else {
             showFailure("Sweep failed.", failure);
         }

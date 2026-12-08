@@ -64,12 +64,19 @@ final class CudaSimulationPanel extends JPanel {
                 config.gpuBlocks(), config.unusedThreads()));
     }
 
+    private final java.util.function.Consumer<HistoryRecord> history;
+
     CudaSimulationPanel(ProjectPaths paths) {
+        this(paths, ignored -> {});
+    }
+
+    CudaSimulationPanel(ProjectPaths paths, java.util.function.Consumer<HistoryRecord> history) {
         super(new BorderLayout());
         this.paths = paths;
+        this.history = history;
         controller = new CudaExecutionController(new CudaSimulationService(paths));
         benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
-                benchmarking -> updateControls(!benchmarking));
+                benchmarking -> updateControls(!benchmarking), history);
         diagnostics = new CudaDiagnosticsPanel(paths, checking -> updateControls(!checking));
         IntegerInputs.preserveUncommittedText(computers);
         IntegerInputs.preserveUncommittedText(steps);
@@ -144,6 +151,7 @@ final class CudaSimulationPanel extends JPanel {
                 if (result != null) {
                     results.showResult(CudaResultPresentation.from(result));
                     performance.showData(CudaPerformanceData.from(result));
+                    history.accept(ExternalHistoryCapture.cudaSimulation(result));
                     if (views.getSelectedIndex() == 0) {
                         views.setSelectedComponent(results);
                     }

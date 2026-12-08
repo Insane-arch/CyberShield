@@ -43,8 +43,15 @@ final class DistributedDashboardPanel extends JPanel {
     private final JSpinner connectTimeout = new JSpinner(new SpinnerNumberModel(5000, 1, 3_600_000, 500));
     private final JSpinner readTimeout = new JSpinner(new SpinnerNumberModel(10000, 1, 3_600_000, 500));
 
+    private final java.util.function.Consumer<HistoryRecord> history;
+
     DistributedDashboardPanel() {
+        this(ignored -> {});
+    }
+
+    DistributedDashboardPanel(java.util.function.Consumer<HistoryRecord> history) {
         super(new BorderLayout(8, 8));
+        this.history = history;
         JLabel classLabel = new JLabel("Sultan’s compiled classes");
         classLabel.setLabelFor(classes);
         classes.getAccessibleContext().setAccessibleName(classLabel.getText());
@@ -159,6 +166,7 @@ final class DistributedDashboardPanel extends JPanel {
                 status.setText(completion);
                 if (verified != null) {
                     populate(mpi ? mpiRows : workerRows, verified.result());
+                    history.accept(ExternalHistoryCapture.distributed(verified, selected, mpiConfig, manageWorkers));
                     results.setSelectedIndex(mpi ? 2 : 1);
                 }
                 if (verified != null) {

@@ -138,17 +138,17 @@ public class CyberShieldGUI extends JFrame {
         JPanel root = new JPanel(new BorderLayout(12, 12));
         root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         JTabbedPane workspaces = new JTabbedPane();
+        var runHistory = new RunHistoryPanel(HistoryStore.forUser());
         workspaces.addTab("Network simulation", root);
         try {
-            workspaces.addTab("CUDA / GPU", new CudaSimulationPanel(ProjectPaths.discover()));
+            workspaces.addTab("CUDA / GPU", new CudaSimulationPanel(ProjectPaths.discover(), runHistory::record));
         } catch (IllegalStateException unavailable) {
             var message = new JLabel("Launch CyberShield from its project directory to use CUDA.");
             message.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
             workspaces.addTab("CUDA / GPU", message);
         }
-        var runHistory = new RunHistoryPanel(HistoryStore.forUser());
         workspaces.addTab("CPU parallelism", new CpuDashboardPanel(runHistory::record));
-        DistributedDashboardPanel distributed = new DistributedDashboardPanel();
+        DistributedDashboardPanel distributed = new DistributedDashboardPanel(runHistory::record);
         workspaces.addTab("Distributed", distributed);
         workspaces.addTab("Performance comparison", new ComparisonDashboardPanel(distributed, runHistory::record));
         workspaces.addTab("History and reports", runHistory);

@@ -76,6 +76,10 @@ final class CudaTrialPanel extends JPanel {
     }
 
     void openCsv(Path path) {
+        openCsv(path, ignored -> {});
+    }
+
+    void openCsv(Path path, java.util.function.Consumer<List<CudaBenchmarkTrial>> imported) {
         if (importer != null) {
             importer.cancel(true);
         }
@@ -92,6 +96,7 @@ final class CudaTrialPanel extends JPanel {
                 try {
                     var trials = get();
                     showTrials(trials);
+                    imported.accept(trials);
                     status.setText(trials.size() + " measured trials from " + path.getFileName());
                 } catch (ExecutionException failure) {
                     status.setText(failure.getCause().getMessage());

@@ -38,13 +38,21 @@ final class CudaBenchmarkPanel extends JPanel {
     private final Consumer<Boolean> busy;
     private SwingWorker<NativeProcessResult, String> worker;
 
+    private final Consumer<HistoryRecord> history;
+
     CudaBenchmarkPanel(ProjectPaths paths, Supplier<CudaSimulationConfig> workload, Consumer<Boolean> busy) {
+        this(paths, workload, busy, ignored -> {});
+    }
+
+    CudaBenchmarkPanel(ProjectPaths paths, Supplier<CudaSimulationConfig> workload, Consumer<Boolean> busy,
+                       Consumer<HistoryRecord> history) {
         super(new BorderLayout(8, 8));
+        this.history = history;
         this.paths = paths;
         this.service = new CudaBenchmarkService(paths);
         this.workload = workload;
         this.busy = busy;
-        blockSweep = new CudaBlockSweepPanel(paths, busy);
+        blockSweep = new CudaBlockSweepPanel(paths, busy, history);
         memory = new CudaMemoryDashboard(paths, busy);
         IntegerInputs.preserveUncommittedText(warmups);
         IntegerInputs.preserveUncommittedText(trials);
@@ -123,7 +131,7 @@ final class CudaBenchmarkPanel extends JPanel {
                 progressBar.setVisible(false);
                 if (failure == null) {
                     output.setText(result.getStandardOutput());
-                    trialPanel.openCsv(trialCsv);
+                    trialPanel.openCsv(trialCsv, measured -> history.accept(ExternalHistoryCapture.cudaBenchmark(config, measured)));
                     summaryPanel.openCsv(summaryCsv);
                     status.setText("Benchmark verified. Trial and summary CSV files were saved in out.");
                 } else {
