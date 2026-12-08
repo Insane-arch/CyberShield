@@ -21,14 +21,22 @@ final class CudaBlockSweepService {
         this.simulation = simulation;
     }
 
-    List<CudaSimulationResult> run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
-        var measured = new ArrayList<CudaSimulationResult>(plan.measuredExecutions());
+    List<CudaBenchmarkTrial> run(CudaBlockSweepPlan plan) throws IOException, InterruptedException {
+        var measured = new ArrayList<CudaBenchmarkTrial>(plan.measuredExecutions());
+        int configurationId = 0;
         for (var workload : plan.workloads()) {
+            configurationId++;
             for (int warmup = 0; warmup < plan.warmups(); warmup++) {
                 simulation.run(workload);
             }
-            for (int trial = 0; trial < plan.trials(); trial++) {
-                measured.add(simulation.run(workload));
+            for (int trial = 1; trial <= plan.trials(); trial++) {
+                var timing = simulation.run(workload).combinedTiming();
+                if (timing.speedup().isEmpty()) {
+                    throw new IOException("Simulation did not report measured speedup for block size " + workload.blockSize() + ".");
+                }
+                measured.add(new CudaBenchmarkTrial(configurationId, workload, trial,
+                        timing.cpuMilliseconds(), timing.gpuPropagationMilliseconds(),
+                        timing.gpuTotalMilliseconds(), timing.speedup().getAsDouble()));
             }
         }
         return List.copyOf(measured);
