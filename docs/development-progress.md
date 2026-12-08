@@ -236,4 +236,6 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
+A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
+
 Next: milestone 388, PDC concepts documentation.
