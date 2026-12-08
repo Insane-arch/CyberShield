@@ -9,15 +9,18 @@
 - Sultan authorized local commits and pushes. The working identity is Sultan Majeed, `247187@students.au.edu.pk`.
 - Windows PowerShell 5.1, Microsoft OpenJDK and javac 25.0.4.1, MPJ Express 0.44 with `mpj.jar` present. Current shell reports 12 logical processors.
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
-- The first confirmed open milestone is 107 in S1 phase 1. Later features exist and require reconciliation against the [roadmap](sultan-development-roadmap.md).
+- The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
+- The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
+- Current work is S1 phase 2. The next milestone is 111. Later features remain subject to reconciliation against the [roadmap](sultan-development-roadmap.md).
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
 | 103 | Distributed execution options | PREVIOUSLY SATISFIED | `c6a5b18` | API options applied by the passing batch cases |
 | 104 | Resolved worker endpoint representation | PREVIOUSLY SATISFIED | `c6a5b18` | Batch cases use configured loopback endpoints |
 | 105–106 | Endpoint address and port validation | PREVIOUSLY SATISFIED | `8d6c9dd`, `c6a5b18` | Resolved endpoints and nonzero ports enforced in source. Explicit boundary checks tracked under 119 |
-| 107 | Structured distributed execution request | IN PROGRESS | — | Existing API accepts the workload, workers and options as separate arguments |
+| 107 | Structured distributed execution request | COMPLETED | `e708b72` | Fresh compilation and a loopback case verified defensive copies and input-ordered results. Pushed at 109 reachable commits, 84 Sultan author-email matches |
 | 108–110 | Structured task result, status and diagnostic | PREVIOUSLY SATISFIED | `c6a5b18` | Batch cases verify successful, invalid, exhausted and transport outcomes |
+| 112–115 | Chain scenario, workload model and bounds, and expected result | PREVIOUSLY SATISFIED | `c6a5b18` | Task records represent the scenario and apply size, step and scenario bounds. The coordinator validates known chain totals |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

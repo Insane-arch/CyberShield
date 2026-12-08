@@ -27,6 +27,14 @@ public final class DistributedBatch {
             }
         }
 
+        /** Runs this workload locally on a fresh chain using the sequential simulator. */
+        public int sequentialTotal() {
+            Network network = NetworkFactory.createChainScenario(computers, scenario);
+            ScenarioTask reference = new ScenarioTask(network, steps);
+            reference.run();
+            return reference.getCompromisedCount();
+        }
+
         int expectedTotal() {
             return switch (scenario) {
                 case NetworkFactory.ISOLATION -> 1;

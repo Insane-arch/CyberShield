@@ -169,6 +169,10 @@ public final class DistributedBatchChecks {
         List<DistributedBatch.Task> tasks = List.of(new DistributedBatch.Task(100, 99, 0),
                 new DistributedBatch.Task(3, 0, 1), new DistributedBatch.Task(5, 10, 2),
                 new DistributedBatch.Task(1000, 0, 0));
+        check(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList().equals(List.of(100, 1, 2, 1)),
+                "Wrong sequential reference totals");
+        check(tasks.get(0).sequentialTotal() == 100, "Repeating the reference changed the result");
+        System.out.println("PASS: Sequential references agree with known chain totals");
         testDynamicAllocation(tasks);
         System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
         testReassignment(tasks.get(0));

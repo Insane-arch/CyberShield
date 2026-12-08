@@ -13,6 +13,10 @@ var request = new DistributedBatch.Request(tasks, workers, options);
 var report = DistributedBatch.run(request, System.out::println);
 ```
 
+Use `task.sequentialTotal()` to run the same workload against a fresh chain in
+the local sequential simulator. This provides a reference for correctness and
+benchmarking.
+
 Each worker handles one request at a time. The coordinator assigns the next
 pending task when a worker finishes. Start workers with enough sessions for the
 batch. The busiest worker can process every task if the others become unavailable.
