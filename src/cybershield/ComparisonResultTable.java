@@ -37,8 +37,8 @@ final class ComparisonResultTable extends JPanel {
 
     private static String[] columns(ComparisonTiming scope) {
         return scope == ComparisonTiming.PROCESS
-                ? new String[]{"Mode", "Tasks", "Workers / ranks", "Process wall (ms)", "Details"}
-                : new String[]{"Mode", "Tasks", "Workers", "Compute (ms)", "CUDA total (ms)", "Details"};
+                ? new String[]{"Mode", "Tasks", "Workers / ranks", "Process wall (ms)", "Correctness", "Details"}
+                : new String[]{"Mode", "Tasks", "Workers", "Compute (ms)", "CUDA total (ms)", "Correctness", "Details"};
     }
 
     static boolean inScope(ComparisonMode mode, ComparisonTiming scope) {
@@ -63,7 +63,10 @@ final class ComparisonResultTable extends JPanel {
             if (scope == ComparisonTiming.COMPUTE) {
                 cells.add(gpuTotal == null ? null : ComparisonTiming.GPU_TOTAL.milliseconds(gpuTotal));
             }
-            cells.add(candidate.failure());
+            var correctness = candidate.correctness();
+            cells.add(correctness == null ? "Failed" : correctness.level().toString());
+            cells.add(correctness != null && !correctness.verified()
+                    ? "Tasks " + correctness.mismatchedTasks() : candidate.failure());
             rows.addRow(cells.toArray());
         }
     }
