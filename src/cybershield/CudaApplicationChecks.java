@@ -2,11 +2,17 @@ package cybershield;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -20,6 +26,9 @@ public final class CudaApplicationChecks {
         }
         if (args.length == 0 || args[0].equals("config")) {
             checkWorkloadConsistency();
+        }
+        if (args.length == 0 || args[0].equals("benchmark")) {
+            checkBenchmarkWorkspace();
         }
         System.out.println("CUDA application checks passed.");
     }
@@ -69,6 +78,68 @@ public final class CudaApplicationChecks {
                 return null;
             });
         }
+    }
+
+    private static void checkBenchmarkWorkspace() throws Exception {
+        Path directory = Files.createTempDirectory("CyberShield GUI benchmark (test) ");
+        try {
+            var paths = prepareWorkspace(directory, true);
+            var workspace = onEdt(() -> new CudaSimulationPanel(paths));
+            onEdt(() -> {
+                spinner(workspace, "Computers").setValue(3);
+                spinner(workspace, "Warm-ups").setValue(0);
+                spinner(workspace, "Measured trials").setValue(1);
+                button(workspace, "Run benchmark").doClick(0);
+                require(!button(workspace, "Run CUDA").isEnabled(), "simulation must wait for the benchmark");
+                return null;
+            });
+            await(() -> button(workspace, "Run benchmark").isEnabled());
+            onEdt(() -> {
+                require(hasLabel(workspace, "Benchmark verified."), "native benchmark completed");
+                require(button(workspace, "Run CUDA").isEnabled(), "simulation controls restored after benchmark");
+                return null;
+            });
+            try (var output = Files.list(paths.getOutputDirectory())) {
+                var names = output.map(path -> path.getFileName().toString()).toList();
+                require(names.stream().anyMatch(name -> name.endsWith("-trials.csv"))
+                        && names.stream().anyMatch(name -> name.endsWith("-summary.csv")), "benchmark CSV exports");
+            }
+            await(() -> hasLabel(workspace, "1 measured trials from ")
+                    && hasLabel(workspace, "1 configurations from "));
+        } finally {
+            cleanWorkspace(directory);
+        }
+    }
+
+    private static ProjectPaths prepareWorkspace(Path directory, boolean includeBenchmark) throws Exception {
+        var project = ProjectPaths.discover().getProjectRoot();
+        var files = new java.util.ArrayList<>(List.of("src/cybershield/CyberShieldGUI.java",
+                "cuda/CudaContainment.cu", "scripts/build-cuda.cmd"));
+        if (includeBenchmark) {
+            files.addAll(List.of("out/CudaContainment.exe", "scripts/benchmark-cuda.ps1"));
+        }
+        for (String name : files) {
+            Path target = directory.resolve(name);
+            Files.createDirectories(target.getParent());
+            Files.copy(project.resolve(name), target);
+        }
+        return ProjectPaths.discover(directory);
+    }
+
+    private static void cleanWorkspace(Path directory) throws Exception {
+        try (var paths = Files.walk(directory)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
+    }
+
+    private static JSpinner spinner(Container parent, String label) {
+        return (JSpinner) find(parent, JLabel.class, candidate -> label.equals(candidate.getText())).getLabelFor();
+    }
+
+    private static boolean hasLabel(Container parent, String prefix) {
+        return locate(parent, JLabel.class, label -> label.getText() != null && label.getText().startsWith(prefix)) != null;
     }
 
     private static Component tab(JTabbedPane tabs, String title) {
