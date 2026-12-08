@@ -2,6 +2,8 @@ package cybershield;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
+import java.util.stream.IntStream;
 
 final class CpuBatchExecutionService {
     enum Schedule { SEQUENTIAL, STATIC, DYNAMIC, PRODUCER_CONSUMER, FORK_JOIN }
@@ -36,8 +38,10 @@ final class CpuBatchExecutionService {
             tasks[index] = new ScenarioTask(networks[index], workload.steps());
         }
 
+        var scheduled = schedule == Schedule.DYNAMIC ? admissionOrder(workloads).stream()
+                .map(index -> tasks[index]).toArray(ScenarioTask[]::new) : tasks;
         long start = System.nanoTime();
-        execute(schedule, tasks, workers);
+        execute(schedule, scheduled, workers);
         long elapsed = System.nanoTime() - start;
 
         var results = new ArrayList<ScenarioResult>(tasks.length);
@@ -46,6 +50,17 @@ final class CpuBatchExecutionService {
                     CpuExecutionService.snapshot(networks[index])));
         }
         return new Result(schedule, workers, elapsed, results);
+    }
+
+    static List<Integer> admissionOrder(List<CpuWorkload> workloads) {
+        return IntStream.range(0, workloads.size()).boxed()
+                .sorted(Comparator.comparingLong((Integer index) -> estimatedWork(workloads.get(index))).reversed())
+                .toList();
+    }
+
+    private static long estimatedWork(CpuWorkload workload) {
+        // The current CPU implementation scans potential neighbours within each simulation step.
+        return (long) workload.computers() * workload.computers() * workload.steps();
     }
 
     private static void execute(Schedule schedule, ScenarioTask[] tasks, int workers) throws InterruptedException {
