@@ -35,9 +35,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 195 | Cancellation and interruption | COMPLETED | `021e6c8` | 196 | Real native execution cancelled and completed on the EDT with a cancellation result |
 | 196 | Automated asynchronous execution tests | COMPLETED | `8ca27b0` | 197 | Three async scenarios passed on local hardware plus all 22 native process regression checks |
 | 197 | CUDA simulation workspace | COMPLETED | `e81a5f1` | 198 | Constructed the unified Swing window and verified the CUDA workspace tab |
-| 198–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 198 | Network size controls | COMPLETED | `3bf9076` | 199 | Swing probe verified default and min/max computer count |
+| 199–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 198, network size controls.
+Next: milestone 199, simulation step controls.
