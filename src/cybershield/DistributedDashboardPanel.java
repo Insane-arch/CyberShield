@@ -24,6 +24,7 @@ final class DistributedDashboardPanel extends JPanel {
     private final JSpinner ranks = new JSpinner(new SpinnerNumberModel(3, MpjConfiguration.MIN_RANKS,
             MpjConfiguration.MAX_RANKS, 1));
     private final JButton cancel = new JButton("Cancel run");
+    private final JLabel timing = new JLabel("Timing appears after a verified run.");
     private final JTextArea output = new JTextArea(12, 65);
     private Thread active;
     private final JPanel configuration = new JPanel(new GridBagLayout());
@@ -69,7 +70,10 @@ final class DistributedDashboardPanel extends JPanel {
         actions.add(runMpi);
         actions.add(cancel);
         actions.add(status);
-        add(actions, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(actions, BorderLayout.NORTH);
+        footer.add(timing, BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Coordinator output");
         add(new JScrollPane(output), BorderLayout.CENTER);
@@ -97,6 +101,7 @@ final class DistributedDashboardPanel extends JPanel {
         }
         boolean manageWorkers = localWorkers.isSelected();
         output.setText("");
+        timing.setText("Measuring…");
         status.setText(mpi ? "Launching local MPI ranks…" : "Contacting the configured workers…");
         run.setEnabled(false);
         runMpi.setEnabled(false);
@@ -105,15 +110,18 @@ final class DistributedDashboardPanel extends JPanel {
         active = Thread.ofVirtual().start(() -> {
             String message;
             String diagnostics = "";
+            DistributedComparison comparison = null;
             try {
                 java.util.function.Consumer<String> stream = chunk -> SwingUtilities.invokeLater(() -> output.append(chunk));
                 if (mpi) {
                     var result = new MpjExecutionService().execute(mpiConfig, stream);
+                    comparison = DistributedComparison.verify(result);
                     message = result.tasks().size() + " tasks verified across " + mpiConfig.ranks() + " local ranks.";
                 } else {
                     var coordinator = new DistributedCoordinatorService();
                     DistributedResult result = manageWorkers ? coordinator.executeWithLoopbackWorkers(selected, stream)
                             : coordinator.execute(selected, stream);
+                    comparison = DistributedComparison.verify(result);
                     message = result.tasks().size() + " worker results match the local reference.";
                 }
             } catch (InterruptedException failure) {
@@ -126,6 +134,7 @@ final class DistributedDashboardPanel extends JPanel {
                 message = mode + " run failed. See the run output.";
                 diagnostics = failure.getMessage();
             }
+            DistributedComparison verified = comparison;
             String details = diagnostics;
             String completion = message;
             SwingUtilities.invokeLater(() -> {
@@ -133,6 +142,13 @@ final class DistributedDashboardPanel extends JPanel {
                     output.append(System.lineSeparator() + details);
                 }
                 status.setText(completion);
+                if (verified == null) {
+                    timing.setText("Timing requires a verified run.");
+                } else {
+                    timing.setText(String.format(java.util.Locale.ROOT, "Local computation %.3f ms   |   %s process %.3f ms",
+                            verified.localCompute().toNanos() / 1_000_000.0, mode,
+                            verified.result().elapsed().toNanos() / 1_000_000.0));
+                }
                 active = null;
                 run.setEnabled(true);
                 runMpi.setEnabled(true);
