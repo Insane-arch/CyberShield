@@ -59,6 +59,7 @@ final class ComparisonDashboardPanel extends JPanel {
         views.addTab("Run output", new JScrollPane(output));
         addCharts(ComparisonChart.Metric.TIME);
         addCharts(ComparisonChart.Metric.SPEEDUP);
+        addCharts(ComparisonChart.Metric.EFFICIENCY);
         add(views, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(compare);

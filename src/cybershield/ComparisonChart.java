@@ -14,7 +14,7 @@ import javax.swing.JScrollPane;
 
 final class ComparisonChart extends JPanel {
     enum Metric {
-        TIME("Timing", "%.3f ms"), SPEEDUP("Speedup", "%.3f×");
+        TIME("Timing", "%.3f ms"), SPEEDUP("Speedup", "%.3f×"), EFFICIENCY("Efficiency", "%.1f%%");
 
         final String title;
         final String format;
@@ -77,8 +77,13 @@ final class ComparisonChart extends JPanel {
     }
 
     private OptionalDouble value(ComparisonRun run, ComparisonRun.Row row) {
-        if (metric == Metric.SPEEDUP) {
-            return ComparisonMetrics.from(run.reference(), row.result(), row.correctness(), scope).speedup();
+        if (metric != Metric.TIME) {
+            var metrics = ComparisonMetrics.from(run.reference(), row.result(), row.correctness(), scope);
+            if (metric == Metric.SPEEDUP) {
+                return metrics.speedup();
+            }
+            var efficiency = metrics.efficiency();
+            return efficiency.isPresent() ? OptionalDouble.of(efficiency.getAsDouble() * 100) : efficiency;
         }
         var elapsed = row.result().timings().get(scope);
         return elapsed == null ? OptionalDouble.empty() : OptionalDouble.of(scope.milliseconds(elapsed));
