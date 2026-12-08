@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 and S2 are verified locally. The next implementation is structured worker configuration, milestone 151 in S3 phase 1.
+- S1 and S2 are verified locally. Current work is S3 phase 4, worker infrastructure verification and documentation.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -41,6 +41,10 @@
 | 147 | Invalid message regressions | COMPLETED | `b1ebc6d` | Truncated request, invalid workload and mismatched response ID checks passed. Pushed at 122 reachable commits, 97 Sultan author-email matches |
 | 148–149 | Loopback round trip and wire compatibility | COMPLETED | `b1ebc6d` (verified source) | Real coordinator and worker exchanged three tasks over one connection. The worker and coordinator timeout suites and the persistent worker suite passed all 79 checks. Legacy fixed bytes passed in the Java protocol suite |
 | 150 | Socket protocol technical documentation | COMPLETED | `7ec4c11` | Documented the verified wire format and runnable local example. Pushed at 123 reachable commits, 98 Sultan author-email matches |
+| 151 | Structured worker configuration | COMPLETED | `a679fa6` | The worker's normal entry point uses the configuration record. All 35 persistent and 18 worker timeout checks passed. Pushed at 124 reachable commits, 99 Sultan author-email matches |
+| 152–156 | Bind address, port, timeout, limit and command validation | PREVIOUSLY SATISFIED | `8d6c9dd`, `db28763`, `14dc203` | Kept existing argument order and defaults. The existing invalid timeout and session limit tests pass |
+| 157–164 | Socket server, independent sessions and simulation messages | PREVIOUSLY SATISFIED | `d5b66bd`, `14dc203`, `60287ca` | One real session handled three tasks with correct totals. The persistent suite completed three sessions on one worker |
+| 165–173, 175–177 | Worker timeouts, session recovery, counters, exit status and compatibility | PREVIOUSLY SATISFIED | `db28763`, `14dc203`, `b9daa88` | Persistent and worker timeout tests cover recovery after timeout, successful and failed counters, exit codes and single-session defaults |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

@@ -1,0 +1,33 @@
+package cybershield;
+
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+
+public final class WorkerConfigurationChecks {
+    private static void expectInvalid(InetSocketAddress endpoint, int timeout, int sessions) {
+        try {
+            new WorkerServer.Configuration(endpoint, timeout, sessions);
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError("Accepted invalid worker configuration for " + endpoint
+                + " with timeout " + timeout + " and maximum sessions " + sessions);
+    }
+
+    public static void main(String[] args) {
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        var endpoint = new InetSocketAddress(loopback, 65535);
+        var configuration = new WorkerServer.Configuration(endpoint, 1, 1);
+        if (!configuration.endpoint().equals(endpoint) || configuration.readTimeoutMs() != 1
+                || configuration.maxSessions() != 1) {
+            throw new AssertionError("Worker configuration did not retain validated settings");
+        }
+        expectInvalid(new InetSocketAddress(loopback, 0), 1, 1);
+        expectInvalid(InetSocketAddress.createUnresolved("worker.invalid", 5000), 1, 1);
+        expectInvalid(endpoint, 0, 1);
+        expectInvalid(endpoint, -1, 1);
+        expectInvalid(endpoint, 1, 0);
+        expectInvalid(endpoint, 1, -1);
+        System.out.println("PASS: Worker configuration preserves valid settings and rejects invalid values");
+    }
+}
