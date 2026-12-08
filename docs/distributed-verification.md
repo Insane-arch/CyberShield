@@ -37,3 +37,22 @@ session limits, timeout settings and retry options. See the
 
 Run the coordinator after workers are listening on all three configured ports.
 The [socket benchmark guide](socket-benchmark.md) covers both benchmark sweeps.
+
+## Final local verification on December 8, 2026
+
+Source revision `2011aa0` passed a fresh build of 34 core Java sources and
+eight MPJ sources on Microsoft OpenJDK 25.0.4.1 and MPJ Express 0.44.
+
+| Verification | Outcome |
+| --- | --- |
+| Java containment, protocol, configuration, batch, retry, monitoring and benchmark suites | Passed |
+| PowerShell worker timeout, coordinator timeout, and persistent worker suites | 18, 32, and 35 checks passed |
+| Bounded MPJ launcher suite | All 11 cases passed |
+| Structured MPJ adapter and batch result parser | Passed |
+| Managed three-worker socket demo | Returned 100, 1, and 50 |
+| Hamza's `DistributedIntegrationChecks --mpi`, compiled from read-only revision `b42ca26` | Passed using the fresh Sultan classes |
+
+The latest local checks covered TCP worker loss, cancellation and socket
+cleanup, and MPI point-to-point and collective workloads. Earlier and larger
+local benchmark measurements remain in the [benchmark guide](socket-benchmark.md).
+The local results cover one physical computer.

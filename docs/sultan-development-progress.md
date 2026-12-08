@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S13 have local evidence. Next is S14 final verification and stabilization. The optional dynamic connection batching optimization remains open.
+- S1 through S14 have local evidence. Next is S15 manual integration handover. The optional dynamic connection batching optimization remains open.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -121,6 +121,8 @@
 | 431, 435–436, 440 | Managed loopback workers, MPI and benchmark launchers, and scoped cleanup | PREVIOUSLY SATISFIED | `5d76bdf`, `b90deda`, `2181498` | Existing launchers and sweep scripts start and clean up only their owned processes |
 | 430, 432–434 | Worker, coordinator and managed socket demo launch | COMPLETED | `9a1ed71` | Demo returned 100, 1 and 50. The worker and coordinator wrappers preserve Java's configuration error exit code. Pushed at 174 reachable commits, 149 Sultan author-email matches |
 | 437–439, 441–442 | Combined build and regression workflow | COMPLETED | `e6fed58` | A fresh full run and an independent core-only run passed. Successful scratch cleanup and the artifact retention option were exercised. Pushed at 175 reachable commits, 150 Sultan author-email matches |
+| 443 | Automation technical usage | COMPLETED | `2011aa0` | Documented isolated output, launchers and the combined verifier. Pushed at 176 reachable commits, 151 Sultan author-email matches |
+| 444–462 | Final socket, scheduling, MPI, benchmark and application regressions | COMPLETED | `2011aa0` (verified source) | All 85 PowerShell reliability checks, all 11 bounded MPJ cases, Java suites, managed socket demo and Hamza's read-only integration check passed on fresh builds |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
