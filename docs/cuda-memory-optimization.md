@@ -12,4 +12,10 @@ The original scenario uploads three synchronous integer arrays before its first 
 
 The initial state always represents a compromise at Computer 1. The simulator accepts a single isolated computer ID and a single protected computer ID per scenario. A zero ID disables that defence. These invariants make the three uploads candidates for compact device initialization, subject to state-by-state verification and measured timing.
 
+## Device-to-host result
+
+Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.
+
+Downloading only the compromised count would lose the position checks. Because native GPU states are binary, a narrower representation could reduce payload while retaining the same per-position comparison. The host also checks the expected state independently of the GPU representation.
+
 The host also creates initial state, defence flags, GPU result, CPU result and independent expected-state vectors. Two CUDA events measure the propagation interval. The existing GPU total-time clock starts after event creation and stops before event destruction.
