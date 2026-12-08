@@ -8,6 +8,16 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 final class ComparisonDistributedService {
+    ComparisonResult mpi(ComparisonWorkload workload, MpjConfiguration config, Consumer<String> output)
+            throws IOException, InterruptedException {
+        ComparisonMode.MPI_RANKS.requireCompatible(workload);
+        var result = new MpjExecutionService().execute(config, output);
+        var tasks = result.tasks().stream()
+                .map(row -> new ComparisonResult.Task(row.defence(), row.remote(), List.of())).toList();
+        return new ComparisonResult(ComparisonMode.MPI_RANKS, workload, tasks,
+                Map.of(ComparisonTiming.PROCESS, result.elapsed()), config.ranks(), false);
+    }
+
     ComparisonResult tcp(ComparisonWorkload workload, DistributedConfiguration config, boolean manageWorkers,
                          Consumer<String> output) throws IOException, InterruptedException {
         ComparisonMode.TCP_WORKERS.requireCompatible(workload);
