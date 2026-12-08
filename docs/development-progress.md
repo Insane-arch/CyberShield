@@ -241,7 +241,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 401 | Background distributed execution | COMPLETED | `eb98957` | 402 | Compiled background dashboard orchestration, streamed coordinator output and join-before-restart cancellation |
 | 402 | Result aggregation | COMPLETED | `bcdf44a` | 403 | Compiled typed parsing with pinned scenario counts, unique rows and configured endpoint matches |
 | 403 | Error handling | COMPLETED | `1644645` | 404 | Built the pinned collaborator ref in a temporary fixture and passed three-worker success and missing-worker diagnostics on loopback |
-| 404–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 404 | MPI environment discovery | COMPLETED | `f536fe1` | 405 | Validated both configured MPJ Express jars and independently ran the pinned collaborator launcher with three ranks |
+| 405–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -254,4 +255,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 404, MPI environment discovery.
+Next: milestone 405, MPI execution configuration.
