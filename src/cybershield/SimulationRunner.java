@@ -33,36 +33,6 @@ public class SimulationRunner {
         return value;
     }
 
-    private static int parseScenario(String defence) {
-        switch (defence) {
-            case "none":
-                return NetworkFactory.NO_DEFENCE;
-            case "isolate":
-                return NetworkFactory.ISOLATION;
-            case "protect":
-                return NetworkFactory.PROTECTION;
-            default:
-                throw new IllegalArgumentException(
-                        "Defence must be none, isolate or protect.");
-        }
-    }
-
-    private static Network createNetwork(
-            String topology, int size, int scenario) {
-
-        switch (topology) {
-            case "chain":
-                return NetworkFactory.createChainScenario(size, scenario);
-            case "ring":
-                return NetworkFactory.createRingScenario(size, scenario);
-            case "star":
-                return NetworkFactory.createStarScenario(size, scenario);
-            default:
-                throw new IllegalArgumentException(
-                        "Topology must be chain, ring or star.");
-        }
-    }
-
     private static void verifyStates(
             Network sequential, Network parallel, int step) {
 
@@ -147,7 +117,7 @@ public class SimulationRunner {
         int size = parseNumber(args[1], "Computers", 3, 1000);
         int steps = parseNumber(args[2], "Steps", 0, 1000);
         String defence = args[3].toLowerCase(Locale.ROOT);
-        int scenario = parseScenario(defence);
+        var selectedDefence = CpuWorkload.Defence.fromArgument(defence);
         int workers = parseNumber(
                 args[4], "Workers", 1, Math.min(size, 32));
 
@@ -162,10 +132,9 @@ public class SimulationRunner {
                 ? Path.of(args[5])
                 : Path.of("out", "history", runName);
 
-        Network sequentialNetwork =
-                createNetwork(topology, size, scenario);
-        Network parallelNetwork =
-                createNetwork(topology, size, scenario);
+        var workload = new CpuWorkload(CpuWorkload.Topology.fromArgument(topology), size, steps, selectedDefence, workers);
+        Network sequentialNetwork = workload.createNetwork();
+        Network parallelNetwork = workload.createNetwork();
 
         SequentialSimulator sequential =
                 new SequentialSimulator(sequentialNetwork);
@@ -242,9 +211,9 @@ public class SimulationRunner {
                 + (usePool ? "Reusable thread pool" : "Per-step threads"));
         System.out.println("Initially compromised: Computer 1");
 
-        if (scenario == NetworkFactory.ISOLATION) {
+        if (selectedDefence == CpuWorkload.Defence.ISOLATE) {
             System.out.println("Isolation target: Computer 1");
-        } else if (scenario == NetworkFactory.PROTECTION) {
+        } else if (selectedDefence == CpuWorkload.Defence.PROTECT) {
             System.out.println(
                     "Protection target: Computer " + (size / 2 + 1));
         }

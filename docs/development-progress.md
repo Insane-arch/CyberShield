@@ -185,7 +185,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 345 | Sequential execution adapter | COMPLETED | `b5dbab4` | 348 | Verified sequential initial and first-step outcomes and connected the existing simulation workspace |
 | 346 | Multithreaded execution adapter | COMPLETED | `eb08002` | 349 | Verified static scenario batches against sequential states with one, two, and three workers |
 | 347 | Data-parallel execution adapter | COMPLETED | `7452cc6` | 350 | Verified per-step worker results and final protected-ring states against the sequential engine |
-| 348–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 348 | Thread-pool execution adapter | COMPLETED | `cb570ac` | 351 | Verified pooled star results against the baseline and connected pool cleanup through the shared adapter |
+| 349–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -196,4 +197,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 348, thread-pool execution adapter.
+Next: milestone 349, shared configuration.
