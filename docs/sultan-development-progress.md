@@ -135,8 +135,10 @@ Physical checks remain with the project members.
 - Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
 - Milestone 385's implementation was pushed at `e259f84`, with 180 branch commits and 155 Sultan-authored commits. Batching tests and verified connection savings are recorded above.
 - Milestone 385's measurement and documentation commit `6a6ed2d` was pushed with 181 branch commits and 156 Sultan-authored commits. The unchanged baseline passed all 85 PowerShell checks and the MPJ suite before development resumed.
-- S16 is in progress. Partition ownership and topology tests passed at `d4fc843`, pushed with 182 branch commits and 157 Sultan-authored commits. Milestones 477–478 retain their user-owned status.
+- S16 passed local verification. S17 starts with boundary message allocation and exchange strategies. Milestones 477–478 retain their user-owned status.
 
 | Advanced milestone | Status | Supporting revision | Verification |
 | --- | --- | --- | --- |
 | 482–493, 501 | COMPLETED | `d4fc843` | Contiguous ownership, uneven blocks, excess ranks, global/local IDs, and symmetric boundary edges passed across 60 configurations |
+| 494–500 | COMPLETED | `1ecd81f` | One synthetic chain ran across MPI ranks. Rank-local propagation, final per-node verification and global reduction passed on one, three and five ranks. Pushed with 183 branch commits and 158 Sultan-authored commits |
+| 502–505 | COMPLETED | Graph verification and guide commit | 17 bounded launcher cases passed, including uneven and idle partitions, boundary propagation, zero steps, isolation and protection |

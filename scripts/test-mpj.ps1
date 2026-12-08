@@ -81,3 +81,21 @@ Assert-MpjRun -Name "Batch with idle ranks" `
 Assert-MpjRun -Name "Invalid collective workload" `
     -LauncherArguments "-Program BatchSimulation -Ranks 3 -ProgramArguments @(8,7,0)" `
     -ShouldSucceed $false -ExpectedOutput @("Task count must be a whole number between 1 and 100.")
+
+Assert-MpjRun -Name "Single-rank graph execution" -LauncherArguments "-Program GraphSimulation -Ranks 1" `
+    -ShouldSucceed $true -ExpectedOutput @("Partition sizes: [100]", "Compromised computers: 100")
+Assert-MpjRun -Name "Uneven graph propagates across a boundary" `
+    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,5,0)" `
+    -ShouldSucceed $true -ExpectedOutput @("Partition sizes: [4, 4, 3]", "Compromised computers: 6")
+Assert-MpjRun -Name "Graph execution with idle ranks" `
+    -LauncherArguments "-Program GraphSimulation -Ranks 5 -ProgramArguments @(3,2,0)" `
+    -ShouldSucceed $true -ExpectedOutput @("Partition sizes: [1, 1, 1, 0, 0]", "Compromised computers: 3")
+Assert-MpjRun -Name "Graph without simulation steps" `
+    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,0,0)" `
+    -ShouldSucceed $true -ExpectedOutput @("steps: 0", "Compromised computers: 1")
+Assert-MpjRun -Name "Isolated graph source" `
+    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,10,1)" `
+    -ShouldSucceed $true -ExpectedOutput @("scenario: 1", "Compromised computers: 1")
+Assert-MpjRun -Name "Protection blocks graph propagation" `
+    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,10,2)" `
+    -ShouldSucceed $true -ExpectedOutput @("scenario: 2", "Compromised computers: 5")
