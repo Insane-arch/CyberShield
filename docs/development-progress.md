@@ -259,10 +259,11 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 419 | Distributed performance visualization | COMPLETED | `ec66f85` | 420 | Compiled accessible elapsed-time and task-allocation bars with matched scales |
 | 420 | Local distributed integration tests | COMPLETED | `10909b3` | 421 | Verified matching results and timings twice on dynamic loopback ports, then confirmed the managed workers had exited |
 | 421 | Protocol compatibility tests | COMPLETED | `8c6d96b` | 422 | Verified live pinned workers and coordinator and rejected missing, duplicate, failed and incorrect result rows |
-| 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 423 | Local MPI verification | COMPLETED | `52f1574` | 423 | MPJ Express 0.44 completed all 12 tasks at 1, 3, 5 and 12 local ranks. The parser rejected a failed task |
+| 424–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
-Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–25 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
+Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–26 are complete. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
 
 On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` (182 commits) and Sultan's remote head at `1c7ad8a` (102 commits). At milestone 225, there were 226 local Hamza commits and 303 commits in the union with Sultan's head. The two branch histories contained 25 shared, 201 Hamza-only and 77 Sultan-only commits.
 
@@ -272,4 +273,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 423, local MPI verification. Milestone 422 is USER RESPONSIBILITY.
+Next: milestone 424, distributed architecture and integration requirements documentation.

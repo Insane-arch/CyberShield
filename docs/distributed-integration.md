@@ -33,3 +33,24 @@ Hamza’s legacy `CoordinatorClient` and `WorkerServer` exchange a single task w
 Local computation sums each matching sequential Java simulation after the chain has been constructed. Coordinator process time includes JVM startup, its local reference, dispatch, socket I/O and worker computation. Locally managed worker startup takes place before this measurement. MPI process time includes MPJ and rank startup, the collectives, computation and rank-zero verification. The timer ends when the child process exits.
 
 The pinned collaborator programs expose aggregate task counts. Their outputs do not measure network transit, MPI messaging, or per-worker busy time. Those measurements remain unavailable for this interface. Subtracting sequential compute time from process wall time would combine startup, reference computation, execution and communication in one number.
+
+## Dashboard setup
+
+1. Build Sultan’s sources from the pinned revision in a separate directory. For Java and MPI together, set `MPJ_HOME` and run `./scripts/build-mpj.ps1` from that directory. The build produces core classes in `out` and MPI classes in `out/mpi`.
+2. Open **Distributed** in the Hamza application and enter the absolute path to Sultan’s `out` directory.
+3. For a local TCP check, retain the three default loopback hosts, select **Launch three local loopback workers for this run**, and select **Run distributed comparison**. If a default port is in use, enter three available ports. The verified table should show 100, 1, and 50 compromised nodes.
+4. For existing lab workers, enter the three endpoints supplied by whoever started the workers and clear the local worker checkbox. Ensure each worker has a session available. The two-laptop check is milestone 422 and remains the user’s responsibility.
+5. For MPI, launch the application from an environment with `MPJ_HOME` set, select 1–12 ranks, and choose **Run local MPI batch**. The table should show 12 verified tasks distributed across the selected ranks.
+
+Use **Run output** for process diagnostics and **Performance** for the latest verified timing and task distribution. Each run uses a chain of 100 computers and 99 steps. The coordinator schedules three scenarios and MPI schedules 12 scenarios. Compare each with its own matched local reference.
+
+## Reproducible local verification
+
+After compiling the Hamza Java sources into an isolated class directory, run the integration checks with Sultan’s compiled output directory. Add `--mpi` when the MPJ dependencies are installed.
+
+```powershell
+java -cp $classes cybershield.DistributedIntegrationChecks $collaboratorClasses
+java -cp $classes cybershield.DistributedIntegrationChecks $collaboratorClasses --mpi
+```
+
+The tested collaborator snapshot produced matching TCP results in repeat loopback runs. MPJ Express 0.44 verified all 12 tasks at 1, 3, 5, and 12 ranks on one laptop.
