@@ -69,8 +69,13 @@ public final class CudaApplicationChecks {
         }
     }
 
+    private static CyberShieldGUI isolatedWindow() throws Exception {
+        var history = new HistoryStore(Files.createTempDirectory("cybershield-cuda-window-"));
+        return onEdt(() -> new CyberShieldGUI(history));
+    }
+
     private static void checkSimulationWorkspace() throws Exception {
-        var window = onEdt(CyberShieldGUI::new);
+        var window = isolatedWindow();
         try {
             var run = onEdt(() -> {
                 var navigation = (JTabbedPane) window.getContentPane();
@@ -143,7 +148,7 @@ public final class CudaApplicationChecks {
     }
 
     private static void checkBlockSweepWorkspace() throws Exception {
-        var window = onEdt(CyberShieldGUI::new);
+        var window = isolatedWindow();
         try {
             var sweep = onEdt(() -> {
                 var navigation = (JTabbedPane) window.getContentPane();
@@ -207,7 +212,7 @@ public final class CudaApplicationChecks {
     }
 
     private static void checkMemoryDashboard() throws Exception {
-        var window = onEdt(CyberShieldGUI::new);
+        var window = isolatedWindow();
         try {
             var dashboard = onEdt(() -> {
                 var navigation = (JTabbedPane) window.getContentPane();
@@ -250,7 +255,7 @@ public final class CudaApplicationChecks {
     }
 
     private static void checkCpuDashboard() throws Exception {
-        var window = onEdt(CyberShieldGUI::new);
+        var window = isolatedWindow();
         Path directory = Files.createTempDirectory("CyberShield CPU dashboard ");
         try {
             var dashboard = onEdt(() -> {

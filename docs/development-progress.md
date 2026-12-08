@@ -334,7 +334,9 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 495 | Optimization tests | PREVIOUSLY SATISFIED | `a4a1528` | 325 | Verified fresh lifecycle measurements, matched baseline versus optimized evidence and rejected invalid comparison inputs |
 | 496 | Actual GPU integration | PREVIOUSLY SATISFIED | `656d832` | 436 | Combined regression and fresh native checks ran against the RTX 3060 Laptop GPU with measured computation and transfers |
 | 497 | Main window verification | COMPLETED | `37e2fcd` | 482 | Created and disposed the real Windows Swing frame with isolated history storage and verified minimum size and navigation root |
-| 498–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 498 | Navigation verification | COMPLETED | `065897b` | 483 | Displayed each workspace through the real tab model and verified that Network simulation is the default |
+| 499 | CPU workspace verification | PREVIOUSLY SATISFIED | `fababaf` | 388 | Reran the real CPU dashboard simulation, scheduling, cancellation, restart and CSV regression |
+| 500–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -347,4 +349,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 498, navigation verification.
+Next: milestone 500, CUDA workspace verification.
