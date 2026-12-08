@@ -32,6 +32,7 @@
 | 126–128 | Session-scoped task IDs, task count and workload bounds | PREVIOUSLY SATISFIED | `d5b66bd` | Worker enforces consecutive IDs and 1–100 tasks per session. Configuration and legacy worker suites passed |
 | 129 | Shared binary task encoder | COMPLETED | `627c4c6` | Both coordinator paths use the typed encoder. The retry and batch fixtures accepted the current wire format. Pushed at 116 reachable commits, 91 Sultan author-email matches |
 | 130 | Validated binary task decoder | COMPLETED | `2a80b7f` | The real worker decoded existing protocol clients and all 35 persistent session checks passed. Pushed at 117 reachable commits, 92 Sultan author-email matches |
+| 131–132 | Structured worker response and binary encoding | COMPLETED | `1d27b06` | Response and its serializer share one worker call site. A model-only commit would add no independent behavior. All 35 persistent session checks passed. Pushed at 118 reachable commits, 93 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

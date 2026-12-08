@@ -43,21 +43,11 @@ final class WorkerExchange {
         new WorkerTaskMessage(1, new DistributedBatch.Task(size, steps, scenario)).writeTo(output);
         output.flush();
 
-        int returnedTaskId;
-        int result;
         try {
-            returnedTaskId = input.readInt();
-            if (returnedTaskId != 1) {
-                throw new IOException("Unexpected task ID: " + returnedTaskId);
-            }
-            result = input.readInt();
+            return WorkerResponse.readFrom(input, 1, size).compromisedCount();
         } catch (SocketTimeoutException failure) {
             throw new IOException("Read timeout after " + readTimeoutMs
                     + " ms at " + endpointLabel(endpoint), failure);
         }
-        if (result < 0 || result > size) {
-            throw new IOException("Invalid compromised total: " + result);
-        }
-        return result;
     }
 }

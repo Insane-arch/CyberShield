@@ -134,22 +134,7 @@ public class CoordinatorClient {
                     output.flush();
 
                     // Read each response before sending the next task.
-                    int returnedTaskId = input.readInt();
-                    int workerResult = input.readInt();
-
-                    if (returnedTaskId != taskId) {
-                        throw new IOException(
-                                "Expected task " + taskId
-                                + " but received " + returnedTaskId);
-                    }
-
-                    if (workerResult < 0 || workerResult > size) {
-                        throw new IOException(
-                                "Invalid compromised count for task "
-                                + taskId);
-                    }
-
-                    workerResults[index] = workerResult;
+                    workerResults[index] = WorkerResponse.readFrom(input, taskId, size).compromisedCount();
                 }
             }
         }
