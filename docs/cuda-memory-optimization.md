@@ -70,6 +70,17 @@ The repeated comparison used two warm-ups and seven measured trials for each of 
 
 GPU total includes allocation, transfers, propagation and release. Propagation is the CUDA event interval, so zero-step runs report zero and their relative propagation reduction is undefined. The shared allocation and release are charged to the first and last scenarios respectively. Each whole-trial sum includes both costs.
 
+## Repeated-run variation
+
+| Computers | Steps | Baseline GPU total range (ms) | Baseline population SD (ms) | Optimized GPU total range (ms) | Optimized population SD (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 129 | 0 | 1.6781–2.4927 | 0.2983 | 0.5822–1.2555 | 0.2133 |
+| 129 | 128 | 7.8743–13.4133 | 1.7908 | 4.4539–7.6862 | 1.0134 |
+| 1000 | 0 | 1.5712–4.6294 | 1.0010 | 0.6481–0.8847 | 0.0800 |
+| 1000 | 999 | 43.0018–57.2993 | 5.5801 | 41.3551–51.9533 | 3.7056 |
+
+The seven measurements per configuration describe variation in this session. Baseline and optimized phases ran in separate batches, so device clocks and host load may contribute to the ranges.
+
 ## Device-to-host result
 
 Each scenario downloads the final current-state array once, at 4 bytes per computer in the original build. The propagation end event establishes completion when the step count is positive. At zero steps, the original current buffer still holds the initial uploaded state. The CPU then compares every returned state against the sequential reference and an independently calculated expected mask.

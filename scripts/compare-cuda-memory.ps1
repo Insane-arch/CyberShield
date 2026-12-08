@@ -69,6 +69,22 @@ function Get-Median {
     return $sorted[$middle]
 }
 
+function Get-Statistics {
+    param([double[]] $Values)
+
+    $bounds = $Values | Measure-Object -Minimum -Maximum -Average
+    $variance = ($Values | ForEach-Object {
+        $difference = $_ - $bounds.Average
+        $difference * $difference
+    } | Measure-Object -Average).Average
+    [PSCustomObject]@{
+        Minimum = $bounds.Minimum
+        Maximum = $bounds.Maximum
+        Median = Get-Median $Values
+        StdDev = [Math]::Sqrt($variance)
+    }
+}
+
 $baseline = Read-Profile $BaselineCsv
 $optimized = Read-Profile $OptimizedCsv
 if (Compare-Object -ReferenceObject @($baseline.Keys) -DifferenceObject @($optimized.Keys)) {
@@ -81,9 +97,9 @@ foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $b
         throw "Trial counts differ for workload $key."
     }
     foreach ($metric in $metrics) {
-        $baselineMedian = Get-Median $before.Sums[$metric].ToArray()
-        $optimizedMedian = Get-Median $after.Sums[$metric].ToArray()
-        $saved = $baselineMedian - $optimizedMedian
+        $baselineStats = Get-Statistics $before.Sums[$metric].ToArray()
+        $optimizedStats = Get-Statistics $after.Sums[$metric].ToArray()
+        $saved = $baselineStats.Median - $optimizedStats.Median
         [PSCustomObject][ordered]@{
             Computers = $before.Computers
             Steps = $before.Steps
@@ -92,10 +108,16 @@ foreach ($key in ($baseline.Keys | Sort-Object { $baseline[$_].Computers }, { $b
             Architecture = $before.Architecture
             Trials = $before.Trials
             Metric = $metric
-            BaselineMedianMs = $baselineMedian
-            OptimizedMedianMs = $optimizedMedian
+            BaselineMinMs = $baselineStats.Minimum
+            BaselineMedianMs = $baselineStats.Median
+            BaselineMaxMs = $baselineStats.Maximum
+            BaselineStdDevMs = $baselineStats.StdDev
+            OptimizedMinMs = $optimizedStats.Minimum
+            OptimizedMedianMs = $optimizedStats.Median
+            OptimizedMaxMs = $optimizedStats.Maximum
+            OptimizedStdDevMs = $optimizedStats.StdDev
             SavedMs = $saved
-            ReductionPercent = if ($baselineMedian -gt 0) { 100 * $saved / $baselineMedian } else { $null }
+            ReductionPercent = if ($baselineStats.Median -gt 0) { 100 * $saved / $baselineStats.Median } else { $null }
         }
     }
 }
