@@ -27,3 +27,9 @@ Launch Sultan’s `cybershield.WorkerServer` with optional bind address, port, r
 A session starts with a signed 32-bit big-endian task count from 1 through 100. Each task supplies four integers in order, namely consecutive one-based task ID, size from 3 through 1000, steps from 0 through 1000, and defence ID from 0 through 2. Each reply returns the same task ID followed by the compromised count. The worker reports failed sessions separately and exits with code 1 if any sessions failed.
 
 Hamza’s legacy `CoordinatorClient` and `WorkerServer` exchange a single task without the count prefix. Keep those existing entry points paired with each other. Select Sultan’s compiled worker classpath explicitly for the distributed dashboard.
+
+## Timing scope
+
+Local computation sums each matching sequential Java simulation after the chain has been constructed. Coordinator process time includes JVM startup, its local reference, dispatch, socket I/O and worker computation. Locally managed worker startup takes place before this measurement. MPI process time includes MPJ and rank startup, the collectives, computation and rank-zero verification. The timer ends when the child process exits.
+
+The pinned collaborator programs expose aggregate task counts. Their outputs do not measure network transit, MPI messaging, or per-worker busy time. Those measurements remain unavailable for this interface. Subtracting sequential compute time from process wall time would combine startup, reference computation, execution and communication in one number.

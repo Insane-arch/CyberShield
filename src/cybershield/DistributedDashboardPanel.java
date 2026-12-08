@@ -72,6 +72,7 @@ final class DistributedDashboardPanel extends JPanel {
         actions.add(status);
         JPanel footer = new JPanel(new BorderLayout());
         footer.add(actions, BorderLayout.NORTH);
+        timing.setToolTipText("Process time includes startup, verification and communication. Separate communication time is unavailable.");
         footer.add(timing, BorderLayout.SOUTH);
         add(footer, BorderLayout.SOUTH);
         output.setEditable(false);
