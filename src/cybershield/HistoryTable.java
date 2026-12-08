@@ -27,6 +27,7 @@ final class HistoryTable extends JPanel {
         table.getAccessibleContext().setAccessibleName(name);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoCreateRowSorter(true);
+        table.getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
         table.getColumnModel().getColumn(0).setPreferredWidth(140);
         table.getColumnModel().getColumn(3).setPreferredWidth(165);
         table.setDefaultRenderer(Instant.class, new DefaultTableCellRenderer() {

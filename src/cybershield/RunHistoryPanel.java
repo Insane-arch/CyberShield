@@ -8,10 +8,14 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 final class RunHistoryPanel extends JPanel {
     private static final String ALL_WORKSPACES = "All workspaces";
     private final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEADING));
+    private final JTextField search = new JTextField(24);
     private final JComboBox<String> workspace = new JComboBox<>(new String[]{ALL_WORKSPACES});
     private List<HistoryRecord> records = List.of();
     private final HistoryTable simulations = new HistoryTable("Simulation history", Set.of(HistoryRecord.Kind.SIMULATION));
@@ -26,6 +30,16 @@ final class RunHistoryPanel extends JPanel {
         workspace.getAccessibleContext().setAccessibleName("Filter by workspace");
         filters.add(workspaceLabel);
         filters.add(workspace);
+        JLabel searchLabel = new JLabel("Search runs");
+        searchLabel.setLabelFor(search);
+        search.getAccessibleContext().setAccessibleName(searchLabel.getText());
+        filters.add(searchLabel);
+        filters.add(search);
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent event) { applyFilters(); }
+            @Override public void removeUpdate(DocumentEvent event) { applyFilters(); }
+            @Override public void changedUpdate(DocumentEvent event) { applyFilters(); }
+        });
         add(filters, BorderLayout.NORTH);
         workspace.addActionListener(event -> applyFilters());
         views.addTab("Simulations", simulations);
@@ -46,8 +60,17 @@ final class RunHistoryPanel extends JPanel {
 
     private void applyFilters() {
         String choice = (String) workspace.getSelectedItem();
-        var matching = records.stream().filter(record -> ALL_WORKSPACES.equals(choice) || record.workspace().equals(choice)).toList();
+        String query = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
+        var matching = records.stream()
+                .filter(record -> ALL_WORKSPACES.equals(choice) || record.workspace().equals(choice))
+                .filter(record -> matches(record, query)).toList();
         simulations.show(matching);
         benchmarks.show(matching);
+    }
+
+    private static boolean matches(HistoryRecord record, String query) {
+        return query.isEmpty() || java.util.stream.Stream.of(record.kind().name(), record.workspace(), record.execution(),
+                        record.id().toString(), record.completedAt().toString(), record.settings().toString())
+                .anyMatch(value -> value.toLowerCase(java.util.Locale.ROOT).contains(query));
     }
 }
