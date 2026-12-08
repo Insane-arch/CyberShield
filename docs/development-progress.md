@@ -206,7 +206,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 366 | Sequential baseline | COMPLETED | `99ab316` | 366 | Confirmed a one-worker baseline captured three actual step timings and checked each against identical history and states |
 | 367 | Multithreaded timings | COMPLETED | `d55c367` | 367 | Verified two measured timings at effective worker counts 1, 2 and 3 for independent scenario batches |
 | 368 | Data-parallel timings | COMPLETED | `7d6bce7` | 368 | Verified six matched data-parallel timing series across the selected worker counts and both execution modes |
-| 369–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 369 | Scheduling comparisons | COMPLETED | `7b540c9` | 369 | Verified separate step and batch measurements across all five schedulers and a matched sequential baseline for each workload family |
+| 370–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–24 are complete. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -217,4 +218,4 @@ Commit `b9b13d7` was an accidental documentation-only repeat of milestone 308 du
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 369, scheduling comparisons.
+Next: milestone 370, speedup calculation.
