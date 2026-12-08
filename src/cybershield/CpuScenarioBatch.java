@@ -6,6 +6,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ForkJoinPool;
 
 final class CpuScenarioBatch {
     private CpuScenarioBatch() {}
@@ -73,6 +74,22 @@ final class CpuScenarioBatch {
         }
         try (var pool = Executors.newFixedThreadPool(workers)) {
             await(pool.invokeAll(jobs));
+        }
+    }
+
+    static void runForkJoin(ScenarioTask[] tasks, int workers, int threshold) throws InterruptedException {
+        tasks = validated(tasks, workers);
+        var batch = new SimulationBatchTask(tasks, 0, tasks.length, threshold);
+        try (var pool = new ForkJoinPool(workers)) {
+            try {
+                pool.submit(batch).get();
+            } catch (InterruptedException failure) {
+                batch.cancel(true);
+                pool.shutdownNow();
+                throw failure;
+            } catch (ExecutionException failure) {
+                throw new IllegalStateException("Fork/Join scenario batch failed.", failure.getCause());
+            }
         }
     }
 

@@ -1,6 +1,5 @@
 package cybershield;
 
-import java.util.concurrent.ForkJoinPool;
 
 // Project members:
 // Muhammad Hamza Naseer - 247121
@@ -31,7 +30,7 @@ public class ForkJoinDemo {
         return tasks;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         int size = 100;
         int steps = 99;
         int taskCount = 12;
@@ -57,12 +56,7 @@ public class ForkJoinDemo {
         ScenarioTask[] forkJoinTasks =
                 createTasks(taskCount, size, steps);
 
-        SimulationBatchTask batch = new SimulationBatchTask(
-                forkJoinTasks, 0, forkJoinTasks.length, threshold);
-
-        try (ForkJoinPool pool = new ForkJoinPool(parallelism)) {
-            pool.invoke(batch);
-        }
+        CpuScenarioBatch.runForkJoin(forkJoinTasks, parallelism, threshold);
 
         String[] names = {
             "No defence",
