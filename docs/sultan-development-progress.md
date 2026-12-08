@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- The distributed backend passed local engineering verification. The manual integration handover below covers user-owned physical work. The optional dynamic connection batching optimization remains open.
+- The original distributed backend passed local engineering verification. The manual integration handover covers user-owned physical work. The advanced extension is tracked below.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -104,7 +104,7 @@
 | 373 | Local distributed benchmark | COMPLETED | `8a1df11` | One and two real worker JVMs each verified two warmup and five measured pairs. Both CSVs contain five measured rows. Pushed at 163 reachable commits, 138 Sultan author-email matches |
 | 374 | Socket performance documentation | COMPLETED | `d3c4d7a` | Recorded verified timings, environment, timing boundaries and run commands. Pushed at 164 reachable commits, 139 Sultan author-email matches |
 | 375–384, 386–388 | Configurable workload, endpoint validation and resource limits | PREVIOUSLY SATISFIED | `e708b72`, `f13e5b0`, `52753a5`, `14dc203`, `fb47dbd` | The scheduler limits each worker to one active request. Workload and endpoint counts are validated, workers reuse processes between sessions, and attempt timings and cancellation expose connection costs and cleanup |
-| 385 | Combine several dynamic tasks per connection | PENDING | — | The legacy fixed coordinator supports multi-task sessions. Dynamic scheduling uses one request per connection for worker-level reassignment and cancellation |
+| 385 | Combine several dynamic tasks per connection | COMPLETED | `e259f84` and batching measurement commit | Prefix, replay, invalid response and cancellation regressions passed. Equivalent loopback trials used 12 versus 3 connections per workload |
 | 389, 391–396 | TCP worker and workload sweeps, strong and weak scaling, and CSV summaries | COMPLETED | `b90deda` | Strong sweeps used one, two and four workers for two workloads. A weak sweep increased tasks with the worker count. All eight cases verified locally. Pushed at 165 reachable commits, 140 Sultan author-email matches |
 | 390 | MPI rank-count benchmark sweep | COMPLETED | `2181498` | The one-, three- and five-rank runs verified 12 tasks in every run and exported six measured rows each. Pushed at 166 reachable commits, 141 Sultan author-email matches |
 | 397–399 | Variable worker counts and larger local workload verification | COMPLETED | `dde2818` | One-, two- and four-worker sweeps verified locally. A separate four-worker, 24-task run verified one warmup and two measured trials at 300 computers and 299 steps. Pushed at 167 reachable commits, 142 Sultan author-email matches |
@@ -127,16 +127,11 @@
 | 470–476, 480–481 | Physical setup, troubleshooting, documentation and handover | COMPLETED | Handover commit | Local instructions match the tested launchers. Physical commands, bench settings and remaining checks are in the [manual integration handover](sultan-manual-integration-handover.md) |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
-Milestone 385 remains optional and pending. A dynamic multi-task connection
-would need to preserve completed prefixes, requeue only unfinished tasks,
-handle an ambiguous lost reply, and keep cancellation and timings correct.
-Future verification should cover each of those cases against a real worker
-and compare connection savings on an equivalent workload. Physical checks
-remain with the project members.
+Physical checks remain with the project members.
 
 ## Advanced extension checkpoint
 
 - Verified starting revision `236374b6a452e097f9bf5a7f6ed3a6636a14a739`, synchronized with origin on `sultan-distributed-mpi`.
 - Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
-- Milestone 385 is in progress. The established worker supports ordered multi-task sessions, and the dynamic coordinator still opens one connection per task.
-- Milestones 482–651 are pending. See the advanced extension in the [roadmap](sultan-development-roadmap.md). Milestones 477–478 retain their user-owned status.
+- Milestone 385's implementation was pushed at `e259f84`, with 180 branch commits and 155 Sultan-authored commits. Batching tests and verified connection savings are recorded above.
+- Next is S16, beginning at milestone 482. See the advanced extension in the [roadmap](sultan-development-roadmap.md). Milestones 477–478 retain their user-owned status.

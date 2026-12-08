@@ -144,7 +144,16 @@ public final class DistributedBatch {
         }
     }
 
-    public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos, List<Attempt> attempts) {
+    public record Connection(InetSocketAddress endpoint, boolean connected, int selectedTasks,
+            int attemptedTasks, int completedTasks, long elapsedNanos) {
+    }
+
+    public record Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos, List<Attempt> attempts,
+            List<Connection> connections) {
+        public Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos, List<Attempt> attempts) {
+            this(results, workers, elapsedNanos, attempts, List.of());
+        }
+
         public Report(List<Result> results, List<WorkerStats> workers, long elapsedNanos) {
             this(results, workers, elapsedNanos, List.of());
         }
@@ -153,6 +162,11 @@ public final class DistributedBatch {
             results = List.copyOf(results);
             workers = List.copyOf(workers);
             attempts = List.copyOf(attempts);
+            connections = List.copyOf(connections);
+        }
+
+        public long establishedConnections() {
+            return connections.stream().filter(Connection::connected).count();
         }
 
         /** Difference between the highest and lowest completed-task counts for configured workers. */
@@ -175,6 +189,9 @@ public final class DistributedBatch {
 
     private record Outcome(Status status, Integer count, String error, FailureKind failureKind,
             long nanos, ExchangeTiming timing, boolean possiblyExecuted) {
+    }
+
+    private record SessionOutcome(List<Outcome> outcomes, Connection connection) {
     }
 
     private DistributedBatch() {
@@ -278,9 +295,10 @@ public final class DistributedBatch {
         Result[] lastFailures = new Result[workload.size()];
         int[] attempts = new int[workload.size()];
         List<Attempt> history = new ArrayList<>();
-        Map<Future<List<Outcome>>, Active> active = new HashMap<>();
+        List<Connection> connections = new ArrayList<>();
+        Map<Future<SessionOutcome>, Active> active = new HashMap<>();
         ExecutorService pool = Executors.newFixedThreadPool(workers.size());
-        ExecutorCompletionService<List<Outcome>> completions = new ExecutorCompletionService<>(pool);
+        ExecutorCompletionService<SessionOutcome> completions = new ExecutorCompletionService<>(pool);
         long start = System.nanoTime();
 
         try {
@@ -304,7 +322,7 @@ public final class DistributedBatch {
                     }
                     Socket socket = new Socket();
                     Active request = new Active(selected, worker, socket);
-                    Future<List<Outcome>> future = completions.submit(() -> exchange(socket,
+                    Future<SessionOutcome> future = completions.submit(() -> exchange(socket,
                             workers.get(worker), workload, request.tasks(), options));
                     active.put(future, request);
                 }
@@ -312,9 +330,11 @@ public final class DistributedBatch {
                     break;
                 }
 
-                Future<List<Outcome>> finished = completions.take();
+                Future<SessionOutcome> finished = completions.take();
                 Active request = active.remove(finished);
-                List<Outcome> outcomes = finished.get();
+                SessionOutcome session = finished.get();
+                connections.add(session.connection());
+                List<Outcome> outcomes = session.outcomes();
                 int worker = request.workerIndex();
                 for (int index = 0; index < outcomes.size(); index++) {
                     Outcome outcome = outcomes.get(index);
@@ -362,7 +382,7 @@ public final class DistributedBatch {
                 results[task] = result;
                 onResult.accept(result);
             }
-            return new Report(Arrays.asList(results), Arrays.asList(stats), System.nanoTime() - start, history);
+            return new Report(Arrays.asList(results), Arrays.asList(stats), System.nanoTime() - start, history, connections);
         } catch (ExecutionException failure) {
             throw new IllegalStateException("Unexpected worker request failure.", failure.getCause());
         } finally {
@@ -377,10 +397,12 @@ public final class DistributedBatch {
         }
     }
 
-    private static List<Outcome> exchange(Socket socket, InetSocketAddress endpoint, List<Task> workload,
+    private static SessionOutcome exchange(Socket socket, InetSocketAddress endpoint, List<Task> workload,
             List<Integer> selected, Options options) {
         List<Outcome> outcomes = new ArrayList<>(selected.size());
-        long started = System.nanoTime();
+        long sessionStarted = System.nanoTime();
+        long started = sessionStarted;
+        int completed = 0;
         try {
             WorkerExchange.Session session = WorkerExchange.open(socket, endpoint, selected.size(),
                     options.connectTimeoutMs(), options.readTimeoutMs());
@@ -397,6 +419,7 @@ public final class DistributedBatch {
                     }
                     outcomes.add(new Outcome(Status.COMPLETED, count, null, null,
                             System.nanoTime() - started, response.timing(), false));
+                    completed++;
                 } catch (IOException failure) {
                     outcomes.add(failed(failure, started, true));
                     break;
@@ -412,7 +435,8 @@ public final class DistributedBatch {
                 // Valid replies remain usable after the connection closes.
             }
         }
-        return outcomes;
+        return new SessionOutcome(outcomes, new Connection(endpoint, socket.isConnected(),
+                selected.size(), outcomes.size(), completed, System.nanoTime() - sessionStarted));
     }
 
     private static Outcome failed(IOException failure, long started, boolean startedTask) {

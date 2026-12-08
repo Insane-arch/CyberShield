@@ -66,6 +66,26 @@ by the configured worker count.
   retry appears in both columns. Measuring the effect of recovery on wall-clock
   time requires a controlled comparison.
 
+## Connection batching on one laptop
+
+Two warmup and five measured pairs used one worker and the same 12 independent
+100-computer, 99-step tasks. The worker JVM was restarted for each condition.
+
+| Maximum tasks per connection | Connections per trial | Mean TCP time | Mean summed connect time |
+| --- | ---: | ---: | ---: |
+| 1 | 12 | 30.966 ms | 6.972 ms |
+| 4 | 3 | 17.653 ms | 2.151 ms |
+
+Start one worker with 21 sessions for the size-four run, or 84 sessions for
+the size-one run. Use a fresh output file for each condition.
+
+```powershell
+java '-Dcybershield.connectionBatchSize=4' -cp out cybershield.SocketBenchmark 100 99 12 2 5 dynamic out/benchmarks/batch-size-4.csv 127.0.0.1 5001
+```
+
+Both measurements verified every result. The sequential averages were 3.244 ms
+and 3.466 ms, respectively. [Size-one trials](results/socket-batching-2026-12-08-size-1.csv) · [Size-four trials](results/socket-batching-2026-12-08-size-4.csv)
+
 ## Scaling sweeps
 
 Run these commands after building the core and MPJ classes. The socket script

@@ -93,6 +93,10 @@ public final class WorkerBatchChecks {
                     "Unsent suffix must move without charging a retry");
             check(report.attempts().stream().anyMatch(attempt -> attempt.outcome().taskId() == 2
                     && attempt.possiblyExecuted()) == (reply == Reply.LOST_SECOND), "Incorrect ambiguity tracking");
+            check(report.establishedConnections() == 3 && report.connections().stream()
+                    .anyMatch(connection -> connection.endpoint().equals(first.endpoint())
+                            && connection.selectedTasks() == 3 && connection.attemptedTasks() == 2
+                            && connection.completedTasks() == 1), "Wrong connection or partial-session counters");
             check(callbacks.stream().sorted().toList().equals(List.of(1, 2, 3, 4, 5, 6)),
                     "Expected one terminal callback per task");
             check(results.stream().map(DistributedBatch.Result::taskId).toList().equals(List.of(1, 2, 3, 4, 5, 6)),

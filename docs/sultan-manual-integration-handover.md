@@ -183,7 +183,12 @@ measurement. Local MPJ benchmarks can be reproduced with
 - [ ] Collect evidence and complete the final academic deliverables.
 
 The historical socket test at `e762028` used two laptops. The current socket,
-MPJ, integration and benchmark checks were local. The optional optimization
-at milestone 385 remains open. Dynamic scheduling uses one request per
-connection to retain per-task reassignment and interruption. Multi-task
-connections are available through the fixed single-worker coordinator.
+MPJ, integration and benchmark checks were local.
+
+## Advanced extension
+
+Milestone 385 adds optional dynamic connection batching. The default remains
+one task per connection. Set the fourth `DistributedBatch.Options` argument,
+or set `-Dcybershield.connectionBatchSize` on the socket benchmark. Loopback
+trials verified identical results and used 12 versus 3 connections per trial.
+The new settings and failure behavior are in the [batch guide](distributed-batch.md).

@@ -56,7 +56,8 @@ public final class SocketBenchmark {
             endpoints.add(new InetSocketAddress(host, Integer.parseInt(args[index + 1])));
         }
         var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(computers, steps, tasks),
-                endpoints, new DistributedBatch.Options(5000, 10000, 0));
+                endpoints, new DistributedBatch.Options(5000, 10000, 0,
+                        Integer.parseInt(System.getProperty("cybershield.connectionBatchSize", "1"))));
         return new SocketBatchBenchmark.Configuration(request, scheduling, warmups, trials);
     }
 
@@ -72,6 +73,8 @@ public final class SocketBenchmark {
         System.out.printf(Locale.ROOT, "Speedup %.3fx, efficiency %.2f%%, throughput %.2f tasks/s%n",
                 summary.speedup(), summary.efficiency() * 100, summary.tasksPerSecond());
         System.out.printf(Locale.ROOT, "Average completed-task spread: %.2f%n", summary.averageCompletedTaskSpread());
+        System.out.printf("Established connections across measured trials: %d%n",
+                report.trials().stream().mapToLong(trial -> trial.distributedReport().establishedConnections()).sum());
         for (int index = 0; index < endpoints.size(); index++) {
             int worker = index;
             long completed = report.trials().stream().map(trial -> trial.distributedReport().workers().get(worker))

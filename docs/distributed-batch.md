@@ -20,8 +20,21 @@ benchmarking.
 Each worker handles one request at a time. Start workers with enough sessions
 for the batch. A surviving worker may need to process the remaining tasks
 after another endpoint fails.
-Each connection carries one task and uses wire ID 1. The returned task ID in the
+By default each connection carries one task and uses wire ID 1. The returned task ID in the
 Java report is the task's one-based position in the input list.
+
+Set the fourth `DistributedBatch.Options` argument to choose a maximum of 1 to
+100 tasks per connection. The three-argument constructor keeps the default of
+one. Larger sessions use consecutive wire IDs while preserving the input task IDs.
+The scheduler publishes replies on the calling thread after each connection ends.
+A failed session retains its verified replies and requeues tasks whose requests
+were never started. An attempted task with a lost reply is replayable within the
+retry limit and appears as `possiblyExecuted()` in the attempt history.
+The worker may have computed that task before its reply was lost.
+
+`Report.connections()` provides per-connection counts and durations.
+`establishedConnections()` counts completed connection attempts that reached
+the worker TCP listener. Use connection counts for worker session sizing.
 
 - The request takes immutable snapshots of the task and endpoint lists. The API
   takes 1 to 64 distinct resolved endpoints. Tasks take 3 to 1000

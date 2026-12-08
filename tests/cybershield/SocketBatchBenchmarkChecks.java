@@ -46,7 +46,7 @@ public final class SocketBatchBenchmarkChecks {
             var lines = Files.readAllLines(csv);
             check(lines.size() == 3 && lines.get(0).split(",").length == lines.get(1).split(",").length,
                     "Expected a header and one row for each measured trial");
-            check(lines.get(1).equals("1,sequential,DYNAMIC,2,4,3/0/0|3/0/1|3/0/2|3/0/0,1,100,50,40,2,1,1,3,7,1,2,3"),
+            check(lines.get(1).equals("1,sequential,DYNAMIC,2,4,3/0/0|3/0/1|3/0/2|3/0/0,1,100,50,40,2,1,1,3,7,1,2,3,1,0"),
                     "CSV omitted trial metadata or request timing");
             try {
                 report.exportCsv(csv);

@@ -70,19 +70,20 @@ public final class SocketBatchBenchmark {
                 writer.write("trial,first_mode,scheduling,workers,task_count,workload_computers_steps_scenario,warmups,"
                         + "sequential_ns,distributed_end_to_end_ns,coordinator_ns,worker_task_spread,retry_attempts,"
                         + "recovered_tasks,failed_request_ns_sum,retried_request_ns_sum,connect_ns_sum,"
-                        + "request_write_ns_sum,response_read_ns_sum");
+                        + "request_write_ns_sum,response_read_ns_sum,connection_batch_size,connections_established");
                 writer.newLine();
                 for (int index = 0; index < trials.size(); index++) {
                     Trial trial = trials.get(index);
                     var batch = trial.distributedReport();
                     var costs = requestCosts(batch.attempts());
-                    writer.write(String.format(Locale.ROOT, "%d,%s,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    writer.write(String.format(Locale.ROOT, "%d,%s,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
                             index + 1, trial.sequentialFirst() ? "sequential" : "distributed",
                             configuration.scheduling(), workerCount, configuration.request().tasks().size(),
                             workload, configuration.warmups(), trial.sequentialNanos(), trial.distributedNanos(),
                             batch.elapsedNanos(), batch.completedTaskSpread(), batch.retryAttempts(),
                             batch.recoveredTasks(), costs.failedNanos(), costs.retriedNanos(), costs.connectNanos(),
-                            costs.writeNanos(), costs.readNanos()));
+                            costs.writeNanos(), costs.readNanos(), configuration.request().options().connectionBatchSize(),
+                            batch.establishedConnections()));
                     writer.newLine();
                 }
             }
