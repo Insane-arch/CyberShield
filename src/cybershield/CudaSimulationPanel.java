@@ -39,6 +39,7 @@ final class CudaSimulationPanel extends JPanel {
     private final JTabbedPane views = new JTabbedPane();
     private final CudaResultsPanel results = new CudaResultsPanel();
     private final CudaPerformancePanel performance = new CudaPerformancePanel();
+    private final CudaBenchmarkPanel benchmarks;
 
     private void updateSteps() {
         boolean automatic = automaticSteps.isSelected();
@@ -61,6 +62,8 @@ final class CudaSimulationPanel extends JPanel {
     CudaSimulationPanel(ProjectPaths paths) {
         super(new BorderLayout());
         controller = new CudaExecutionController(new CudaSimulationService(paths));
+        benchmarks = new CudaBenchmarkPanel(paths, this::benchmarkWorkload,
+                benchmarking -> updateControls(!benchmarking));
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         controls.add(computerLabel);
@@ -93,6 +96,7 @@ final class CudaSimulationPanel extends JPanel {
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Results", results);
         views.addTab("Performance", performance);
+        views.addTab("Benchmarks", benchmarks);
         views.addTab("GPU information", new CudaDeviceInfoPanel(paths));
         add(views, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(8, 0));
@@ -145,6 +149,15 @@ final class CudaSimulationPanel extends JPanel {
         }
     }
 
+    private CudaSimulationConfig benchmarkWorkload() {
+        try {
+            computers.commitEdit();
+        } catch (ParseException failure) {
+            throw new IllegalArgumentException("Enter a valid computer count.", failure);
+        }
+        return configuration();
+    }
+
     private void cancelSimulation() {
         if (controller.cancel()) {
             cancel.setEnabled(false);
@@ -158,7 +171,8 @@ final class CudaSimulationPanel extends JPanel {
         steps.setEnabled(ready && !automaticSteps.isSelected());
         blockSize.setEnabled(ready);
         run.setEnabled(ready);
-        cancel.setEnabled(!ready);
+        cancel.setEnabled(controller.state() == CudaExecutionController.State.RUNNING);
+        benchmarks.setAvailable(ready);
     }
 
     @Override

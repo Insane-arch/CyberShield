@@ -1,0 +1,108 @@
+package cybershield;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.text.ParseException;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTextArea;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingWorker;
+
+final class CudaBenchmarkPanel extends JPanel {
+    private final JSpinner warmups = new JSpinner(new SpinnerNumberModel(CudaBenchmarkConfig.DEFAULT_WARMUPS,
+            0, CudaBenchmarkConfig.MAX_WARMUPS, 1));
+    private final JSpinner trials = new JSpinner(new SpinnerNumberModel(CudaBenchmarkConfig.DEFAULT_TRIALS,
+            1, CudaBenchmarkConfig.MAX_TRIALS, 1));
+    private final JButton run = new JButton("Run benchmark");
+    private final JTextArea output = new JTextArea();
+    private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
+    private final ProjectPaths paths;
+    private final CudaBenchmarkService service;
+    private final Supplier<CudaSimulationConfig> workload;
+    private final Consumer<Boolean> busy;
+    private SwingWorker<NativeProcessResult, String> worker;
+
+    CudaBenchmarkPanel(ProjectPaths paths, Supplier<CudaSimulationConfig> workload, Consumer<Boolean> busy) {
+        super(new BorderLayout(8, 8));
+        this.paths = paths;
+        this.service = new CudaBenchmarkService(paths);
+        this.workload = workload;
+        this.busy = busy;
+
+        var controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 8));
+        var warmupLabel = new JLabel("Warm-ups");
+        warmupLabel.setLabelFor(warmups);
+        controls.add(warmupLabel);
+        controls.add(warmups);
+        var trialLabel = new JLabel("Measured trials");
+        trialLabel.setLabelFor(trials);
+        controls.add(trialLabel);
+        controls.add(trials);
+        controls.add(run);
+        add(controls, BorderLayout.NORTH);
+        output.setEditable(false);
+        output.getAccessibleContext().setAccessibleName("CUDA benchmark output");
+        add(new JScrollPane(output), BorderLayout.CENTER);
+        status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
+        add(status, BorderLayout.SOUTH);
+        run.addActionListener(event -> start());
+    }
+
+    void setAvailable(boolean available) {
+        run.setEnabled(available);
+        warmups.setEnabled(available);
+        trials.setEnabled(available);
+    }
+
+    private void start() {
+        try {
+            warmups.commitEdit();
+            trials.commitEdit();
+            var selected = workload.get();
+            String prefix = "cuda-benchmark-" + UUID.randomUUID();
+            var trialCsv = paths.getOutputDirectory().resolve(prefix + "-trials.csv");
+            var summaryCsv = paths.getOutputDirectory().resolve(prefix + "-summary.csv");
+            var config = new CudaBenchmarkConfig(selected.computers(), selected.blockSize(),
+                    (int) warmups.getValue(), (int) trials.getValue(),
+                    Optional.of(trialCsv), Optional.of(summaryCsv));
+            output.setText("");
+            status.setText("Benchmarking " + config.computers() + " computers for " + config.steps() + " steps...");
+            busy.accept(true);
+            worker = service.start(config, chunk -> {
+                if (worker != null) {
+                    output.append(chunk);
+                }
+            }, (result, failure) -> {
+                worker = null;
+                if (failure == null) {
+                    output.setText(result.getStandardOutput());
+                    status.setText("Benchmark verified. Trial and summary CSV files were saved in out.");
+                } else {
+                    status.setText("CUDA benchmark failed.");
+                    output.append(System.lineSeparator() + failure.getMessage());
+                }
+                busy.accept(false);
+            });
+        } catch (ParseException failure) {
+            status.setText("Enter valid warm-up and trial counts.");
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
+        }
+    }
+
+    @Override public void removeNotify() {
+        if (worker != null) {
+            worker.cancel(true);
+        }
+        super.removeNotify();
+    }
+}

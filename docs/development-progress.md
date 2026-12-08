@@ -53,9 +53,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 213 | GUI chart integration | COMPLETED | `0babcd8` | 214 | Native CUDA run populated all three integrated performance charts |
 | 214 | Benchmark configuration model | COMPLETED | `710a574` | 215 | Verified workload step derivation and warm-up/trial boundaries |
 | 215 | PowerShell benchmark command builder | COMPLETED | `9fa79d6` | 216 | Executed one verified hardware trial and exported a CSV with spaces and parentheses |
-| 216–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 216 | Background benchmark execution service | COMPLETED | `b1d8646` | 217 | Verified real native benchmark completion on the Swing event thread |
+| 217–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 216, background benchmark execution service.
+Next: milestone 217, benchmark configuration controls.
