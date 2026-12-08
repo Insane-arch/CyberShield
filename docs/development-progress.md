@@ -50,9 +50,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 210 | GPU propagation timing visualization | COMPLETED | `60d049e` | 211 | Native CUDA event time shown separately from the GPU end-to-end elapsed time |
 | 211 | Speedup visualization | COMPLETED | `924955c` | 212 | Swing probe verified native speedup bars and displayed CPU/GPU break-even ratio |
 | 212 | Performance winner indicators | COMPLETED | `68ddd1c` | 213 | Verified CPU, GPU, equal and unavailable labels plus combined native comparison |
-| 213–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 213 | GUI chart integration | COMPLETED | `0babcd8` | 214 | Native CUDA run populated all three integrated performance charts |
+| 214–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 213, GUI chart integration.
+Next: milestone 214, benchmark configuration model.
