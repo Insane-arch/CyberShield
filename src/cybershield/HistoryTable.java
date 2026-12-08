@@ -1,0 +1,68 @@
+package cybershield;
+
+import java.awt.BorderLayout;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.List;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.ListSelectionModel;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+
+final class HistoryTable extends JPanel {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+            .withZone(ZoneId.systemDefault());
+    private final Rows model = new Rows();
+    private final JTable table = new JTable(model);
+
+    HistoryTable(String name) {
+        super(new BorderLayout());
+        table.getAccessibleContext().setAccessibleName(name);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setAutoCreateRowSorter(true);
+        table.getColumnModel().getColumn(0).setPreferredWidth(140);
+        table.getColumnModel().getColumn(2).setPreferredWidth(165);
+        table.setDefaultRenderer(Instant.class, new DefaultTableCellRenderer() {
+            @Override protected void setValue(Object value) {
+                setText(value == null ? "" : DATE.format((Instant) value));
+            }
+        });
+        add(new JScrollPane(table), BorderLayout.CENTER);
+    }
+
+    void show(List<HistoryRecord> entries) {
+        model.records = entries.stream().filter(entry -> entry.kind() == HistoryRecord.Kind.SIMULATION).toList();
+        model.fireTableDataChanged();
+    }
+
+    private static final class Rows extends AbstractTableModel {
+        private static final String[] COLUMNS = {"Completed", "Workspace", "Execution", "Result rows"};
+        private List<HistoryRecord> records = List.of();
+
+        @Override public int getRowCount() { return records.size(); }
+        @Override public int getColumnCount() { return COLUMNS.length; }
+        @Override public String getColumnName(int column) { return COLUMNS[column]; }
+        @Override public Class<?> getColumnClass(int column) {
+            return switch (column) {
+                case 0 -> Instant.class;
+                case 3 -> Integer.class;
+                default -> String.class;
+            };
+        }
+
+        @Override public Object getValueAt(int row, int column) {
+            HistoryRecord item = records.get(row);
+            return switch (column) {
+                case 0 -> item.completedAt();
+                case 1 -> item.workspace();
+                case 2 -> item.execution();
+                case 3 -> item.resultRows();
+                default -> throw new IndexOutOfBoundsException(column);
+            };
+        }
+    }
+}
