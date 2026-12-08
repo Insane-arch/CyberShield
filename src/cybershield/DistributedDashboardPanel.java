@@ -101,6 +101,7 @@ final class DistributedDashboardPanel extends JPanel {
         run.setEnabled(false);
         runMpi.setEnabled(false);
         cancel.setEnabled(true);
+        String mode = mpi ? "MPI" : "Coordinator";
         active = Thread.ofVirtual().start(() -> {
             String message;
             String diagnostics = "";
@@ -116,13 +117,14 @@ final class DistributedDashboardPanel extends JPanel {
                     message = result.tasks().size() + " worker results match the local reference.";
                 }
             } catch (InterruptedException failure) {
-                message = "Distributed run cancelled.";
+                message = mode + " run cancelled.";
                 Thread.currentThread().interrupt();
             } catch (NativeProcessExecutor.NativeProcessException failure) {
-                message = "Coordinator exited with code " + failure.getExitCode() + ". See the run output.";
+                message = mode + " exited with code " + failure.getExitCode() + ". See the run output.";
                 diagnostics = failure.getStandardError();
             } catch (java.io.IOException | IllegalArgumentException failure) {
-                message = failure.getMessage();
+                message = mode + " run failed. See the run output.";
+                diagnostics = failure.getMessage();
             }
             String details = diagnostics;
             String completion = message;
