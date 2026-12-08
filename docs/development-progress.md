@@ -112,7 +112,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 272 | GPU timing comparison | COMPLETED | `bfc9ef7` | 274 | Verified GPU total median ordering within each equivalent workload and separation of different chain sizes |
 | 273 | Best measured configuration identification | COMPLETED | `33f7347` | 275 | Verified total-time winner and tied propagation winners for one equivalent workload |
 | 274 | CSV result export | COMPLETED | `e6f21e2` | 276 | Verified both exported files round-tripped through the existing benchmark importers |
-| 275–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 275 | Boundary-condition tests | COMPLETED | `4fe1f54` | 277 | Verified minimum and maximum workloads, launch geometry, repetition limits and invalid selections |
+| 276–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stage 20 is complete. CUDA application build, usage, architecture and verified workflows are documented in [CUDA application](cuda-application.md).
@@ -121,4 +122,4 @@ On December 8, 2026, `git ls-remote` confirmed Hamza's remote head at `3f55332` 
 
 A regression check for repeated equal measurements found that the sum can round the mean just outside the observed bounds. Commit `6d3d27d` accepts floating-point rounding while rejecting contradictory statistics.
 
-Next: milestone 275, boundary-condition tests.
+Next: milestone 276, benchmark regression tests.

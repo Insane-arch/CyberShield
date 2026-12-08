@@ -1,12 +1,16 @@
 package cybershield;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 
 public final class CudaBlockSweepChecks {
     private CudaBlockSweepChecks() {}
 
     public static void main(String[] args) throws Exception {
         checkBoundaries();
+        checkExecution();
         System.out.println("CUDA block-size sweep checks passed.");
     }
 
@@ -27,6 +31,56 @@ public final class CudaBlockSweepChecks {
         rejects(() -> new CudaBlockSweepConfig(List.of(3), List.of(32), 21, 1));
         rejects(() -> new CudaBlockSweepConfig(List.of(3), List.of(32), 0, 0));
         rejects(() -> new CudaBlockSweepConfig(List.of(3), List.of(32), 0, 101));
+    }
+
+    private static void checkExecution() throws Exception {
+        var plan = fixturePlan();
+        var observed = new ArrayList<CudaSimulationConfig>();
+        var result = new CudaBlockSweepService(workload -> {
+            observed.add(workload);
+            return fixture(workload);
+        }).run(plan);
+        var first = plan.workloads().get(0);
+        var second = plan.workloads().get(1);
+        require(observed.equals(List.of(first, first, first, second, second, second)), "native trial order");
+        require(result.measuredTrials().size() == 4
+                && result.measuredTrials().get(3).trialNumber() == 2, "warm-ups excluded and trials indexed");
+        require(result.timingComparisons().get(0).fastestGpuTotalBlocks().equals(List.of(64))
+                && result.timingComparisons().get(0).fastestGpuPropagationBlocks().equals(List.of(32, 64)),
+                "correct ranking and tie handling");
+
+        var failedWorkloads = new ArrayList<CudaSimulationConfig>();
+        try {
+            new CudaBlockSweepService(workload -> {
+                failedWorkloads.add(workload);
+                if (failedWorkloads.size() == 2) {
+                    throw new IOException("Test failure.");
+                }
+                return fixture(workload);
+            }).run(plan);
+            throw new AssertionError("Expected block-sweep failure.");
+        } catch (IOException expected) {
+            require(expected.getMessage().contains("trial 1") && failedWorkloads.equals(List.of(first, first)),
+                    "no later trial launched after an execution failure");
+        }
+    }
+
+    private static CudaBlockSweepPlan fixturePlan() {
+        return new CudaBlockSweepPlan(List.of(new CudaSimulationConfig(3, 2, 32),
+                new CudaSimulationConfig(3, 2, 64)), 1, 2);
+    }
+
+    private static CudaSimulationResult fixture(CudaSimulationConfig workload) {
+        var scenarios = new ArrayList<CudaSimulationResult.ScenarioResult>();
+        for (var scenario : CudaSimulationResult.Scenario.values()) {
+            int compromised = scenario == CudaSimulationResult.Scenario.NO_DEFENCE ? 3 : 1;
+            scenarios.add(new CudaSimulationResult.ScenarioResult(scenario, compromised, compromised, true, true));
+        }
+        double gpuTotal = workload.blockSize() == 32 ? 4 : 2;
+        var geometry = new CudaSimulationResult.LaunchGeometry("Synthetic device", workload.gpuBlocks(),
+                workload.blockSize(), workload.configuredThreads(), workload.activeThreads(), workload.unusedThreads(), 1024);
+        var timing = new CudaSimulationResult.Timing(2, 1, gpuTotal, OptionalDouble.of(2 / gpuTotal));
+        return new CudaSimulationResult(workload, geometry, scenarios, List.of(), timing);
     }
 
     private static void rejects(Runnable work) {
