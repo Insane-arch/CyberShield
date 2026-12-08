@@ -114,39 +114,7 @@ public class ParallelComparison {
             tasks[i] = new ScenarioTask(threadedNetworks[i], steps);
         }
 
-        Thread[] threads = new Thread[workerCount];
-
-        // Each worker has its own failure slot.
-        Throwable[] workerFailures = new Throwable[workerCount];
-
-        for (int i = 0; i < workerCount; i++) {
-            ScenarioWorker worker =
-                    new ScenarioWorker(tasks, i, workerCount);
-
-            threads[i] = new Thread(worker, "Worker-" + i);
-
-            final int workerIndex = i;
-            threads[i].setUncaughtExceptionHandler(
-                    (thread, failure) ->
-                            workerFailures[workerIndex] = failure);
-        }
-
-        for (Thread thread : threads) {
-            thread.start();
-        }
-
-        // Join before reading results, states or failure slots.
-        for (Thread thread : threads) {
-            thread.join();
-        }
-
-        for (int i = 0; i < workerFailures.length; i++) {
-            if (workerFailures[i] != null) {
-                throw new IllegalStateException(
-                        "Worker-" + i + " failed.",
-                        workerFailures[i]);
-            }
-        }
+        CpuScenarioBatch.runThreaded(tasks, workerCount);
 
         System.out.printf(
                 "%n%-22s %12s %12s %8s %8s%n",
