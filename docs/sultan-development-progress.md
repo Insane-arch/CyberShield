@@ -134,4 +134,5 @@ Physical checks remain with the project members.
 - Verified starting revision `236374b6a452e097f9bf5a7f6ed3a6636a14a739`, synchronized with origin on `sultan-distributed-mpi`.
 - Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
 - Milestone 385's implementation was pushed at `e259f84`, with 180 branch commits and 155 Sultan-authored commits. Batching tests and verified connection savings are recorded above.
+- Milestone 385's measurement and documentation commit `6a6ed2d` was pushed with 181 branch commits and 156 Sultan-authored commits. The unchanged baseline passed all 85 PowerShell checks and the MPJ suite before development resumed.
 - Next is S16, beginning at milestone 482. See the advanced extension in the [roadmap](sultan-development-roadmap.md). Milestones 477–478 retain their user-owned status.
