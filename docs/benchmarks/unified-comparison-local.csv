@@ -1,4 +1,4 @@
-trial,topology,computers,steps,repetitions,tasks,mode,scope,wall_ns,parallelism_used,speedup,efficiency,correctness
+trial,topology,computers,steps,repetitions,tasks,mode,scope,elapsed_ns,parallelism_used,speedup,efficiency,correctness
 1,CHAIN,100,99,4,12,SEQUENTIAL_CPU,COMPUTE,26587000,1,1.0,1.0,FINAL_STATES
 1,CHAIN,100,99,4,12,SEQUENTIAL_CPU,PROCESS,107368300,1,1.0,1.0,FINAL_STATES
 1,CHAIN,100,99,4,12,MULTITHREADED_CPU,COMPUTE,3138500,4,8.471244224948224,2.117811056237056,FINAL_STATES
