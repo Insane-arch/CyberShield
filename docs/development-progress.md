@@ -274,7 +274,8 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 435 | Thread-pool CPU integration | COMPLETED | `fc2ea05` | 435 | Verified pooled step results for six chain scenarios with complete state comparison |
 | 436 | CUDA GPU integration | COMPLETED | `656d832` | 436 | Built an isolated CUDA fixture which passed 88 checks and verified six common tasks on the RTX 3060 |
 | 437 | Distributed execution adapter | COMPLETED | `5eedcaf` | 437 | Verified 12 matching TCP tasks across four managed loopback sessions |
-| 438–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 438 | MPI execution adapter | COMPLETED | `6fb8285` | 438 | Verified local five-rank MPJ results against the identical 12-task sequential workload |
+| 439–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–26 are complete. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -287,4 +288,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 438, MPI execution adapter.
+Next: milestone 439, background comparison orchestration.
