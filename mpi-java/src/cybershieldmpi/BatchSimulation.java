@@ -1,7 +1,9 @@
 package cybershieldmpi;
 
 import cybershield.DistributedBatch;
+import cybershield.MpjBatchResult;
 import cybershield.NetworkFactory;
+import java.util.ArrayList;
 import java.util.Arrays;
 import mpi.MPI;
 
@@ -14,11 +16,21 @@ public class BatchSimulation {
 
     private static int[] readConfiguration(String[] args) {
         if (args.length == 0) {
-            return new int[] {1, 100, 99, 12, 0};
+            return new int[] {1, 100, 99, 12, 0, 0};
         }
-        boolean roundRobin = args.length == 4 && "--round-robin".equals(args[3]);
-        if (args.length != 3 && !roundRobin) {
-            throw new IllegalArgumentException("Use no arguments or computers steps tasks [--round-robin].");
+        if (args.length < 3 || args.length > 5) {
+            throw new IllegalArgumentException("Use no arguments or computers steps tasks [--round-robin] [--structured].");
+        }
+        boolean roundRobin = false;
+        boolean structured = false;
+        for (int index = 3; index < args.length; index++) {
+            if (!roundRobin && "--round-robin".equals(args[index])) {
+                roundRobin = true;
+            } else if (!structured && "--structured".equals(args[index])) {
+                structured = true;
+            } else {
+                throw new IllegalArgumentException("Unexpected batch option: " + args[index]);
+            }
         }
         int size = Integer.parseInt(args[0]);
         int steps = Integer.parseInt(args[1]);
@@ -26,7 +38,7 @@ public class BatchSimulation {
         if (size < 3 || size > 1000 || steps < 0 || steps > 1000 || tasks < 1 || tasks > 100) {
             throw new IllegalArgumentException("Use 3 to 1000 computers, 0 to 1000 steps, and 1 to 100 tasks.");
         }
-        return new int[] {1, size, steps, tasks, roundRobin ? 1 : 0};
+        return new int[] {1, size, steps, tasks, roundRobin ? 1 : 0, structured ? 1 : 0};
     }
 
     private static String scenarioName(int scenario) {
@@ -99,8 +111,8 @@ public class BatchSimulation {
                 return;
             }
 
-            // Status, computers, steps, task count, round-robin flag.
-            int[] configuration = new int[5];
+            // Status, computers, steps, task count, round-robin and structured output flags.
+            int[] configuration = new int[6];
 
             if (rank == 0) {
                 System.out.println("CyberShield - MPJ Batch Simulation");
@@ -126,6 +138,7 @@ public class BatchSimulation {
             int taskCount = configuration[3];
             var tasks = DistributedBatch.chainWorkload(size, steps, taskCount);
             boolean roundRobin = configuration[4] == 1;
+            boolean structured = configuration[5] == 1;
 
             // Store each rank's assigned IDs in a contiguous scatter buffer.
             // The first remainder ranks receive one additional task.
@@ -250,6 +263,15 @@ public class BatchSimulation {
                 if (batchCompromised[0] != referenceCompromised) {
                     throw new AssertionError("Reduced compromised total " + batchCompromised[0]
                             + " differs from the local total " + referenceCompromised + ".");
+                }
+                if (structured) {
+                    var rows = new ArrayList<MpjBatchResult.Task>(taskCount);
+                    for (int id = 0; id < taskCount; id++) {
+                        rows.add(new MpjBatchResult.Task(id + 1, ownersByTask[id], tasks.get(id).scenario(),
+                                totals[id], totals[id]));
+                    }
+                    new MpjBatchResult(rankCount, size, steps, roundRobin, batchCompromised[0], rows)
+                            .toLines().forEach(System.out::println);
                 }
                 System.out.println("Compromised total across all tasks: " + batchCompromised[0]);
                 System.out.println(

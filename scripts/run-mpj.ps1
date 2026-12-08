@@ -72,11 +72,17 @@ try {
     $batchTaskCount = 12
     if ($Program -in @("CollectiveSimulation", "BatchSimulation")) {
         $argumentCount = if ($Program -eq "BatchSimulation") { 3 } else { 2 }
-        $roundRobin = $Program -eq "BatchSimulation" -and
-            $ProgramArguments.Count -eq 4 -and $ProgramArguments[3] -ceq "--round-robin"
-        if ($ProgramArguments.Count -notin @(0, $argumentCount) -and !$roundRobin) {
-            $option = if ($Program -eq "BatchSimulation") { " with optional --round-robin" } else { "" }
-            throw "$Program expects no arguments or $argumentCount workload arguments$option."
+        $batchOptions = @()
+        if ($Program -eq "BatchSimulation" -and $ProgramArguments.Count -gt $argumentCount) {
+            $batchOptions = @($ProgramArguments | Select-Object -Skip $argumentCount)
+            if ($batchOptions.Count -gt 2 -or
+                    ($batchOptions | Where-Object { $_ -cnotin @("--round-robin", "--structured") }) -or
+                    ($batchOptions | Sort-Object -Unique).Count -ne $batchOptions.Count) {
+                throw "Use --round-robin and --structured at most once each."
+            }
+        }
+        if ($ProgramArguments.Count -notin @(0, ($argumentCount + $batchOptions.Count))) {
+            throw "$Program expects no arguments or $argumentCount workload arguments."
         }
 
         if ($ProgramArguments.Count -ge $argumentCount) {
@@ -109,9 +115,7 @@ try {
             if ($Program -eq "BatchSimulation") {
                 $ProgramArguments += [string]$batchTaskCount
             }
-            if ($roundRobin) {
-                $ProgramArguments += "--round-robin"
-            }
+            $ProgramArguments += $batchOptions
         }
     } elseif ($Program -eq "PointToPointDemo") {
         if ($ProgramArguments.Count -gt 0 -and

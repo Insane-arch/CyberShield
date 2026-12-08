@@ -11,7 +11,7 @@
 - Fresh core, test and MPJ compilation passed. Current Java runs passed three containment checks, five coordinator retry cases, and four distributed batch cases.
 - The roadmap checkpoint commit `b506349` and the two preceding local feature commits were pushed to Sultan's remote branch.
 - The isolated build passed the worker timeout (18), coordinator timeout (26), and persistent worker (35) checks. Local MPJ runs passed blocking and non-blocking point-to-point, three-rank collectives, and a two-task batch with five ranks. The three-rank benchmark verified all 12 tasks and exported six measurement rows.
-- S1 through S11 have local evidence. Next is S12 application integration contracts. The optional dynamic connection batching optimization remains open.
+- S1 through S11 have local evidence. S12 now verifies application integration contracts. The optional dynamic connection batching optimization remains open.
 
 | Milestone | Description | Status | Supporting commit | Verification |
 | --- | --- | --- | --- | --- |
@@ -108,6 +108,9 @@
 | 389, 391–396 | TCP worker and workload sweeps, strong and weak scaling, and CSV summaries | COMPLETED | `b90deda` | Strong sweeps used one, two and four workers for two workloads. A weak sweep increased tasks with the worker count. All eight cases verified locally. Pushed at 165 reachable commits, 140 Sultan author-email matches |
 | 390 | MPI rank-count benchmark sweep | COMPLETED | `2181498` | The one-, three- and five-rank runs verified 12 tasks in every run and exported six measured rows each. Pushed at 166 reachable commits, 141 Sultan author-email matches |
 | 397–399 | Variable worker counts and larger local workload verification | COMPLETED | `dde2818` | One-, two- and four-worker sweeps verified locally. A separate four-worker, 24-task run verified one warmup and two measured trials at 300 computers and 299 steps. Pushed at 167 reachable commits, 142 Sultan author-email matches |
+| 400 | Scalability documentation | COMPLETED | `dada41c` | Documented local TCP and MPJ sweeps, ratios and the measured workload boundaries. Pushed at 168 reachable commits, 143 Sultan author-email matches |
+| 401–413 | Swing contracts, TCP configuration, worker startup, progress and structured errors | PREVIOUSLY SATISFIED | `e708b72`, `d3d3b56`, `f241847`, `a8272b3` | Hamza's read-only branch at `b42ca26` already launches the fixed coordinator and managed workers. The reusable batch, monitor and benchmark APIs expose options, progress, cancellation, timing and failure categories |
+| 414–416 | Existing MPJ discovery, launch settings and process execution for the dashboard | PREVIOUSLY SATISFIED | `b42ca26` on Hamza's branch | Hamza's compiled read-only snapshot passed `DistributedIntegrationChecks --mpi` against the current Sultan output. A configurable Sultan adapter will consume the new structured results |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |
 
 Remaining milestones are pending reconciliation. Prior physical evidence applies to the historical socket run at `e762028`. The final handover requires current local verification and an explicit record of outstanding physical checks.
