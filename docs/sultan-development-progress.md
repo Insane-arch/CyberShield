@@ -69,6 +69,7 @@
 | 257–258 | Missing and duplicate MPI results | COMPLETED | `9845c2d` | One ID validation pass handles both failure cases before ordering results. The parser probe and local MPJ suite passed. Pushed at 136 reachable commits, 111 Sultan author-email matches |
 | 259 | Balanced contiguous partitioning regression | COMPLETED | `d960041` | Three ranks each processed four tasks, producing the verified sum 604. Pushed at 137 reachable commits, 112 Sultan author-email matches |
 | 260–261 | Uneven allocation and small workloads | PREVIOUSLY SATISFIED | `c15d494` | Five-rank runs cover excess ranks and 12-task remainders; the three-rank fixed case covers zero steps |
+| 262 | MPI batch message regressions | COMPLETED | `076955c` | Source-level checks pass for workload order and incomplete, missing, duplicate, out-of-range and misplaced results. Pushed at 138 reachable commits, 113 Sultan author-email matches |
 | 265, 277–285, 290 | Dynamic TCP orchestration and regressions | PREVIOUSLY SATISFIED | `c6a5b18` | Dynamic allocation, progress, ordered results and worker accounting passed |
 | 330, 341–342, 344 | Bounded coordinator retry and terminal responses | PREVIOUSLY SATISFIED | `ac79159` | Five retry cases passed on the current sources |
 | 477–478 | Physical socket and MPI verification | USER RESPONSIBILITY | — | Scheduled for manual integration on December 10 |

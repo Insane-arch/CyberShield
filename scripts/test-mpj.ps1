@@ -71,6 +71,10 @@ Assert-MpjRun -Name "Balanced contiguous batch" -LauncherArguments "-Program Bat
         "Rank 1: 4 tasks", "Rank 2: 4 tasks", "Compromised total across all tasks: 604")
 Assert-MpjRun -Name "Uneven batch and reduced total" -LauncherArguments "-Program BatchSimulation -Ranks 5" `
     -ShouldSucceed $true -ExpectedOutput @("Rank 0: 3 tasks", "Rank 4: 2 tasks", "Compromised total across all tasks: 604")
+Assert-MpjRun -Name "Round-robin batch matches contiguous batch totals" `
+    -LauncherArguments "-Program BatchSimulation -Ranks 5 -ProgramArguments @(100,99,12,'--round-robin')" `
+    -ShouldSucceed $true -ExpectedOutput @("Task allocation policy: round-robin",
+        "Compromised total across all tasks: 604", ("{0,5} {1,5} {2,-12}" -f 6, 0, "Protection"))
 Assert-MpjRun -Name "Batch with idle ranks" `
     -LauncherArguments "-Program BatchSimulation -Ranks 5 -ProgramArguments @(8,7,2)" `
     -ShouldSucceed $true -ExpectedOutput @("Rank 4: 0 tasks", "Compromised total across all tasks: 9")
