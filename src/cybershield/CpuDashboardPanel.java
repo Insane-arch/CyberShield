@@ -39,6 +39,8 @@ final class CpuDashboardPanel extends JPanel {
             new Class<?>[]{Integer.class, Boolean.class, Boolean.class, Boolean.class});
     private final JScrollPane historyView = table(history, "CPU simulation step history");
     private final JScrollPane statesView = table(states, "CPU simulation final states");
+    private final CpuBenchmarkTable timings = new CpuBenchmarkTable("CPU step benchmark timing");
+    private final JScrollPane timingView = new JScrollPane(timings);
     private final JLabel status = new JLabel("CPU execution workspace");
 
     private Thread worker;
@@ -88,6 +90,7 @@ final class CpuDashboardPanel extends JPanel {
         add(header, BorderLayout.NORTH);
         views.addTab("Simulation steps", historyView);
         views.addTab("Final states", statesView);
+        views.addTab("Step benchmark", timingView);
         add(views, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
     }
@@ -150,6 +153,8 @@ final class CpuDashboardPanel extends JPanel {
             worker = CpuBackgroundExecution.benchmark(plan, outcome -> {
                 if (outcome.failure() == null && !stopping) {
                     latestBenchmark = outcome.result();
+                    timings.showResult(latestBenchmark, CpuTimingSeries.Kind.STEP);
+                    views.setSelectedComponent(timingView);
                 }
                 finish(outcome.failure(), outcome.result() == null ? "" :
                         outcome.result().series().size() + " verified CPU timing series.");
