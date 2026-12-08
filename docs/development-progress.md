@@ -44,9 +44,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 204 | Scenario result table | COMPLETED | `60cc985` | 205 | Swing table populated four read-only rows from live native output |
 | 205 | CPU/GPU correctness indicators | COMPLETED | `5d2aa8a` | 206 | Swing fixture verified separate state match and expected state columns |
 | 206 | Network visualization | COMPLETED | `94bfb9d` | 207 | Swing probe verified selected middle isolation and scalable coverage view |
-| 207–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 207 | Complete results integration | COMPLETED | `c87727b` | 208 | Actual Swing run populated results, selected the baseline scenario and reported 100 of 100 compromised |
+| 208–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 207, complete results integration.
+Next: milestone 208, performance chart data model.
