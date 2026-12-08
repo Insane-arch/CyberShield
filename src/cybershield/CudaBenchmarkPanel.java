@@ -29,6 +29,7 @@ final class CudaBenchmarkPanel extends JPanel {
     private final CudaTrialPanel trialPanel = new CudaTrialPanel();
     private final CudaSummaryPanel summaryPanel = new CudaSummaryPanel();
     private final CudaBlockSweepPanel blockSweep;
+    private final CudaMemoryDashboard memory;
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel status = new JLabel("Benchmark uses the selected network and a full propagation budget.");
     private final ProjectPaths paths;
@@ -44,6 +45,7 @@ final class CudaBenchmarkPanel extends JPanel {
         this.workload = workload;
         this.busy = busy;
         blockSweep = new CudaBlockSweepPanel(paths, busy);
+        memory = new CudaMemoryDashboard(paths, busy);
         CudaIntegerInput.preserveUncommittedText(warmups);
         CudaIntegerInput.preserveUncommittedText(trials);
 
@@ -65,7 +67,9 @@ final class CudaBenchmarkPanel extends JPanel {
         views.addTab("Statistics", summaryPanel);
         views.addTab("Optimization", new CudaOptimizationPanel());
         views.addTab("Block sizes", blockSweep);
-        views.addChangeListener(event -> controls.setVisible(views.getSelectedComponent() != blockSweep));
+        views.addTab("Memory optimization", memory);
+        views.addChangeListener(event -> controls.setVisible(views.getSelectedComponent() != blockSweep
+                && views.getSelectedComponent() != memory));
         add(views, BorderLayout.CENTER);
         status.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
         var footer = new JPanel(new BorderLayout(8, 0));
@@ -83,6 +87,7 @@ final class CudaBenchmarkPanel extends JPanel {
         warmups.setEnabled(available);
         trials.setEnabled(available);
         blockSweep.setAvailable(available);
+        memory.setAvailable(available);
     }
 
     private void start() {
