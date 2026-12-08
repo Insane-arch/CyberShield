@@ -30,6 +30,7 @@ final class CudaBlockSweepPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel sweep");
     private final JButton run = new JButton("Run block-size sweep");
     private final JProgressBar progress = new JProgressBar();
+    private final JLabel resultSummary = new JLabel("Run a sweep to compare block sizes.");
     private final JPanel body = new JPanel(new BorderLayout(8, 0));
     private final JTextArea errors = new JTextArea(4, 50);
     private final JScrollPane errorView = new JScrollPane(errors);
@@ -39,6 +40,13 @@ final class CudaBlockSweepPanel extends JPanel {
     private final Consumer<Boolean> busy;
     private Thread worker;
     private boolean cancelRequested;
+    private CompletedSweep latest;
+
+    private record CompletedSweep(CudaBlockSweepResult result, List<CudaBenchmarkSummary> summaries) {
+        CompletedSweep(CudaBlockSweepResult result) {
+            this(result, result.summaries());
+        }
+    }
 
     CudaBlockSweepPanel(ProjectPaths paths, Consumer<Boolean> busy) {
         super(new BorderLayout(8, 8));
@@ -70,6 +78,7 @@ final class CudaBlockSweepPanel extends JPanel {
         add(header, BorderLayout.NORTH);
         errors.setEditable(false);
         errors.getAccessibleContext().setAccessibleName("Block-size benchmark failure details");
+        body.add(resultSummary, BorderLayout.NORTH);
         body.add(errorView, BorderLayout.SOUTH);
         errorView.setVisible(false);
         add(body, BorderLayout.CENTER);
@@ -109,7 +118,8 @@ final class CudaBlockSweepPanel extends JPanel {
             var plan = CudaBlockSweepPlan.create(config, device);
             var result = new CudaBlockSweepService(paths).run(plan,
                     update -> SwingUtilities.invokeLater(() -> showProgress(update)));
-            SwingUtilities.invokeLater(() -> finish(result, null));
+            var completed = new CompletedSweep(result);
+            SwingUtilities.invokeLater(() -> finish(completed, null));
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -130,14 +140,15 @@ final class CudaBlockSweepPanel extends JPanel {
                 + " threads per block · " + update.phase() + " " + update.number());
     }
 
-    private void finish(CudaBlockSweepResult result, Exception failure) {
+    private void finish(CompletedSweep result, Exception failure) {
         progress.setIndeterminate(false);
         progress.setVisible(false);
         worker = null;
         if (cancelRequested) {
             status.setText("Block-size sweep cancelled.");
         } else if (failure == null) {
-            status.setText(result.measuredTrials().size() + " measured trials completed.");
+            showResult(result);
+            status.setText("Block-size sweep verified.");
         } else {
             status.setText("Sweep failed. " + CudaFailureFeedback.summary(failure));
             errors.setText(CudaFailureFeedback.detail(failure));
@@ -146,6 +157,12 @@ final class CudaBlockSweepPanel extends JPanel {
         }
         setAvailable(true);
         busy.accept(false);
+    }
+
+    private void showResult(CompletedSweep result) {
+        latest = result;
+        resultSummary.setText(latest.summaries().size() + " configurations · "
+                + latest.result().measuredTrials().size() + " measured trials");
     }
 
     void setAvailable(boolean available) {
