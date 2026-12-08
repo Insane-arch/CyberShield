@@ -2,6 +2,7 @@ package cybershield;
 
 import java.io.IOException;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /** Runs one native CPU/CUDA comparison on a background thread supplied by the caller. */
 public final class CudaSimulationService {
@@ -14,11 +15,17 @@ public final class CudaSimulationService {
 
     public CudaSimulationResult run(CudaSimulationConfig configuration)
             throws IOException, InterruptedException {
+        return run(configuration, null);
+    }
+
+    CudaSimulationResult run(CudaSimulationConfig configuration, Consumer<String> outputObserver)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(configuration);
         if (!commands.isExecutableAvailable()) {
             throw new IOException("Build the CUDA containment executable with scripts\\build-cuda.cmd.");
         }
-        var output = executor.executeChecked(commands.build(configuration), commands.getWorkingDirectory());
+        var output = executor.executeChecked(commands.build(configuration), commands.getWorkingDirectory(),
+                NativeProcessExecutor.DEFAULT_TIMEOUT, outputObserver);
         CudaSimulationResult result;
         try {
             result = CudaSimulationOutputParser.parse(output.getStandardOutput());

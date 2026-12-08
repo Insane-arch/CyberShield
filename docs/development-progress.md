@@ -30,9 +30,10 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 190 | Automated parsing regression tests | COMPLETED | `a99d5bb` | 191 | 18 fixture assertions, two RTX 3060 samples, and five existing Java suites passed |
 | 191 | Native CUDA simulation execution service | COMPLETED | `52f2d54` | 192 | Requested 129-computer workload matched structured RTX 3060 results |
 | 192 | Background execution controller | COMPLETED | `330a810` | 193 | Verified live CUDA completion returned to the Swing event thread |
-| 193–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 193 | Execution lifecycle management | COMPLETED | `6ca2078` | 194 | EDT probe verified idle to running to succeeded and rejected overlapping runs |
+| 194–421, 423–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Stage 20 Phase 4 is complete. Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Cached remote-tracking count remains 182.
 
-Next: milestone 193, execution lifecycle management.
+Next: milestone 194, live output handling.

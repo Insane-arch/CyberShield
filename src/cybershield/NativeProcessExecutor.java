@@ -3,6 +3,8 @@ package cybershield;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.function.Consumer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -230,6 +232,14 @@ public final class NativeProcessExecutor {
             Duration timeout
     ) throws IOException, InterruptedException {
 
+                return execute(command, workingDirectory, timeout, null);
+    }
+
+    /** The optional output observer runs on the stdout reader thread as text becomes available. */
+    private NativeProcessResult execute(List<String> command, Path workingDirectory,
+                                        Duration timeout, Consumer<String> outputObserver)
+            throws IOException, InterruptedException {
+
         validateTimeout(timeout);
 
         List<String> arguments = List.copyOf(command);
@@ -266,14 +276,14 @@ public final class NativeProcessExecutor {
             Future<String> outputFuture =
                     readers.submit(() ->
                             readStream(
-                                    process.getInputStream()
+                                    process.getInputStream(), outputObserver
                             )
                     );
 
             Future<String> errorFuture =
                     readers.submit(() ->
                             readStream(
-                                    process.getErrorStream()
+                                    process.getErrorStream(), null
                             )
                     );
 
@@ -372,11 +382,13 @@ public final class NativeProcessExecutor {
             Duration timeout
     ) throws IOException, InterruptedException {
 
-        NativeProcessResult result = execute(
-                command,
-                workingDirectory,
-                timeout
-        );
+        return executeChecked(command, workingDirectory, timeout, null);
+    }
+
+    public NativeProcessResult executeChecked(List<String> command, Path workingDirectory,
+                                              Duration timeout, Consumer<String> outputObserver)
+            throws IOException, InterruptedException {
+        NativeProcessResult result = execute(command, workingDirectory, timeout, outputObserver);
 
         if (!result.isSuccessful()) {
 
@@ -514,15 +526,23 @@ public final class NativeProcessExecutor {
      * Reads a complete process output stream.
      */
     private String readStream(
-            InputStream stream
+            InputStream stream, Consumer<String> observer
     ) throws IOException {
-
-        try (InputStream input = stream) {
-
-            return new String(
-                    input.readAllBytes(),
-                    StandardCharsets.UTF_8
-            );
+        if (observer == null) {
+            try (InputStream input = stream) {
+                return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        }
+        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            var output = new StringBuilder();
+            char[] buffer = new char[2048];
+            int length;
+            while ((length = reader.read(buffer)) != -1) {
+                String chunk = new String(buffer, 0, length);
+                output.append(chunk);
+                observer.accept(chunk);
+            }
+            return output.toString();
         }
     }
 
