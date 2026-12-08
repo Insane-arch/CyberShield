@@ -324,7 +324,16 @@ Engineering deadline: December 9, 2026 at 11:59 PM PKT.
 | 485 | CUDA parsing tests | PREVIOUSLY SATISFIED | `a99d5bb` | 191 | Reran 18 parser assertions and parsed two fresh RTX 3060 outputs |
 | 486 | CPU parallel tests | PREVIOUSLY SATISFIED | `9bd71e8` | 386 | Reran CPU execution and all five schedulers across two worker counts and nine scenarios |
 | 487 | CSV tests | PREVIOUSLY SATISFIED | `a69b9ea` | 477 | Reran CUDA trial and summary CSV checks and all history CSV exports |
-| 488–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
+| 488 | Combined Java regression verification | COMPLETED | `219643d` | 481 | Verified the release-21 build, CPU, CUDA, Swing, history, TCP loopback and MPJ checks through one native fixture command |
+| 489 | Native build verification | PREVIOUSLY SATISFIED | `053e0f8` | 146 | Rebuilt the isolated sm_86 release with CUDA 12.8 and MSVC 14.44. All 88 checks passed |
+| 490 | CUDA correctness tests | PREVIOUSLY SATISFIED | `0b223d9` | 116 | Rebuilt and passed all four CPU reference scenarios and the native state checks |
+| 491 | Block-size tests | PREVIOUSLY SATISFIED | `96f36f1` | 121 | Full native recheck passed all 16 block-size checks including 32 through 1024 and invalid inputs |
+| 492 | Propagation tests | PREVIOUSLY SATISFIED | `493e536` | 159 | Reran the optimized propagation boundary and buffer-order tests |
+| 493 | Benchmark tests | PREVIOUSLY SATISFIED | `853e895` | 150 | Reran the actual CUDA benchmark regression for trial counts, statistics and warm-up exclusion |
+| 494 | CSV export tests | PREVIOUSLY SATISFIED | `d5d0b60` | 155 | Reran the native CUDA CSV export and overwrite-protection suite |
+| 495 | Optimization tests | PREVIOUSLY SATISFIED | `a4a1528` | 325 | Verified fresh lifecycle measurements, matched baseline versus optimized evidence and rejected invalid comparison inputs |
+| 496 | Actual GPU integration | PREVIOUSLY SATISFIED | `656d832` | 436 | Combined regression and fresh native checks ran against the RTX 3060 Laptop GPU with measured computation and transfers |
+| 497–514, 517–519 | Remaining engineering milestones | PENDING | — | — | See the roadmap |
 | 422, 515, 516 | Physical distributed and MPI verification | USER RESPONSIBILITY | — | — | Pending physical integration |
 
 Commit `10cd04e` initialized the project instructions and tracker without claiming a milestone. Stages 20–28 are complete. The [history and reporting guide](history-and-reporting.md) covers the saved runs and export formats. The [unified comparison guide](unified-comparison.md) explains measurement scopes and records the locally verified runs. The [distributed integration guide](distributed-integration.md) records the locally verified TCP and MPJ workflows. The [CUDA application](cuda-application.md), [block-size benchmark](cuda-block-size-benchmark.md), and [memory optimization](cuda-memory-optimization.md) document the verified workflows and archived measurements. The memory dashboard opens the archived results and compares new matched profile files.
@@ -337,4 +346,4 @@ A regression check for repeated equal measurements found that the sum can round 
 
 A follow-up CPU fix preserves the worker interrupt status after posting completion, preventing a cold Swing toolkit warning during the cancellation test.
 
-Next: milestone 488, combined Java regression verification.
+Next: milestone 497, main window verification.

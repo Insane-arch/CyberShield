@@ -121,6 +121,10 @@ public class CyberShieldGUI extends JFrame {
     }
 
     public CyberShieldGUI() {
+        this(HistoryStore.forUser());
+    }
+
+    CyberShieldGUI(HistoryStore historyStore) {
         super("CyberShield - Network Attack Containment Simulator");
 
         runTimer = new Timer(400, event -> {
@@ -138,7 +142,7 @@ public class CyberShieldGUI extends JFrame {
         JPanel root = new JPanel(new BorderLayout(12, 12));
         root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         JTabbedPane workspaces = new JTabbedPane();
-        var runHistory = new RunHistoryPanel(HistoryStore.forUser());
+        var runHistory = new RunHistoryPanel(historyStore);
         workspaces.addTab("Network simulation", root);
         try {
             workspaces.addTab("CUDA / GPU", new CudaSimulationPanel(ProjectPaths.discover(), runHistory::record));
