@@ -28,7 +28,10 @@ public final class CudaApplicationChecks {
             checkWorkloadConsistency();
         }
         if (args.length == 0 || args[0].equals("benchmark")) {
-            checkBenchmarkWorkspace();
+            checkBenchmarkWorkspace(false);
+        }
+        if (args.length == 0 || args[0].equals("csv")) {
+            checkBenchmarkWorkspace(true);
         }
         System.out.println("CUDA application checks passed.");
     }
@@ -80,7 +83,7 @@ public final class CudaApplicationChecks {
         }
     }
 
-    private static void checkBenchmarkWorkspace() throws Exception {
+    private static void checkBenchmarkWorkspace(boolean checkTables) throws Exception {
         Path directory = Files.createTempDirectory("CyberShield GUI benchmark (test) ");
         try {
             var paths = prepareWorkspace(directory, true);
@@ -106,6 +109,19 @@ public final class CudaApplicationChecks {
             }
             await(() -> hasLabel(workspace, "1 measured trials from ")
                     && hasLabel(workspace, "1 configurations from "));
+            if (checkTables) {
+                onEdt(() -> {
+                    var trials = namedTable(workspace, "Measured CUDA benchmark trials");
+                    var summary = namedTable(workspace, "CUDA benchmark statistical summary");
+                    require(trials.getRowCount() == 1 && trials.getValueAt(0, 1).equals(3)
+                            && trials.getValueAt(0, 2).equals(2) && trials.getValueAt(0, 4).equals(1),
+                            "displayed trial row matches exported workload");
+                    require(summary.getRowCount() == 1 && summary.getValueAt(0, 4).equals(0)
+                            && summary.getValueAt(0, 5).equals(1),
+                            "summary row shows selected warm-ups and measured trials");
+                    return null;
+                });
+            }
         } finally {
             cleanWorkspace(directory);
         }
@@ -146,6 +162,10 @@ public final class CudaApplicationChecks {
         int index = tabs.indexOfTab(title);
         require(index >= 0, "missing tab " + title);
         return tabs.getComponentAt(index);
+    }
+
+    private static JTable namedTable(Container parent, String name) {
+        return find(parent, JTable.class, table -> name.equals(table.getAccessibleContext().getAccessibleName()));
     }
 
     private static JButton button(Container parent, String title) {
