@@ -28,7 +28,10 @@ record CudaBenchmarkSummary(int configurationId, CudaSimulationConfig workload, 
             for (double value : new double[]{minimum, maximum, mean, median, standardDeviation}) {
                 requireMeasurement(value);
             }
-            if (minimum > maximum || mean < minimum || mean > maximum
+            // The script averages up to 100 double-precision samples before exporting.
+            double minimumRounding = 128 * Math.ulp(minimum);
+            double maximumRounding = 128 * Math.ulp(maximum);
+            if (minimum > maximum || mean < minimum - minimumRounding || mean > maximum + maximumRounding
                     || median < minimum || median > maximum) {
                 throw new IllegalArgumentException("Benchmark statistics disagree with minimum and maximum.");
             }
