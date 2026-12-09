@@ -347,41 +347,24 @@ public class WorkerServer {
                             + acceptedSessions
                             + " completed successfully.");
 
-                } catch (SocketTimeoutException exception) {
-
-                    failedSessions++;
-
-                    System.err.println(
-                            "\nWorker read timeout exceeded.");
-
-                    System.err.println(
-                            "Configured timeout: "
-                            + readTimeoutMs + " ms");
-
-                    System.err.println(
-                            "Coordinator did not provide data"
-                            + " within the configured read timeout.");
-
-                    System.err.println(
-                            "Worker session terminated.");
-
-                } catch (WorkerProtocol.Violation | EOFException exception) {
-
-                    failedSessions++;
-                    var problem = exception instanceof WorkerProtocol.Violation violation
-                            ? violation.problem : WorkerProtocol.Problem.TRUNCATED;
-                    System.err.println("Protocol violation " + problem + " in session " + acceptedSessions
-                            + ": " + exception.getMessage());
-
                 } catch (IOException exception) {
-
                     failedSessions++;
-
-                    System.err.println(
-                            "Session "
-                            + acceptedSessions
-                            + " failed: "
-                            + exception.getMessage());
+                    if (deadline.expired() || exception instanceof WorkerSessionDeadline.Expired) {
+                        System.err.println("Absolute worker session deadline exceeded in session " + acceptedSessions
+                                + " (" + config.sessionTimeoutMs() + " ms).");
+                    } else if (exception instanceof SocketTimeoutException) {
+                        System.err.println("\nWorker read timeout exceeded.");
+                        System.err.println("Configured timeout: " + readTimeoutMs + " ms");
+                        System.err.println("Coordinator did not provide data within the configured read timeout.");
+                        System.err.println("Worker session terminated.");
+                    } else if (exception instanceof WorkerProtocol.Violation || exception instanceof EOFException) {
+                        var problem = exception instanceof WorkerProtocol.Violation violation
+                                ? violation.problem : WorkerProtocol.Problem.TRUNCATED;
+                        System.err.println("Protocol violation " + problem + " in session " + acceptedSessions
+                                + ": " + exception.getMessage());
+                    } else {
+                        System.err.println("Session " + acceptedSessions + " failed: " + exception.getMessage());
+                    }
                 } finally {
                     busy.set(acceptedSessions == maxSessions);
                 }
