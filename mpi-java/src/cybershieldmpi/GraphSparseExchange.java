@@ -12,15 +12,21 @@ final class GraphSparseExchange {
     private final int[][] sending;
     private final int[][] receiving;
     private final Request[] requests;
+    private final boolean compact;
 
     GraphSparseExchange(GraphCommunicationPlan plan, int rank) {
+        this(plan, rank, false);
+    }
+
+    GraphSparseExchange(GraphCommunicationPlan plan, int rank, boolean compact) {
         peers = plan.peers(rank);
+        this.compact = compact;
         sending = new int[peers.size()][];
         receiving = new int[peers.size()][];
         requests = new Request[peers.size() * 2];
         for (int index = 0; index < peers.size(); index++) {
-            sending[index] = new int[peers.get(index).sendVertices().size() + 1];
-            receiving[index] = new int[peers.get(index).receiveVertices().size() + 1];
+            sending[index] = new int[packetWords(peers.get(index).sendVertices().size())];
+            receiving[index] = new int[packetWords(peers.get(index).receiveVertices().size())];
         }
     }
 
@@ -63,19 +69,38 @@ final class GraphSparseExchange {
         }
     }
 
-    private static void pack(int step, int[] state, List<Integer> vertices, int[] packet) {
+    private int packetWords(int vertices) {
+        return 1 + (compact ? (vertices + 31) / 32 : vertices);
+    }
+
+    private void pack(int step, int[] state, List<Integer> vertices, int[] packet) {
         packet[0] = step;
+        if (compact) {
+            java.util.Arrays.fill(packet, 1, packet.length, 0);
+        }
         for (int index = 0; index < vertices.size(); index++) {
-            packet[index + 1] = state[vertices.get(index)];
+            int value = state[vertices.get(index)];
+            if (value != 0 && value != 1) {
+                throw new IllegalStateException("Sparse boundary state must be binary.");
+            }
+            if (compact) {
+                packet[1 + index / 32] |= value << (index % 32);
+            } else {
+                packet[index + 1] = value;
+            }
         }
     }
 
-    private static void apply(int step, int[] state, List<Integer> vertices, int[] packet) {
+    private void apply(int step, int[] state, List<Integer> vertices, int[] packet) {
         if (packet[0] != step) {
             throw new IllegalStateException("Sparse boundary message step mismatch.");
         }
+        int usedBits = vertices.size() % 32;
+        if (compact && usedBits != 0 && (packet[packet.length - 1] >>> usedBits) != 0) {
+            throw new IllegalStateException("Sparse boundary message contains nonzero padding.");
+        }
         for (int index = 0; index < vertices.size(); index++) {
-            int value = packet[index + 1];
+            int value = compact ? (packet[1 + index / 32] >>> (index % 32)) & 1 : packet[index + 1];
             if (value != 0 && value != 1) {
                 throw new IllegalStateException("Sparse boundary state must be binary.");
             }
