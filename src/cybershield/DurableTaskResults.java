@@ -82,7 +82,7 @@ final class DurableTaskResults {
     void save(Completed result) throws IOException {
         synchronized (PUBLICATION_LOCK) {
             try (var channel = FileChannel.open(directory.resolve(LOCK_FILE), StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); var lock = channel.lock()) {
+                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); var ignored = channel.lock()) {
                 Path target = path(result.identity());
                 if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                     throw new FileAlreadyExistsException(target.toString());
