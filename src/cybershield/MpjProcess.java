@@ -48,16 +48,18 @@ final class MpjProcess {
             Consumer<String> onOutput) throws IOException, InterruptedException {
         long started = System.nanoTime();
         Process process = builder.start();
+        var tree = new MpjProcessTree(process);
         var observer = new MpjOutputObserver(onOutput);
         var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, observer));
         var reader = new Thread(output, "CyberShield-MPJ-output");
         reader.setDaemon(true);
         try {
             reader.start();
-            if (!process.waitFor(remaining(timeout, started), TimeUnit.NANOSECONDS)) {
+            if (!tree.awaitExit(remaining(timeout, started))) {
                 throw new IOException("MPJ " + program + " exceeded its process timeout.");
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+            tree.stopRemainingChildren();
             var captured = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
             observer.finish(remaining(timeout, started));
             Throwable observerFailure = observer.failure();
@@ -78,10 +80,7 @@ final class MpjProcess {
             throw new IOException("Could not read MPJ output.", failure.getCause());
         } finally {
             observer.close();
-            if (process.isAlive()) {
-                process.descendants().forEach(ProcessHandle::destroyForcibly);
-                process.destroyForcibly();
-            }
+            tree.close();
             output.cancel(true);
         }
     }
