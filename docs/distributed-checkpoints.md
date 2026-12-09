@@ -32,6 +32,29 @@ last save may execute again. Independent tasks recreate their synthetic
 chain on each attempt. Failed results remain pending after restart. Attempt
 history and endpoint information belong to the current execution.
 
+`CheckpointedBatch.runWithReport` returns the same ordered progress
+results plus restored, newly completed and pending task counts. It also
+reports completed snapshot writes, including creation, and current-run
+attempts, including those that possibly executed. Read-only restore emits
+no new snapshot or attempt. A task whose reply was lost may have executed
+before restart. The checkpoint retains verified totals, so an ambiguous
+attempt remains pending until a verified result is received.
+
+The reader expects exactly one slot per ordered workload task and checks
+the declared count, integrity digest, and saved total for each original ID.
+Each update stages and flushes the whole snapshot before atomic replacement.
+When a filesystem refuses atomic replacement, the update fails and leaves
+the previous committed checkpoint available. An abrupt process exit can
+leave a temporary `tasks-*.tmp` file. Resume reads the committed
+`tasks.cscp` only, even when abandoned staging files are present. The
+lock file remains in the directory and cooperating processes take an
+exclusive operating-system lock while using it.
+
+Local regressions verified ordered and sparse recovery, a second JVM's
+lock refusal, incomplete writes, unavailable atomic replacement,
+abrupt exit with a partial staging file, and recovery after a framed
+worker lost a reply.
+
 ## Restarting a partitioned MPI graph
 
 Use an existing project-owned directory for the graph checkpoint. The
