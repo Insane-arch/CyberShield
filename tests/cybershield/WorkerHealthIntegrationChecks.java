@@ -6,6 +6,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -121,6 +122,31 @@ public final class WorkerHealthIntegrationChecks {
             }
         }
         verifyDeniedPeer(java, simulation, health);
+        verifyPeerAddressNormalization();
         System.out.println("PASS: Monitored legacy and framed sessions, denied peers and listener cleanup");
+    }
+
+    private static void verifyPeerAddressNormalization() throws Exception {
+        var ipv4 = InetAddress.getByName("127.0.0.1");
+        try (var worker = WorkerSessionDeadlineChecks.start(ipv4, 4000, 0, 1,
+                "-Dcybershield.allowedPeers=::ffff:127.0.0.1")) {
+            WorkerSessionDeadlineChecks.verifyHealthySession(worker);
+            worker.await(0);
+        }
+        System.out.println("PASS: IPv4-mapped literal authorizes the same IPv4 loopback peer.");
+
+        var ipv6 = InetAddress.getByName("::1");
+        try (var probe = new ServerSocket(0, 1, ipv6)) {
+            // Establish local IPv6 availability before running the integration check.
+        } catch (SocketException unsupported) {
+            System.out.println("SKIP: IPv6 loopback is unavailable: " + unsupported.getMessage());
+            return;
+        }
+        try (var worker = WorkerSessionDeadlineChecks.start(ipv6, 4000, 0, 1,
+                "-Dcybershield.allowedPeers=0:0:0:0:0:0:0:1")) {
+            WorkerSessionDeadlineChecks.verifyHealthySession(worker);
+            worker.await(0);
+        }
+        System.out.println("PASS: Expanded IPv6 allowlist literal matches the real IPv6 loopback peer.");
     }
 }
