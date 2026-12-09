@@ -17,7 +17,7 @@ public final class WorkerSessionDeadlineChecks {
         verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded", "EXPIRED");
         verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
         verifyInvalidSession(loopback);
-        try (var worker = start(loopback, 4000, 1000, 2)) {
+        try (var worker = start(loopback, 4000, 1000, 2, "-Dcybershield.connectionBacklog=3")) {
             verifyHealthySession(worker);
             Thread.sleep(1200);
             verifyHealthySession(worker);
@@ -25,6 +25,9 @@ public final class WorkerSessionDeadlineChecks {
             check(output.contains("Successful sessions : 2") && output.contains("CS_WORKER_SESSION_V1 2 COMPLETED 3")
                     && output.contains("CS_WORKER_SESSIONS_V1 accepted=2 completed=2 denied=0 expired=0"),
                     "Healthy sessions did not report consistent completion counts");
+            check(output.contains("CS_WORKER_ADMISSION_V1 active=1 requested_backlog=3 session_limit=2")
+                    && output.contains("CS_WORKER_ADMISSION_CLOSED_V1 accepted=2 reason=SESSION_LIMIT"),
+                    "Admission limits or closure were omitted");
         }
         System.out.println("PASS: Absolute and idle deadlines, scoped socket closure and timer reset.");
     }

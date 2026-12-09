@@ -34,7 +34,8 @@ public class WorkerServer {
             10000;
 
     private static final int DEFAULT_MAX_SESSIONS = 1;
-    private static final int CONNECTION_BACKLOG = 16;
+    private static final int DEFAULT_CONNECTION_BACKLOG = 16;
+    private static final int MAX_CONNECTION_BACKLOG = 64;
 
     private enum SessionOutcome { ACCEPTED, COMPLETED, DENIED, EXPIRED, IDLE_TIMEOUT, INVALID, TRANSPORT_FAILURE }
 
@@ -77,6 +78,7 @@ public class WorkerServer {
                 "Maximum sessions must be a positive integer.");
         System.out.println("Omit the health port to disable health checks.");
         System.out.println("Set -Dcybershield.sessionTimeoutMs=N for an absolute session limit; 0 disables it.");
+        System.out.println("Set -Dcybershield.connectionBacklog=N to request a backlog of 1 to 64 connections.");
     }
 
     private static void configurationError(String message) {
@@ -195,13 +197,18 @@ public class WorkerServer {
     }
 
     public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort,
-            int sessionTimeoutMs) {
+            int sessionTimeoutMs, int connectionBacklog) {
         public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions) {
             this(endpoint, readTimeoutMs, maxSessions, 0);
         }
 
         public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort) {
             this(endpoint, readTimeoutMs, maxSessions, healthPort, 0);
+        }
+
+        public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort,
+                int sessionTimeoutMs) {
+            this(endpoint, readTimeoutMs, maxSessions, healthPort, sessionTimeoutMs, DEFAULT_CONNECTION_BACKLOG);
         }
 
         public Configuration {
@@ -216,6 +223,9 @@ public class WorkerServer {
             }
             if (sessionTimeoutMs < 0) {
                 throw new IllegalArgumentException("Absolute session timeout must be zero or a positive integer.");
+            }
+            if (connectionBacklog < 1 || connectionBacklog > MAX_CONNECTION_BACKLOG) {
+                throw new IllegalArgumentException("The connection backlog must be between 1 and 64.");
             }
             if (healthPort < 0 || healthPort > 65535 || healthPort == endpoint.getPort()) {
                 throw new IllegalArgumentException("The health port must be between 1 and 65535 and differ from the simulation port.");
@@ -240,8 +250,10 @@ public class WorkerServer {
                     ? parsePositiveInteger(args[3], "Maximum sessions") : DEFAULT_MAX_SESSIONS;
             int healthPort = args.length == 5 ? parsePositiveInteger(args[4], "Health port") : 0;
             int sessionTimeoutMs = Integer.parseInt(System.getProperty("cybershield.sessionTimeoutMs", "0"));
+            int backlog = Integer.parseInt(System.getProperty("cybershield.connectionBacklog",
+                    Integer.toString(DEFAULT_CONNECTION_BACKLOG)));
             return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions, healthPort,
-                    sessionTimeoutMs);
+                    sessionTimeoutMs, backlog);
         }
     }
 
@@ -318,10 +330,13 @@ public class WorkerServer {
         AtomicBoolean busy = new AtomicBoolean();
         int healthPort = config.healthPort();
         try (var sessionTimer = new ScheduledThreadPoolExecutor(1);
-                ServerSocket server = new ServerSocket(port, CONNECTION_BACKLOG, endpoint.getAddress());
+                ServerSocket server = new ServerSocket(port, config.connectionBacklog(), endpoint.getAddress());
                 WorkerHealth.Listener health = healthPort == 0 ? null : new WorkerHealth.Listener(
                         new InetSocketAddress(endpoint.getAddress(), healthPort), busy)) {
             sessionTimer.setRemoveOnCancelPolicy(true);
+            System.out.println("CS_WORKER_ADMISSION_V1 active=1 requested_backlog=" + config.connectionBacklog()
+                    + " session_limit=" + maxSessions + " idle_ms=" + readTimeoutMs + " duration_ms="
+                    + config.sessionTimeoutMs());
             if (health != null) {
                 System.out.println("Health endpoint: " + WorkerExchange.endpointLabel(
                         new InetSocketAddress(endpoint.getAddress(), healthPort)));
@@ -411,6 +426,7 @@ public class WorkerServer {
 
         int successfulSessions = accounting.count(SessionOutcome.COMPLETED);
         int failedSessions = acceptedSessions - successfulSessions;
+        System.out.println("CS_WORKER_ADMISSION_CLOSED_V1 accepted=" + acceptedSessions + " reason=SESSION_LIMIT");
         System.out.println(accounting.summary());
         System.out.println(
                 "\n====================================");
