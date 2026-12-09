@@ -147,7 +147,7 @@ public record ExperimentManifest(UUID id, UUID replayOf, String sourceRevision, 
     }
 
     public static ExperimentManifest parse(String text) {
-        if (text.length() > MAX_BYTES) {
+        if (text.length() > MAX_BYTES || text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             throw new IllegalArgumentException("Experiment manifest exceeds the size limit.");
         }
         List<String> lines = text.lines().toList();
@@ -156,7 +156,7 @@ public record ExperimentManifest(UUID id, UUID replayOf, String sourceRevision, 
         }
         String[] header = fields(lines.getFirst(), SCHEMA, 4);
         String[] env = fields(lines.get(1), "environment", 6);
-        var environment = new Environment(env[1], env[2], env[3], number(env[4]), Long.parseLong(env[5]));
+        var environment = new Environment(env[1], env[2], env[3], number(env[4]), Long.parseLong(unsigned(env[5])));
         List<Case> cases = new ArrayList<>();
         for (String line : lines.subList(2, lines.size())) {
             if (line.startsWith("graph\t")) {
@@ -171,8 +171,8 @@ public record ExperimentManifest(UUID id, UUID replayOf, String sourceRevision, 
                         WorkerProtocol.valueOf(row[8]), number(row[9]), number(row[10])));
             }
         }
-        UUID parent = "-".equals(header[2]) ? null : UUID.fromString(header[2]);
-        return new ExperimentManifest(UUID.fromString(header[1]), parent, header[3], environment, cases);
+        UUID parent = "-".equals(header[2]) ? null : uuid(header[2]);
+        return new ExperimentManifest(uuid(header[1]), parent, header[3], environment, cases);
     }
 
     private static void validateCase(String name, int warmups, int trials) {
@@ -198,7 +198,22 @@ public record ExperimentManifest(UUID id, UUID replayOf, String sourceRevision, 
     }
 
     private static int number(String value) {
-        return Integer.parseInt(value);
+        return Integer.parseInt(unsigned(value));
+    }
+
+    private static String unsigned(String value) {
+        if (!value.matches("0|[1-9][0-9]{0,18}")) {
+            throw new IllegalArgumentException("Experiment integers must use unsigned decimal notation.");
+        }
+        return value;
+    }
+
+    private static UUID uuid(String value) {
+        UUID id = UUID.fromString(value);
+        if (!id.toString().equals(value)) {
+            throw new IllegalArgumentException("Experiment UUIDs must use canonical form.");
+        }
+        return id;
     }
 
     private static String row(Object... values) {

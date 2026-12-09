@@ -55,6 +55,10 @@ public final class ExperimentArchiveChecks {
         reject(manifest.serialize().replace("socket\tsocket", "socket\tGRAPH"));
         reject(manifest.serialize().replace("graph\tgraph", "graph\t../graph"));
         reject(manifest.serialize().replace("\t" + workerPort + "\t", "\t0\t"));
+        reject(manifest.serialize().replace(manifest.id().toString(), "0-0-0-0-1"));
+        reject(manifest.serialize().replace("graph\tgraph\t11", "graph\tgraph\t+11"));
+        reject(manifest.serialize().replace("graph\tgraph\t11", "graph\tgraph\t011"));
+        verifyJournalRecovery(project, classes, archive, graph, socket);
         try {
             ExperimentArchive.run(project, Path.of("..", "out"), project.relativize(archive), manifest);
             throw new AssertionError("Accepted a path outside of the project");
@@ -167,6 +171,51 @@ public final class ExperimentArchiveChecks {
             }
         }
         System.out.println("PASS: Versioned mixed experiments, ordered replay, preserved CSVs and failure journal");
+    }
+
+    private static void verifyJournalRecovery(Path project, Path classes, Path archive, ExperimentManifest.Graph graph,
+            ExperimentManifest.Socket socket) throws Exception {
+        var manifest = ExperimentManifest.capture("unknown", List.of(graph, socket));
+        Path torn = Files.createDirectory(archive.resolve("torn-journal"));
+        manifest.write(torn.resolve(ExperimentArchive.ARCHIVED_MANIFEST));
+        Path journal = torn.resolve(ExperimentArchive.JOURNAL);
+        String partial = "case\tstatus\tdetail\ngraph\tSTARTED\t\ngraph\tCOMPLETED\tcase-gra";
+        Files.writeString(journal, partial);
+        var recovered = ExperimentArchive.inspect(project, project.relativize(torn));
+        check(recovered.discardedPartialRecord()
+                && recovered.cases().getFirst().status() == ExperimentArchive.CaseStatus.INTERRUPTED
+                && recovered.cases().getLast().status() == ExperimentArchive.CaseStatus.PENDING
+                && Files.readString(journal).equals(partial), "Torn journal recovery changed or overstated the evidence");
+
+        var slow = new ExperimentManifest.Graph("interrupt-graph", 1000, 200, 0, 4,
+                MpjGraphResult.Exchange.NONBLOCKING, 0, 1);
+        var interrupt = ExperimentManifest.capture("unknown", List.of(slow, socket));
+        Path interruptedDirectory = archive.resolve(interrupt.id().toString());
+        Path interruptedJournal = interruptedDirectory.resolve(ExperimentArchive.JOURNAL);
+        var outcome = new java.util.concurrent.atomic.AtomicReference<Exception>();
+        var runner = new Thread(() -> {
+            try {
+                ExperimentArchive.run(project, project.relativize(classes), project.relativize(archive), interrupt);
+            } catch (Exception failure) {
+                outcome.set(failure);
+            }
+        });
+        runner.start();
+        try {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+            while (!Files.isRegularFile(interruptedJournal) || !Files.readString(interruptedJournal).contains("\tSTARTED\t")) {
+                check(runner.isAlive() && System.nanoTime() < deadline, "Graph archive did not start");
+                Thread.sleep(5);
+            }
+        } finally {
+            runner.interrupt();
+            runner.join(10_000);
+        }
+        var recorded = ExperimentArchive.inspect(project, project.relativize(interruptedDirectory));
+        check(outcome.get() instanceof InterruptedException && !runner.isAlive() && !recorded.discardedPartialRecord()
+                && recorded.cases().getFirst().status() == ExperimentArchive.CaseStatus.INTERRUPTED
+                && recorded.cases().getLast().status() == ExperimentArchive.CaseStatus.PENDING
+                && Files.notExists(interruptedDirectory.resolve("integrity.tsv")), "Live interruption lost its journal");
     }
 
     private static void verifyHistoricalArchive(Path project, Path archive, ExperimentArchive.Run original,

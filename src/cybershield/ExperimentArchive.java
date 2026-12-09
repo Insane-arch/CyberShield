@@ -2,7 +2,10 @@ package cybershield;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
@@ -24,6 +27,17 @@ public final class ExperimentArchive {
     private static final String JOURNAL_HEADER = "case\tstatus\tdetail";
 
     public record Run(Path directory, int completed, int failed) {
+    }
+
+    public enum CaseStatus { PENDING, COMPLETED, FAILED, INTERRUPTED }
+
+    public record CaseOutcome(String name, CaseStatus status, String detail) {
+    }
+
+    public record JournalInspection(List<CaseOutcome> cases, boolean discardedPartialRecord) {
+        public JournalInspection {
+            cases = List.copyOf(cases);
+        }
     }
 
     public record Comparison(String caseName, double originalMeanNanos, double newMeanNanos) {
@@ -70,8 +84,6 @@ public final class ExperimentArchive {
             record(journal, entry, "STARTED", "");
             try {
                 execute(entry, classDirectory, directory.resolve(csvName(entry)));
-                record(journal, entry, "COMPLETED", csvName(entry));
-                completed++;
             } catch (InterruptedException interrupted) {
                 try {
                     record(journal, entry, "INTERRUPTED", "");
@@ -82,7 +94,10 @@ public final class ExperimentArchive {
             } catch (IOException | RuntimeException failure) {
                 record(journal, entry, "FAILED", failure.getClass().getSimpleName());
                 failed++;
+                continue;
             }
+            record(journal, entry, "COMPLETED", csvName(entry));
+            completed++;
         }
         if (failed == 0) {
             new ExperimentEvidence(directory).publish(manifest);
@@ -131,7 +146,22 @@ public final class ExperimentArchive {
 
     private static void record(Path journal, ExperimentManifest.Case entry, String status, String detail)
             throws IOException {
-        Files.writeString(journal, entry.name() + "\t" + status + "\t" + detail + "\n", StandardOpenOption.APPEND);
+        var row = StandardCharsets.UTF_8.encode(entry.name() + "\t" + status + "\t" + detail + "\n");
+        try (var channel = FileChannel.open(journal, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+            while (row.hasRemaining()) {
+                channel.write(row);
+            }
+            channel.force(false);
+        }
+    }
+
+    /** Recovers the recorded case states without modifying the original run directory. */
+    public static JournalInspection inspect(Path project, Path runDirectory) throws IOException {
+        Path directory = existingUnder(project.toRealPath(), runDirectory);
+        var archive = new ExperimentEvidence(directory);
+        var manifest = ExperimentManifest.parse(archive.text(ARCHIVED_MANIFEST));
+        String journal = Files.notExists(directory.resolve(JOURNAL), LinkOption.NOFOLLOW_LINKS) ? "" : archive.text(JOURNAL);
+        return inspectJournal(journal, manifest);
     }
 
     public static List<Comparison> compare(Path project, Path original, Path newer) throws IOException {
@@ -206,22 +236,58 @@ public final class ExperimentArchive {
 
     private static void requireCompletedJournal(ExperimentEvidence archive, ExperimentManifest manifest)
             throws IOException {
-        List<String> lines = archive.lines(JOURNAL);
-        if (lines.isEmpty() || !JOURNAL_HEADER.equals(lines.getFirst())) {
+        var inspection = inspectJournal(archive.text(JOURNAL), manifest);
+        for (var outcome : inspection.cases()) {
+            if (outcome.status() != CaseStatus.COMPLETED) {
+                throw new IOException("Archive has no valid successful completion for case " + outcome.name() + ".");
+            }
+        }
+        if (inspection.discardedPartialRecord()) {
+            throw new IOException("Archive outcomes journal has a partial terminal record.");
+        }
+    }
+
+    private static JournalInspection inspectJournal(String journal, ExperimentManifest manifest) throws IOException {
+        int lastNewline = journal.lastIndexOf('\n');
+        boolean partial = lastNewline + 1 != journal.length();
+        List<String> lines = journal.substring(0, lastNewline + 1).lines().toList();
+        if (!lines.isEmpty() && !JOURNAL_HEADER.equals(lines.getFirst())) {
             throw new IOException("Archive has an invalid outcomes journal header.");
         }
-        int index = 1;
+        var outcomes = new ArrayList<CaseOutcome>();
+        int index = Math.min(1, lines.size());
+        boolean interrupted = false;
         for (var entry : manifest.cases()) {
+            if (interrupted || index == lines.size()) {
+                outcomes.add(new CaseOutcome(entry.name(), CaseStatus.PENDING, ""));
+                continue;
+            }
             String prefix = entry.name() + "\t";
-            if (index + 1 >= lines.size() || !lines.get(index).equals(prefix + "STARTED\t")
-                    || !lines.get(index + 1).equals(prefix + "COMPLETED\t" + csvName(entry))) {
+            if (!lines.get(index++).equals(prefix + "STARTED\t")) {
                 throw new IOException("Archive has no valid successful completion for case " + entry.name() + ".");
             }
-            index += 2;
+            if (index == lines.size()) {
+                outcomes.add(new CaseOutcome(entry.name(), CaseStatus.INTERRUPTED, "Terminal record missing"));
+                interrupted = true;
+                continue;
+            }
+            String terminal = lines.get(index++);
+            if (terminal.equals(prefix + "COMPLETED\t" + csvName(entry))) {
+                outcomes.add(new CaseOutcome(entry.name(), CaseStatus.COMPLETED, csvName(entry)));
+            } else if (terminal.equals(prefix + "INTERRUPTED\t")) {
+                outcomes.add(new CaseOutcome(entry.name(), CaseStatus.INTERRUPTED, ""));
+                interrupted = true;
+            } else if (terminal.startsWith(prefix + "FAILED\t")
+                    && terminal.substring(prefix.length() + 7).matches("[A-Za-z_$][A-Za-z0-9_$]{0,99}")) {
+                outcomes.add(new CaseOutcome(entry.name(), CaseStatus.FAILED, terminal.substring(prefix.length() + 7)));
+            } else {
+                throw new IOException("Archive has no valid successful completion for case " + entry.name() + ".");
+            }
         }
         if (index != lines.size()) {
             throw new IOException("Archive outcomes journal has unexpected entries after completion.");
         }
+        return new JournalInspection(outcomes, partial);
     }
 
     private static double mean(List<String> lines, ExperimentManifest.Case entry) throws IOException {
@@ -417,6 +483,14 @@ public final class ExperimentArchive {
                 if (result.failed() > 0) {
                     System.exit(1);
                 }
+            } else if (args.length == 2 && "inspect".equals(args[0])) {
+                var journal = inspect(root, Path.of(args[1]));
+                for (var outcome : journal.cases()) {
+                    System.out.printf("%s\t%s\t%s%n", outcome.name(), outcome.status(), outcome.detail());
+                }
+                if (journal.discardedPartialRecord()) {
+                    System.out.println("Ignored a partial final journal record.");
+                }
             } else if (args.length == 3 && "compare".equals(args[0])) {
                 for (var comparison : compare(root, Path.of(args[1]), Path.of(args[2]))) {
                     System.out.printf(Locale.ROOT, "%s %.0f ns to %.0f ns, ratio %.4f%n", comparison.caseName(),
@@ -424,7 +498,7 @@ public final class ExperimentArchive {
                 }
             } else {
                 System.err.println("Usage: ExperimentArchive create-graph manifest name ranks computers steps scenario "
-                        + "exchange warmups trials | {run|replay} manifest classes archive-dir | compare original newer");
+                        + "exchange warmups trials | {run|replay} manifest classes archive-dir | inspect run-dir | compare original newer");
                 System.exit(2);
             }
         } catch (IOException | IllegalArgumentException failure) {
