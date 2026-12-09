@@ -29,6 +29,14 @@ final class DurableTaskResults {
         }
     }
 
+    record Resolution(int compromised, boolean reused) {
+    }
+
+    @FunctionalInterface
+    interface Simulation {
+        int run() throws IOException;
+    }
+
     DurableTaskResults(Path directory) throws IOException {
         if (directory == null || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Durable results require an existing worker-owned directory.");
@@ -62,6 +70,23 @@ final class DurableTaskResults {
         } catch (NoSuchFileException missing) {
             return Optional.empty();
         }
+    }
+
+    synchronized Resolution resolve(DurableTaskIdentity identity, DistributedBatch.Task task, Simulation simulation)
+            throws IOException {
+        if (!identity.matches(task)) {
+            throw new IllegalArgumentException("Durable identity does not match the task workload.");
+        }
+        var existing = findSlot(identity);
+        if (existing.isPresent()) {
+            if (!existing.get().identity().equals(identity)) {
+                throw new IOException("The durable slot already stores another workload.");
+            }
+            return new Resolution(existing.get().compromised(), true);
+        }
+        int compromised = simulation.run();
+        save(new Completed(identity, task, compromised));
+        return new Resolution(compromised, false);
     }
 
     static byte[] encode(Completed result) {

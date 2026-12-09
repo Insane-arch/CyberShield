@@ -16,7 +16,18 @@ public final class DurableTaskResultsChecks {
             if (storage.findSlot(identity).isPresent()) {
                 throw new AssertionError("An unseen slot was reported as completed.");
             }
-            storage.save(complete);
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            DurableTaskResults.Simulation simulate = () -> {
+                calls.incrementAndGet();
+                return task.expectedTotal();
+            };
+            var first = storage.resolve(identity, task, simulate);
+            var second = storage.resolve(identity, task, simulate);
+            var restarted = new DurableTaskResults(directory).resolve(identity, task, simulate);
+            if (first.reused() || !second.reused() || !restarted.reused() || calls.get() != 1
+                    || first.compromised() != second.compromised() || first.compromised() != restarted.compromised()) {
+                throw new AssertionError("Durable retry recomputed or altered a completed result.");
+            }
             byte[] contents = Files.readAllBytes(storage.path(identity));
             if (!DurableTaskResults.decode(contents).equals(complete)) {
                 throw new AssertionError("Durable storage changed the result.");
