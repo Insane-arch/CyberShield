@@ -13,7 +13,8 @@ import java.util.function.Consumer;
 public final class BatchDiagnostics {
     public enum Type {
         RUN_STARTED, SESSION_SELECTED, TASK_SELECTED, TASK_WRITE_STARTED, TASK_DISPATCHED, TASK_REASSIGNED, SESSION_FINISHED,
-        RETRY_QUEUED, TASK_FINISHED, RUN_FINISHED, RUN_INTERRUPTED, RUN_FAILED
+        TASK_UNSENT_RETURNED, TASK_ATTEMPT_UNCERTAIN, RETRY_QUEUED, TASK_FINISHED,
+        RUN_FINISHED, RUN_INTERRUPTED, RUN_FAILED
     }
 
     public record Event(UUID executionId, long sequence, long elapsedNanos, Type type, int worker,

@@ -144,6 +144,12 @@ public final class WorkerBatchChecks {
             check(snapshot.byWorker(1).stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_DISPATCHED)
                     .map(BatchDiagnostics.Event::taskId).toList().equals(List.of(1, 2)),
                     "Task selection confused with flushed socket writes");
+            check(snapshot.byWorker(1).stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_UNSENT_RETURNED)
+                    .map(BatchDiagnostics.Event::taskId).toList().equals(List.of(3)),
+                    "Trace did not distinguish the unsent suffix");
+            check(snapshot.byWorker(1).stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_ATTEMPT_UNCERTAIN)
+                    .map(BatchDiagnostics.Event::taskId).toList().equals(reply == Reply.LOST_SECOND ? List.of(2) : List.of()),
+                    "Trace did not distinguish the possibly executed request");
             check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.RETRY_QUEUED).count()
                     == (remaining == 2 ? 1 : 0), "Retry event mismatch");
             check(events.stream().anyMatch(event -> event.type() == BatchDiagnostics.Type.TASK_REASSIGNED

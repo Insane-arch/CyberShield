@@ -392,6 +392,10 @@ public final class DistributedBatch {
                     Result result = new Result(task + 1, previous.endpoint(), attempts[task],
                             outcome.status(), outcome.count(), outcome.error(), outcome.failureKind());
                     history.add(new Attempt(result, outcome.nanos(), outcome.timing(), outcome.possiblyExecuted()));
+                    if (diagnostics != null && outcome.possiblyExecuted()) {
+                        diagnostics.record(BatchDiagnostics.Type.TASK_ATTEMPT_UNCERTAIN, worker + 1, result.taskId(),
+                                attempts[task], result.status(), result.failureKind(), outcome.nanos());
+                    }
                     if (outcome.status() == Status.TRANSPORT_FAILURE
                             && attempts[task] <= options.maxReassignments()) {
                         lastFailures[task] = result;
@@ -413,7 +417,14 @@ public final class DistributedBatch {
                     available.addLast(worker);
                 } else {
                     // Recover tasks whose requests were never started without charging retries.
-                    shared.addAll(request.tasks().subList(outcomes.size(), request.tasks().size()));
+                    var unsent = request.tasks().subList(outcomes.size(), request.tasks().size());
+                    if (diagnostics != null) {
+                        for (int task : unsent) {
+                            diagnostics.record(BatchDiagnostics.Type.TASK_UNSENT_RETURNED, worker + 1, task + 1,
+                                    attempts[task] + 1, null, null, 0);
+                        }
+                    }
+                    shared.addAll(unsent);
                     ArrayDeque<Integer> abandoned = assignments.get(worker);
                     shared.addAll(abandoned);
                     abandoned.clear();
