@@ -3,7 +3,6 @@ package cybershieldmpi;
 /** Double-buffered synchronous infection state for vertices assigned to one rank. */
 public final class GraphPartitionState {
     private final GraphPartition partition;
-    private final int rank;
     private final int[] vertices;
     private final int[] localIndex;
     private int[] current;
@@ -15,7 +14,6 @@ public final class GraphPartitionState {
             throw new IllegalArgumentException("Local graph state does not match its owner partition.");
         }
         this.partition = partition;
-        this.rank = rank;
         var owned = partition.vertices(rank);
         vertices = owned.stream().mapToInt(Integer::intValue).toArray();
         localIndex = new int[partition.vertexCount()];
