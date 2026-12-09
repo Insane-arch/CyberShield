@@ -167,7 +167,8 @@ public final class MpjGraphExecutionChecks {
             List<String> rows = Files.readAllLines(csv);
             check(rows.size() == 2 && rows.getLast().contains("1|1|1|0|0") && rows.getLast().contains(",12,96,3,true,")
                             && rows.getFirst().contains("rank_posting_ns,rank_waiting_ns,rank_mpi_calls_")
-                            && rows.getLast().contains("0:0:6:6:3:3"),
+                            && rows.getLast().contains("0:0:6:6:3:3")
+                            && rows.getFirst().endsWith(",runtime_transport_bytes") && rows.getLast().endsWith(","),
                     "CSV lost correctly verified measurements");
             try {
                 benchmark.exportCsv(csv);

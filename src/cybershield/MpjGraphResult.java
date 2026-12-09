@@ -43,6 +43,7 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
                 maxRankPropagationNanos, ranks, 0);
     }
 
+    /** Payload bytes count application integers contributed by this rank to its exchange API calls. */
     public record Rank(int index, int computers, int neighbours, long propagationNanos, long computationNanos,
             long exchangeNanos, long convergenceNanos, long sentPayloads, long payloadBytes, long postingNanos,
             long waitingNanos, Optional<Operations> operations) {
