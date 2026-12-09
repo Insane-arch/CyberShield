@@ -1,0 +1,42 @@
+package cybershieldmpi;
+
+import mpi.MPI;
+
+public final class GraphSparseExchangeChecks {
+    public static void main(String[] args) throws Exception {
+        MPI.Init(args);
+        try {
+            int rank = MPI.COMM_WORLD.Rank();
+            int ranks = MPI.COMM_WORLD.Size();
+            for (var topology : java.util.List.of(GraphTopology.ring(19), GraphTopology.star(11),
+                    GraphTopology.grid(1, 3))) {
+                verify(GraphPartition.roundRobin(topology, ranks), rank);
+            }
+            if (rank == 0) {
+                System.out.println("SPARSE MPI PASS");
+            }
+        } finally {
+            MPI.Finalize();
+        }
+    }
+
+    private static void verify(GraphPartition partition, int rank) throws Exception {
+        var plan = new GraphCommunicationPlan(partition);
+        var exchange = new GraphSparseExchange(plan, rank);
+        for (int step = 1; step <= 3; step++) {
+            int[] state = new int[partition.vertexCount()];
+            java.util.Arrays.fill(state, -1);
+            for (int vertex : partition.vertices(rank)) {
+                state[vertex] = (vertex + step) % 2;
+            }
+            exchange.blocking(step, state);
+            for (var peer : plan.peers(rank)) {
+                for (int vertex : peer.receiveVertices()) {
+                    if (state[vertex] != (vertex + step) % 2) {
+                        throw new AssertionError("Incorrect boundary state at step " + step + " for vertex " + vertex);
+                    }
+                }
+            }
+        }
+    }
+}
