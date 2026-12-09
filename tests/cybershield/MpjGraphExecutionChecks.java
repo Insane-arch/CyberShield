@@ -102,6 +102,26 @@ public final class MpjGraphExecutionChecks {
         check(run.result().compromised() == 11 && run.rankEvents().equals(observed)
                 && observed.stream().filter(event -> event.phase() == MpjRankEvent.Phase.PROGRESS).count() == 3,
                 "Live typed rank callbacks disagreed with retained records");
+        check(run.rankEventsFor(2).size() == 3 && run.rankEventsFor(3).isEmpty(), "Rank filter returned unrelated records");
+        Path directory = Files.createTempDirectory("cybershield-rank-events-");
+        Path csv = directory.resolve("rank-events.csv");
+        try {
+            run.exportRankEventsCsv(csv);
+            var lines = Files.readAllLines(csv);
+            check(lines.getFirst().equals("executionId,sequence,rank,phase,completedSteps,schemaVersion")
+                    && lines.size() == observed.size() + 1
+                    && lines.get(1).startsWith(run.executionId().toString() + ",1,")
+                    && lines.getLast().endsWith(",1"), "Rank diagnostic CSV has incorrect identity or schema");
+            try {
+                run.exportRankEventsCsv(csv);
+                throw new AssertionError("Rank CSV export replaced existing evidence");
+            } catch (java.nio.file.FileAlreadyExistsException expected) {
+                check(Files.readAllLines(csv).equals(lines), "Duplicate rank export changed evidence");
+            }
+        } finally {
+            Files.deleteIfExists(csv);
+            Files.delete(directory);
+        }
     }
 
     private static void verifyCheckpointAdapter(MpjGraphExecution.Configuration config) throws Exception {

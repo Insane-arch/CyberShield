@@ -3,6 +3,7 @@ package cybershield;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +57,25 @@ public final class MpjGraphExecution {
         public Run {
             output = List.copyOf(output);
             rankEvents = List.copyOf(rankEvents);
+        }
+
+        public List<MpjRankEvent> rankEventsFor(int rank) {
+            return rankEvents.stream().filter(event -> event.rank() == rank).toList();
+        }
+
+        public Path exportRankEventsCsv(Path destination) throws IOException {
+            try (var writer = Files.newBufferedWriter(destination, StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE)) {
+                writer.write("executionId,sequence,rank,phase,completedSteps,schemaVersion");
+                writer.newLine();
+                int sequence = 0;
+                for (var event : rankEvents) {
+                    writer.write(executionId + "," + ++sequence + "," + event.rank() + "," + event.phase() + ","
+                            + event.completedSteps() + ",1");
+                    writer.newLine();
+                }
+            }
+            return destination;
         }
     }
 

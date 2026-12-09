@@ -261,6 +261,11 @@ public final class WorkerBatchChecks {
                     snapshot.exportCsv(csv);
                     check(Files.readAllLines(csv).size() == 3
                             && Files.readString(csv).contains(snapshot.executionId().toString()), "Invalid trace CSV");
+                    check(Files.readAllLines(csv).getFirst().endsWith(",schemaVersion")
+                            && Files.readAllLines(csv).get(1).endsWith(",1")
+                            && snapshot.byExecution(snapshot.executionId()).equals(snapshot.events())
+                            && snapshot.byExecution(java.util.UUID.randomUUID()).isEmpty(),
+                            "Trace schema or execution filter is incompatible");
                     try {
                         snapshot.exportCsv(csv);
                         throw new AssertionError("Diagnostic export overwrote existing CSV");
