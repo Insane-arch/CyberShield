@@ -60,6 +60,10 @@ public final class GraphReference {
     }
 
     public int completedSteps() { return completedSteps; }
+
+    void isolate(int vertex) {
+        isolated.set(Objects.checkIndex(vertex, topology.nodes().size()));
+    }
     public int compromisedCount() { return compromised.cardinality(); }
     public boolean compromised(int vertex) {
         if (vertex < 0 || vertex >= topology.nodes().size()) throw new IndexOutOfBoundsException(vertex);
