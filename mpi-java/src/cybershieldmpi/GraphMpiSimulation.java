@@ -13,15 +13,17 @@ public final class GraphMpiSimulation {
     private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
             List<Integer> seeds, List<Integer> protectedNodes, List<Integer> isolatedNodes,
             java.util.Map<Integer, List<Integer>> isolationSchedule,
-            java.util.Map<Integer, List<Integer>> protectionSchedule, Long scenarioSeed, boolean stepStats) {
+            java.util.Map<Integer, List<Integer>> protectionSchedule, Long scenarioSeed, boolean stepStats,
+            boolean containment) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 13) {
+            if (args.length < 4 || args.length > 14) {
                 throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
             var flags = new java.util.HashMap<String, String>();
             for (int index = 4; index < args.length; index++) {
                 String[] flag = args[index].split("=", 2);
-                boolean switchFlag = java.util.Set.of("--verify-steps", "--profile", "--step-stats").contains(flag[0]);
+                boolean switchFlag = java.util.Set.of("--verify-steps", "--profile", "--step-stats", "--containment")
+                        .contains(flag[0]);
                 if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at", "--protect-at",
                         "--scenario-seed")
                         .contains(flag[0]))
@@ -83,7 +85,7 @@ public final class GraphMpiSimulation {
                     scenario.seeds(), scenario.protectedNodes(), scenario.isolated(),
                     schedule(flags.getOrDefault("--isolate-at", ""), steps, count),
                     schedule(flags.getOrDefault("--protect-at", ""), steps, count), scenarioSeed,
-                    flags.containsKey("--step-stats"));
+                    flags.containsKey("--step-stats"), flags.containsKey("--containment"));
         }
     }
 
@@ -225,9 +227,14 @@ public final class GraphMpiSimulation {
                 System.out.printf("ARBITRARY GRAPH SCENARIO: seed=%d seeds=%s isolated=%s protected=%s%n",
                         options.scenarioSeed(), options.seeds(), options.isolatedNodes(), options.protectedNodes());
             }
+            int compromised = GraphStateAggregation.compromisedCount(global);
+            if (options.containment()) {
+                var baseline = new GraphReference(topology, options.seeds(), List.of(), List.of());
+                baseline.run(options.steps(), false);
+                printContainment(baseline.compromisedCount(), compromised, options.seeds().size());
+            }
             System.out.printf("ARBITRARY GRAPH PASS: vertices=%d steps=%d exchange=%s compromised=%d ranks=%d%n",
-                    global.length, options.steps(), options.exchange(), GraphStateAggregation.compromisedCount(global),
-                    ranks);
+                    global.length, options.steps(), options.exchange(), compromised, ranks);
             System.out.printf("ARBITRARY GRAPH METRICS: max_rank_loop_ns=%d logical_words=%d verify_steps=%b%n",
                     maximumElapsed[0], totalWords[0], options.verifySteps());
             if (options.profile()) {
@@ -236,6 +243,18 @@ public final class GraphMpiSimulation {
                 System.out.println(GraphOperationProfile.reportTimes(applicationTimes));
             }
         }
+    }
+
+    private static void printContainment(int baseline, int defended, int seeded) {
+        int prevented = baseline - defended;
+        if (prevented < 0 || defended < seeded) {
+            throw new IllegalStateException("Containment result violates monotonic graph state.");
+        }
+        int baselineNew = baseline - seeded;
+        String reduction = baselineNew == 0 ? "unavailable"
+                : String.format(Locale.ROOT, "%.6f", (double) prevented / baselineNew);
+        System.out.printf("ARBITRARY GRAPH CONTAINMENT: baseline=%d defended=%d prevented=%d propagation_reduction=%s%n",
+                baseline, defended, prevented, reduction);
     }
 
     private static void printStep(int step, int compromised, int isolated, int protectedNodes) {
