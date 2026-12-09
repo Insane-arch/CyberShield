@@ -80,13 +80,13 @@ public final class GraphSimulation {
         int[] stepMismatch = verifySteps ? new int[1] : null;
         long propagationStarted = System.nanoTime();
         if (verifySteps) {
-            verifyStep(0, rank, state, collection, reference, stepMismatch);
+            verifyStep(0, rank, graph, state, collection, reference, stepMismatch);
         }
         for (int step = 0; step < steps; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
             if (verifySteps) {
-                verifyStep(simulatedSteps, rank, state, collection, reference, stepMismatch);
+                verifyStep(simulatedSteps, rank, graph, state, collection, reference, stepMismatch);
             }
             if (converge) {
                 long started = System.nanoTime();
@@ -109,7 +109,7 @@ public final class GraphSimulation {
         MPI.COMM_WORLD.Reduce(count, 0, total, 0, 1, MPI.INT, MPI.SUM, 0);
         int[] global = collection.collect(local);
         if (rank == 0) {
-            long sequentialNanos = verify(global, total[0], steps, scenario);
+            long sequentialNanos = verify(graph, global, total[0], steps, scenario);
             var rankMetrics = new ArrayList<MpjGraphResult.Rank>(ranks);
             long maximumNanos = 0;
             for (int owner = 0; owner < ranks; owner++) {
@@ -139,30 +139,42 @@ public final class GraphSimulation {
         }
     }
 
-    private static void verifyStep(int step, int rank, PartitionState local, GraphStateCollection collection,
+    private static void verifyStep(int step, int rank, ChainPartition graph, PartitionState local, GraphStateCollection collection,
             SequentialStepReference reference, int[] mismatch) throws Exception {
         int[] global = collection.collect(local.snapshot());
         if (rank == 0) {
             reference.advanceTo(step);
-            mismatch[0] = reference.firstMismatch(global);
+            int computer = reference.firstMismatch(global);
+            mismatch[0] = computer;
+            if (computer != 0) {
+                System.err.println(mismatchMessage(step, graph, computer, reference.expectedState(computer),
+                        global[computer - 1]));
+            }
         }
         MPI.COMM_WORLD.Bcast(mismatch, 0, 1, MPI.INT, 0);
         if (mismatch[0] != 0) {
-            throw new AssertionError("Graph step " + step + " disagrees with the reference at computer " + mismatch[0]);
+            throw new AssertionError("Graph step verification failed at step " + step + ".");
         }
     }
 
-    private static long verify(int[] global, int total, int steps, int scenario) {
+    static String mismatchMessage(int step, ChainPartition graph, int computer, int expected, int actual) {
+        return "Graph state mismatch at step " + step + ", computer " + computer + " (rank "
+                + graph.ownerOf(computer) + "): expected " + expected + ", observed " + actual + ".";
+    }
+
+    private static long verify(ChainPartition graph, int[] global, int total, int steps, int scenario) {
         var reference = new SequentialStepReference(global.length, scenario);
         long started = System.nanoTime();
         reference.advanceTo(steps);
         long elapsed = System.nanoTime() - started;
         int mismatch = reference.firstMismatch(global);
         if (mismatch != 0) {
-            throw new AssertionError("Different compromised state at computer " + mismatch);
+            throw new AssertionError(mismatchMessage(steps, graph, mismatch, reference.expectedState(mismatch),
+                    global[mismatch - 1]));
         }
         if (total != reference.compromisedCount()) {
-            throw new AssertionError("Reduced count disagrees with the sequential reference.");
+            throw new AssertionError("Reduced count at step " + steps + ": expected "
+                    + reference.compromisedCount() + ", observed " + total + ".");
         }
         return elapsed;
     }

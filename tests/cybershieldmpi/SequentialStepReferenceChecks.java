@@ -14,6 +14,9 @@ public final class SequentialStepReferenceChecks {
         var protectedChain = new SequentialStepReference(5, NetworkFactory.PROTECTION);
         protectedChain.advanceTo(4);
         check(protectedChain.firstMismatch(new int[] {1, 1, 0, 0, 0}) == 0, "Wrong protected state");
+        check(GraphSimulation.mismatchMessage(4, new ChainPartition(11, 3), 5, 1, 0)
+                        .equals("Graph state mismatch at step 4, computer 5 (rank 1): expected 1, observed 0."),
+                "Mismatch must identify the step, owning rank, computer and state values");
         System.out.println("PASS: Independent reference verified initial, intermediate and final states.");
     }
 
