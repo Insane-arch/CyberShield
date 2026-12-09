@@ -43,10 +43,36 @@ public final class CheckpointedBatch {
             DistributedBatch.FailureKind failureKind, String error, boolean restored) {
     }
 
+    public record Summary(int restored, int completedHere, int pending, int snapshotsWritten, int attempts,
+            long possiblyExecutedAttempts) {
+    }
+
+    public record Report(List<Progress> results, Summary summary) {
+        public Report {
+            results = List.copyOf(results);
+        }
+    }
+
+    private static final class Writes {
+        int pending;
+        int count;
+
+        void saved() {
+            pending = 0;
+            count++;
+        }
+    }
+
     private CheckpointedBatch() {
     }
 
     public static List<Progress> run(DistributedBatch.Request request, Configuration configuration,
+            Consumer<Progress> onProgress) throws IOException, InterruptedException {
+        return runWithReport(request, configuration, onProgress).results();
+    }
+
+    /** Reports durable progress and attempt diagnostics for the current checkpoint invocation. */
+    public static Report runWithReport(DistributedBatch.Request request, Configuration configuration,
             Consumer<Progress> onProgress) throws IOException, InterruptedException {
         Objects.requireNonNull(onProgress, "onProgress");
         List<DistributedBatch.Task> tasks = request.tasks();
@@ -65,6 +91,7 @@ public final class CheckpointedBatch {
                 throw new IOException("A batch already owns this checkpoint directory.");
             }
             byte[] fingerprint = fingerprint(tasks);
+            var writes = new Writes();
             int[] totals;
             if (configuration.resume()) {
                 totals = load(checkpoint, tasks, fingerprint);
@@ -72,15 +99,16 @@ public final class CheckpointedBatch {
                 totals = new int[tasks.size()];
                 Arrays.fill(totals, PENDING);
                 save(checkpoint, fingerprint, totals, false);
+                writes.saved();
             }
-            return runPending(request, configuration, fingerprint, totals, onProgress);
+            return runPending(request, configuration, fingerprint, totals, onProgress, writes);
         } catch (java.nio.channels.OverlappingFileLockException failure) {
             throw new IOException("A batch already owns this checkpoint directory.", failure);
         }
     }
 
-    private static List<Progress> runPending(DistributedBatch.Request request, Configuration configuration,
-            byte[] fingerprint, int[] totals, Consumer<Progress> onProgress)
+    private static Report runPending(DistributedBatch.Request request, Configuration configuration,
+            byte[] fingerprint, int[] totals, Consumer<Progress> onProgress, Writes writes)
             throws IOException, InterruptedException {
         var pending = new ArrayList<DistributedBatch.Task>();
         var originalIndexes = new ArrayList<Integer>();
@@ -95,10 +123,11 @@ public final class CheckpointedBatch {
                 onProgress.accept(progress);
             }
         }
-        int[] dirty = {0};
+        List<DistributedBatch.Attempt> attempts = List.of();
         if (!pending.isEmpty()) {
             try {
-                DistributedBatch.run(new DistributedBatch.Request(pending, request.endpoints(), request.options()), result -> {
+                var execution = DistributedBatch.run(
+                        new DistributedBatch.Request(pending, request.endpoints(), request.options()), result -> {
                     int pendingIndex = result.taskId() - 1;
                     if (pendingIndex < 0 || pendingIndex >= originalIndexes.size()) {
                         throw new IllegalStateException("Scheduler returned invalid pending task ID " + result.taskId() + ".");
@@ -109,10 +138,10 @@ public final class CheckpointedBatch {
                     }
                     if (result.status() == DistributedBatch.Status.COMPLETED) {
                         totals[index] = result.compromisedCount();
-                        if (++dirty[0] == configuration.completedTasksPerSave()) {
+                        if (++writes.pending == configuration.completedTasksPerSave()) {
                             try {
                                 save(configuration.checkpointFile(), fingerprint, totals, true);
-                                dirty[0] = 0;
+                                writes.saved();
                             } catch (IOException failure) {
                                 throw new UncheckedIOException(failure);
                             }
@@ -123,14 +152,21 @@ public final class CheckpointedBatch {
                     results[index] = progress;
                     onProgress.accept(progress);
                 });
+                attempts = execution.attempts();
             } catch (UncheckedIOException failure) {
                 throw failure.getCause();
             }
         }
-        if (dirty[0] > 0) {
+        if (writes.pending > 0) {
             save(configuration.checkpointFile(), fingerprint, totals, true);
+            writes.saved();
         }
-        return List.of(results);
+        var ordered = List.of(results);
+        int restored = (int) ordered.stream().filter(Progress::restored).count();
+        int pendingCount = (int) ordered.stream().filter(result -> result.status() != DistributedBatch.Status.COMPLETED).count();
+        int completedHere = ordered.size() - restored - pendingCount;
+        long ambiguous = attempts.stream().filter(DistributedBatch.Attempt::possiblyExecuted).count();
+        return new Report(ordered, new Summary(restored, completedHere, pendingCount, writes.count, attempts.size(), ambiguous));
     }
 
     private static int[] load(Path checkpoint, List<DistributedBatch.Task> tasks, byte[] fingerprint)

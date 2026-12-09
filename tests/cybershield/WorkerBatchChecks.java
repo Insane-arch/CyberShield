@@ -348,7 +348,10 @@ public final class WorkerBatchChecks {
                 var replacement = new Worker(Reply.HEALTHY, framed, null, 4)) {
             var initial = new DistributedBatch.Request(tasks, List.of(first.endpoint()),
                     new DistributedBatch.Options(1000, 3000, 0, 3, framed));
-            var before = CheckpointedBatch.run(initial, start, result -> {});
+            var firstRun = CheckpointedBatch.runWithReport(initial, start, result -> {});
+            var before = firstRun.results();
+            check(firstRun.summary().equals(new CheckpointedBatch.Summary(0, 1, 4, 2, 2, 1)),
+                    "First framed recovery report has incorrect durable or ambiguous attempt counts");
             first.verify();
             check(before.getFirst().status() == DistributedBatch.Status.COMPLETED
                     && before.get(1).status() == DistributedBatch.Status.TRANSPORT_FAILURE
@@ -358,8 +361,14 @@ public final class WorkerBatchChecks {
             var restart = new DistributedBatch.Request(tasks, List.of(replacement.endpoint()),
                     new DistributedBatch.Options(1000, 3000, 0, 4, framed));
             var callbacks = new ArrayList<Integer>();
-            var after = CheckpointedBatch.run(restart, resume, result -> callbacks.add(result.taskId()));
+            var resumed = CheckpointedBatch.runWithReport(restart, resume, result -> callbacks.add(result.taskId()));
+            var after = resumed.results();
             replacement.verify();
+            check(resumed.summary().equals(new CheckpointedBatch.Summary(1, 4, 0, 2, 4, 0)),
+                    "Resumed report counted work from the prior attempt");
+            var reread = CheckpointedBatch.runWithReport(restart, resume, result -> {});
+            check(reread.summary().equals(new CheckpointedBatch.Summary(5, 0, 0, 0, 0, 0)),
+                    "A fully restored batch claimed work or checkpoint writes");
             check(callbacks.equals(List.of(1, 2, 3, 4, 5)) && after.getFirst().restored()
                     && after.subList(1, 5).stream().noneMatch(CheckpointedBatch.Progress::restored),
                     "The framed checkpoint treated an ambiguous attempt as a durable completion");
