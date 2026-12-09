@@ -6,7 +6,9 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE, BARRIER }
+    private enum Operation {
+        COPY, PING_PONG, NONBLOCKING_PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE, BARRIER
+    }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -46,7 +48,9 @@ public final class MpiMicrobenchmark {
         if (ranks < 1 || ranks > 12) {
             throw new IllegalArgumentException("Use 1 to 12 local ranks.");
         }
-        if ((configuration.operation() == Operation.PING_PONG || configuration.operation() == Operation.BANDWIDTH)
+        if ((configuration.operation() == Operation.PING_PONG
+                || configuration.operation() == Operation.NONBLOCKING_PING_PONG
+                || configuration.operation() == Operation.BANDWIDTH)
                 && ranks != 2) {
             throw new IllegalArgumentException("Point-to-point experiments require two ranks.");
         }
@@ -81,6 +85,7 @@ public final class MpiMicrobenchmark {
             switch (configuration.operation()) {
                 case COPY -> System.arraycopy(send, 0, receive, 0, send.length);
                 case PING_PONG -> pingPong(send, receive, rank);
+                case NONBLOCKING_PING_PONG -> nonblockingPingPong(send, receive, rank);
                 case BANDWIDTH -> transfer(send, receive, rank);
                 case BROADCAST -> MPI.COMM_WORLD.Bcast(receive, 0, receive.length, MPI.INT, 0);
                 case SCATTER -> MPI.COMM_WORLD.Scatter(collective, 0, send.length, MPI.INT,
@@ -146,6 +151,17 @@ public final class MpiMicrobenchmark {
             MPI.COMM_WORLD.Send(send, 0, send.length, MPI.INT, 1, OUTBOUND_TAG);
         } else {
             MPI.COMM_WORLD.Recv(receive, 0, receive.length, MPI.INT, 0, OUTBOUND_TAG);
+        }
+    }
+
+    private static void nonblockingPingPong(int[] send, int[] receive, int rank) throws mpi.MPIException {
+        if (rank == 0) {
+            var incoming = MPI.COMM_WORLD.Irecv(receive, 0, receive.length, MPI.INT, 1, RETURN_TAG);
+            var outgoing = MPI.COMM_WORLD.Isend(send, 0, send.length, MPI.INT, 1, OUTBOUND_TAG);
+            mpi.Request.Waitall(new mpi.Request[] {incoming, outgoing});
+        } else {
+            MPI.COMM_WORLD.Irecv(receive, 0, receive.length, MPI.INT, 0, OUTBOUND_TAG).Wait();
+            MPI.COMM_WORLD.Isend(receive, 0, receive.length, MPI.INT, 0, RETURN_TAG).Wait();
         }
     }
 
