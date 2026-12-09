@@ -6,6 +6,7 @@ import cybershield.MpjGraphResult.Exchange;
 import cybershield.NetworkFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
 import mpi.MPI;
 
@@ -19,7 +20,7 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[6];
+            int[] settings = new int[7];
             if (rank == 0) {
                 try {
                     settings = settings(args, ranks);
@@ -32,31 +33,40 @@ public final class GraphSimulation {
                 return;
             }
             run(rank, ranks, settings[1], settings[2], settings[3],
-                    Exchange.values()[settings[4]], settings[5] == 1);
+                    Exchange.values()[settings[4]], settings[5] == 1, settings[6] == 1);
         } finally {
             MPI.Finalize();
         }
     }
 
     private static int[] settings(String[] args, int ranks) {
-        if (args.length != 0 && (args.length < 3 || args.length > 5)) {
-            throw new IllegalArgumentException("Use computers steps scenario [collective|blocking|nonblocking] [--converge].");
+        if (args.length != 0 && (args.length < 3 || args.length > 6)) {
+            throw new IllegalArgumentException(
+                    "Use computers steps scenario [collective|blocking|nonblocking] [--converge] [--verify-steps].");
         }
         int computers = args.length == 0 ? 100 : Integer.parseInt(args[0]);
         int steps = args.length == 0 ? 99 : Integer.parseInt(args[1]);
         int scenario = args.length == 0 ? NetworkFactory.NO_DEFENCE : Integer.parseInt(args[2]);
         new DistributedBatch.Task(computers, steps, scenario);
         new ChainPartition(computers, ranks);
-        var strategy = args.length < 4 ? Exchange.COLLECTIVE : Exchange.valueOf(args[3].toUpperCase(Locale.ROOT));
-        boolean converge = args.length == 5 && "--converge".equals(args[4]);
-        if (args.length == 5 && !converge) {
-            throw new IllegalArgumentException("Unknown graph option: " + args[4]);
+        var strategy = Exchange.COLLECTIVE;
+        int firstOption = 3;
+        if (args.length > firstOption && !args[firstOption].startsWith("--")) {
+            strategy = Exchange.valueOf(args[firstOption++].toUpperCase(Locale.ROOT));
         }
-        return new int[] {1, computers, steps, scenario, strategy.ordinal(), converge ? 1 : 0};
+        var flags = new HashSet<String>();
+        for (int index = firstOption; index < args.length; index++) {
+            String option = args[index];
+            if ((!option.equals("--converge") && !option.equals("--verify-steps")) || !flags.add(option)) {
+                throw new IllegalArgumentException("Unknown or duplicate graph option: " + option);
+            }
+        }
+        return new int[] {1, computers, steps, scenario, strategy.ordinal(),
+                flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0};
     }
 
     private static void run(int rank, int ranks, int computers, int steps, int scenario,
-            Exchange strategy, boolean converge) throws Exception {
+            Exchange strategy, boolean converge, boolean verifySteps) throws Exception {
         var graph = new ChainPartition(computers, ranks);
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
@@ -66,10 +76,18 @@ public final class GraphSimulation {
         int[] changedAnywhere = new int[1];
         int simulatedSteps = 0;
         long convergenceNanos = 0;
+        var reference = verifySteps && rank == 0 ? new SequentialStepReference(computers, scenario) : null;
+        int[] stepMismatch = verifySteps ? new int[1] : null;
         long propagationStarted = System.nanoTime();
+        if (verifySteps) {
+            verifyStep(0, rank, state, collection, reference, stepMismatch);
+        }
         for (int step = 0; step < steps; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
+            if (verifySteps) {
+                verifyStep(simulatedSteps, rank, state, collection, reference, stepMismatch);
+            }
             if (converge) {
                 long started = System.nanoTime();
                 MPI.COMM_WORLD.Allreduce(changedHere, 0, changedAnywhere, 0, 1, MPI.INT, MPI.MAX);
@@ -110,11 +128,27 @@ public final class GraphSimulation {
             System.out.println("Partition sizes: " + Arrays.toString(collection.partitionSizes()));
             System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
             System.out.println("Simulated steps: " + simulatedSteps);
+            if (verifySteps) {
+                System.out.println("Verified graph snapshots: " + (simulatedSteps + 1));
+            }
             System.out.println("Max rank propagation ns: " + result.maxRankPropagationNanos());
             System.out.println("Compromised computers: " + total[0]);
             System.out.println(result.protocolLine());
             result.ranks().forEach(row -> System.out.println(row.protocolLine()));
             System.out.println("GRAPH PASS: Distributed state matches the sequential chain.");
+        }
+    }
+
+    private static void verifyStep(int step, int rank, PartitionState local, GraphStateCollection collection,
+            SequentialStepReference reference, int[] mismatch) throws Exception {
+        int[] global = collection.collect(local.snapshot());
+        if (rank == 0) {
+            reference.advanceTo(step);
+            mismatch[0] = reference.firstMismatch(global);
+        }
+        MPI.COMM_WORLD.Bcast(mismatch, 0, 1, MPI.INT, 0);
+        if (mismatch[0] != 0) {
+            throw new AssertionError("Graph step " + step + " disagrees with the reference at computer " + mismatch[0]);
         }
     }
 

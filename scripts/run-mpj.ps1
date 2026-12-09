@@ -121,8 +121,8 @@ try {
             $ProgramArguments += $batchOptions
         }
     } elseif ($Program -eq "GraphSimulation") {
-        if ($ProgramArguments.Count -notin @(0, 3, 4, 5)) {
-            throw "Use computers steps scenario [collective|blocking|nonblocking] [--converge]."
+        if ($ProgramArguments.Count -notin @(0, 3, 4, 5, 6)) {
+            throw "Use computers steps scenario [collective|blocking|nonblocking] [--converge] [--verify-steps]."
         }
     } elseif ($Program -eq "PointToPointDemo") {
         if ($ProgramArguments.Count -gt 0 -and
