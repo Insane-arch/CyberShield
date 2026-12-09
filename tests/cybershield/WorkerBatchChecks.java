@@ -12,17 +12,22 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 public final class WorkerBatchChecks {
-    private enum Reply { HEALTHY, LOST_SECOND, WRONG_SECOND }
+    private enum Reply { HEALTHY, LOST_SECOND, WRONG_SECOND, WAIT_FOR_CANCELLATION }
 
     private static final class Worker implements AutoCloseable {
         final ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
         final FutureTask<Void> completed;
 
         Worker(Reply reply, int... sessions) throws Exception {
+            this(reply, null, sessions);
+        }
+
+        Worker(Reply reply, CountDownLatch firstRequest, int... sessions) throws Exception {
             server.setSoTimeout(3000);
             completed = new FutureTask<>(() -> {
                 for (int expected : sessions) {
@@ -33,6 +38,14 @@ public final class WorkerBatchChecks {
                         check(input.readInt() == expected, "Wrong number of tasks on the connection");
                         for (int id = 1; id <= expected; id++) {
                             var message = WorkerTaskMessage.readFrom(input, id);
+                            if (reply == Reply.WAIT_FOR_CANCELLATION) {
+                                firstRequest.countDown();
+                                check(input.read() == -1, "Interrupted task connection was not closed");
+                                break;
+                            }
+                            if (firstRequest != null) {
+                                check(firstRequest.await(3, TimeUnit.SECONDS), "The lower-ID worker did not receive its task");
+                            }
                             int total = message.task().sequentialTotal();
                             if (id == 2 && reply == Reply.LOST_SECOND) {
                                 break;
@@ -267,6 +280,46 @@ public final class WorkerBatchChecks {
         System.arraycopy(digest, 0, bytes, digestOffset, digest.length);
     }
 
+    private static void verifySparseCheckpoint() throws Exception {
+        var tasks = DistributedBatch.chainWorkload(20, 19, 5);
+        var directory = Files.createTempDirectory("cybershield-sparse-checkpoint-");
+        var start = new CheckpointedBatch.Configuration(directory, 1, false);
+        var resume = new CheckpointedBatch.Configuration(directory, 2, true);
+        var lowerIdStarted = new CountDownLatch(1);
+        try (var blocked = new Worker(Reply.WAIT_FOR_CANCELLATION, lowerIdStarted, 1);
+                var fast = new Worker(Reply.HEALTHY, lowerIdStarted, 1);
+                var restarted = new Worker(Reply.HEALTHY, 4)) {
+            var request = new DistributedBatch.Request(tasks, List.of(blocked.endpoint(), fast.endpoint()),
+                    new DistributedBatch.Options(1000, 3000, 0));
+            try {
+                CheckpointedBatch.run(request, start, progress -> {
+                    check(progress.taskId() == 2 && progress.status() == DistributedBatch.Status.COMPLETED,
+                            "The higher-ID task should reach the checkpoint first");
+                    Thread.currentThread().interrupt();
+                });
+                throw new AssertionError("Expected interruption after the sparse save");
+            } catch (InterruptedException expected) {
+                blocked.verify();
+                fast.verify();
+            }
+            var next = new DistributedBatch.Request(tasks, List.of(restarted.endpoint()),
+                    new DistributedBatch.Options(1000, 3000, 0, 4));
+            var callbacks = new ArrayList<Integer>();
+            var ordered = CheckpointedBatch.run(next, resume, progress -> callbacks.add(progress.taskId()));
+            restarted.verify();
+            check(callbacks.equals(List.of(2, 1, 3, 4, 5)), "Sparse recovery lost identities or replayed task 2");
+            for (int index = 0; index < tasks.size(); index++) {
+                var outcome = ordered.get(index);
+                check(outcome.taskId() == index + 1 && outcome.restored() == (index == 1)
+                        && outcome.compromisedCount() == tasks.get(index).sequentialTotal(), "Wrong sparse recovery result");
+            }
+        } finally {
+            Files.deleteIfExists(start.checkpointFile());
+            Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
+            Files.delete(directory);
+        }
+    }
+
     private static void assertCheckpointRejected(DistributedBatch.Request request,
             CheckpointedBatch.Configuration configuration, String expectedMessage) throws Exception {
         try {
@@ -293,6 +346,7 @@ public final class WorkerBatchChecks {
         verifyPrefix(Reply.WRONG_SECOND, 5, 1);
         verifyCancellation();
         verifyCheckpointRestart();
+        verifySparseCheckpoint();
         System.out.println("PASS: Multi-task prefixes, lost replies, retry limits and invalid response handling");
     }
 }
