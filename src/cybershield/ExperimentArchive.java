@@ -171,6 +171,8 @@ public final class ExperimentArchive {
             }
             if (entry instanceof ExperimentManifest.Graph graph) {
                 validateGraphRow(header, columns, graph);
+            } else if (entry instanceof ExperimentManifest.Socket socket) {
+                validateSocketRow(header, columns, socket);
             }
             try {
                 long nanos = Long.parseLong(columns[index]);
@@ -208,6 +210,22 @@ public final class ExperimentArchive {
         requireField(header, row, "partition_sizes", sizes);
         var task = new DistributedBatch.Task(graph.computers(), graph.steps(), graph.scenario());
         requireField(header, row, "compromised", task.expectedTotal());
+    }
+
+    private static void validateSocketRow(List<String> header, String[] row, ExperimentManifest.Socket socket)
+            throws IOException {
+        var tasks = DistributedBatch.chainWorkload(socket.computers(), socket.steps(), socket.tasks());
+        requireField(header, row, "workload_computers_steps_scenario", SocketBatchBenchmark.describeWorkload(tasks));
+        requireField(header, row, "task_count", socket.tasks());
+        requireField(header, row, "scheduling", socket.scheduling());
+        requireField(header, row, "workers", socket.workerPorts().size());
+        requireField(header, row, "warmups", socket.warmups());
+        requireField(header, row, "connection_batch_size", socket.connectionBatchSize());
+        // The original CSV schema did not record the protocol or worker ports.
+        if (header.contains("worker_protocol") || header.contains("worker_ports")) {
+            requireField(header, row, "worker_protocol", socket.protocol());
+            requireField(header, row, "worker_ports", SocketBatchBenchmark.describePorts(socket.workerPorts()));
+        }
     }
 
     private static void requireField(List<String> header, String[] row, String field, Object expected)

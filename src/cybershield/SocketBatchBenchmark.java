@@ -62,28 +62,29 @@ public final class SocketBatchBenchmark {
         }
 
         private void writeCsv(Path file) throws IOException {
-            String workload = configuration.request().tasks().stream()
-                    .map(task -> task.computers() + "/" + task.steps() + "/" + task.scenario())
-                    .collect(Collectors.joining("|"));
-            int workerCount = configuration.request().endpoints().size();
+            var request = configuration.request();
+            String workload = describeWorkload(request.tasks());
+            String ports = describePorts(request.endpoints().stream().map(java.net.InetSocketAddress::getPort).toList());
+            int workerCount = request.endpoints().size();
             try (var writer = Files.newBufferedWriter(file)) {
                 writer.write("trial,first_mode,scheduling,workers,task_count,workload_computers_steps_scenario,warmups,"
                         + "sequential_ns,distributed_end_to_end_ns,coordinator_ns,worker_task_spread,retry_attempts,"
                         + "recovered_tasks,failed_request_ns_sum,retried_request_ns_sum,connect_ns_sum,"
-                        + "request_write_ns_sum,response_read_ns_sum,connection_batch_size,connections_established");
+                        + "request_write_ns_sum,response_read_ns_sum,connection_batch_size,connections_established,"
+                        + "worker_protocol,worker_ports");
                 writer.newLine();
                 for (int index = 0; index < trials.size(); index++) {
                     Trial trial = trials.get(index);
                     var batch = trial.distributedReport();
                     var costs = requestCosts(batch.attempts());
-                    writer.write(String.format(Locale.ROOT, "%d,%s,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                    writer.write(String.format(Locale.ROOT, "%d,%s,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s",
                             index + 1, trial.sequentialFirst() ? "sequential" : "distributed",
                             configuration.scheduling(), workerCount, configuration.request().tasks().size(),
                             workload, configuration.warmups(), trial.sequentialNanos(), trial.distributedNanos(),
                             batch.elapsedNanos(), batch.completedTaskSpread(), batch.retryAttempts(),
                             batch.recoveredTasks(), costs.failedNanos(), costs.retriedNanos(), costs.connectNanos(),
                             costs.writeNanos(), costs.readNanos(), configuration.request().options().connectionBatchSize(),
-                            batch.establishedConnections()));
+                            batch.establishedConnections(), request.options().protocol(), ports));
                     writer.newLine();
                 }
             }
@@ -109,6 +110,15 @@ public final class SocketBatchBenchmark {
     }
 
     private SocketBatchBenchmark() {
+    }
+
+    static String describeWorkload(List<DistributedBatch.Task> tasks) {
+        return tasks.stream().map(task -> task.computers() + "/" + task.steps() + "/" + task.scenario())
+                .collect(Collectors.joining("|"));
+    }
+
+    static String describePorts(List<Integer> ports) {
+        return ports.stream().map(String::valueOf).collect(Collectors.joining("|"));
     }
 
     private static RequestCosts requestCosts(List<DistributedBatch.Attempt> attempts) {
