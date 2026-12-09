@@ -3,6 +3,7 @@ package cybershieldmpi;
 import java.util.List;
 import mpi.MPI;
 import mpi.MPIException;
+import mpi.Request;
 
 /** Exchanges boundary state between adjacent ranks in the current communicator. */
 final class GraphSparseExchange {
@@ -24,6 +25,35 @@ final class GraphSparseExchange {
                 throw new IllegalStateException("Sparse boundary message length mismatch.");
             }
             apply(step, state, peer.receiveVertices(), receiving);
+        }
+    }
+
+    void nonblocking(int step, int[] state) throws MPIException {
+        int count = peers.size();
+        if (count == 0) {
+            return;
+        }
+        var requests = new Request[count * 2];
+        int[][] sending = new int[count][];
+        int[][] receiving = new int[count][];
+        for (int index = 0; index < count; index++) {
+            var peer = peers.get(index);
+            sending[index] = packet(step, state, peer.sendVertices());
+            receiving[index] = new int[peer.receiveVertices().size() + 1];
+            requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
+                    MPI.INT, peer.rank(), TAG);
+        }
+        for (int index = 0; index < count; index++) {
+            requests[count + index] = MPI.COMM_WORLD.Isend(sending[index], 0, sending[index].length,
+                    MPI.INT, peers.get(index).rank(), TAG);
+        }
+        var statuses = Request.Waitall(requests);
+        java.lang.ref.Reference.reachabilityFence(sending);
+        for (int index = 0; index < count; index++) {
+            if (statuses[index].Get_count(MPI.INT) != receiving[index].length) {
+                throw new IllegalStateException("Sparse boundary message length mismatch.");
+            }
+            apply(step, state, peers.get(index).receiveVertices(), receiving[index]);
         }
     }
 
