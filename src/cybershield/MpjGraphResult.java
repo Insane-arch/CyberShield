@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 /** Verified graph result and per-rank measurement contract. */
 public record MpjGraphResult(int computers, int requestedSteps, int scenario, Exchange exchange,
@@ -79,6 +80,11 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
                     payloadBytes, postingNanos, waitingNanos);
             return operations.map(counts -> line + " " + counts.format(" ")).orElse(line);
         }
+
+        public OptionalDouble computationFraction() {
+            return propagationNanos == 0 ? OptionalDouble.empty()
+                    : OptionalDouble.of((double) computationNanos / propagationNanos);
+        }
     }
 
     public MpjGraphResult {
@@ -137,6 +143,16 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
 
     public int boundaryEdges() {
         return Math.min(ranks.size(), computers) - 1;
+    }
+
+    public double activePartitionFraction() {
+        return (double) Math.min(ranks.size(), computers) / ranks.size();
+    }
+
+    public OptionalDouble computationOccupancy() {
+        return maxRankPropagationNanos == 0 ? OptionalDouble.empty()
+                : OptionalDouble.of(ranks.stream().mapToDouble(Rank::computationNanos).sum()
+                        / ((double) ranks.size() * maxRankPropagationNanos));
     }
 
     public static MpjGraphResult parse(List<String> output) {

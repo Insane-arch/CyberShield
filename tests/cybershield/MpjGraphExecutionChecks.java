@@ -168,8 +168,16 @@ public final class MpjGraphExecutionChecks {
             check(rows.size() == 2 && rows.getLast().contains("1|1|1|0|0") && rows.getLast().contains(",12,96,3,true,")
                             && rows.getFirst().contains("rank_posting_ns,rank_waiting_ns,rank_mpi_calls_")
                             && rows.getLast().contains("0:0:6:6:3:3")
-                            && rows.getFirst().endsWith(",runtime_transport_bytes") && rows.getLast().endsWith(","),
+                            && rows.getFirst().contains(",runtime_transport_bytes,rank_computation_fraction,")
+                            && rows.getLast().endsWith(",0.6"),
                     "CSV lost correctly verified measurements");
+            var rank = new MpjGraphResult.Rank(0, 3, 0, 10, 4, 0, 0, 0, 0);
+            var synthetic = new MpjGraphResult(3, 0, 0, MpjGraphResult.Exchange.NONBLOCKING, false, 0,
+                    new DistributedBatch.Task(3, 0, 0).expectedTotal(), 0, 10, List.of(rank));
+            var idle = new MpjGraphResult.Rank(1, 0, 0, 0, 0, 0, 0, 0, 0);
+            check(rank.computationFraction().orElseThrow() == 0.4 && synthetic.computationOccupancy().orElseThrow() == 0.4
+                            && run.result().activePartitionFraction() == 0.6 && idle.computationFraction().isEmpty(),
+                    "Rank utilization did not preserve denominators or handle a zero duration");
             try {
                 benchmark.exportCsv(csv);
                 throw new AssertionError("Graph benchmark overwrote existing measurements");

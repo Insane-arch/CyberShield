@@ -119,4 +119,9 @@ These intervals include MPJ calls and synchronization. The local
 runtime exposes no independent transport progress measurement, so the
 experiment establishes a timing comparison for these orderings.
 [Raw trials](results/mpi-interior-order-2026-12-09.csv)
+
+### Rank utilization and transport accounting
+
 The CSV column `application_payload_bytes` sums logical integer payloads at the MPI API boundary. It includes each rank's contribution to `Allgather` once per step, or each boundary message sent in point-to-point modes. The `runtime_transport_bytes` column is blank on MPJ multicore because this adapter has no measured transport byte counter. MPI call counts do not include internal collective messages, headers, copies, or runtime traffic.
+
+Per-rank computation fraction divides time inside the graph computation by that rank's propagation time. Overall computation occupancy divides summed computation time by rank count times maximum rank propagation time. Empty timing denominators leave the associated fields blank. Active partition fraction counts nonempty partitions and divides by rank count. These fractions describe application phases and data distribution. They do not sample operating-system CPU use.

@@ -69,7 +69,7 @@ public final class GraphBenchmark {
                         + "max_rank_propagation_ns,process_ns,rank_propagation_ns,rank_compute_ns,rank_exchange_ns,"
                         + "rank_convergence_ns,application_payloads,application_payload_bytes,compromised,verified,"
                         + "rank_posting_ns,rank_waiting_ns,rank_mpi_calls_allgather_sendrecv_irecv_isend_waitall_convergence,"
-                        + "runtime_transport_bytes");
+                        + "runtime_transport_bytes,rank_computation_fraction,computation_occupancy,active_partition_fraction");
                 writer.newLine();
                 for (int index = 0; index < trials.size(); index++) {
                     var run = trials.get(index);
@@ -91,7 +91,9 @@ public final class GraphBenchmark {
                             joined(ranks, MpjGraphResult.Rank::postingNanos), joined(ranks, MpjGraphResult.Rank::waitingNanos),
                             ranks.stream().map(rank -> rank.operations().map(operations -> operations.format(":"))
                                     .orElse("")).collect(Collectors.joining("|"))));
-                    writer.write(','); // MPJ multicore does not expose measured transport bytes.
+                    writer.write(",," + ranks.stream().map(rank -> formatFraction(rank.computationFraction()))
+                            .collect(Collectors.joining("|")) + "," + formatFraction(result.computationOccupancy())
+                            + "," + result.activePartitionFraction());
                     writer.newLine();
                 }
             }
@@ -132,6 +134,10 @@ public final class GraphBenchmark {
 
     private static String joined(List<MpjGraphResult.Rank> ranks, Function<MpjGraphResult.Rank, Number> value) {
         return ranks.stream().map(value).map(Object::toString).collect(Collectors.joining("|"));
+    }
+
+    private static String formatFraction(OptionalDouble value) {
+        return value.isPresent() ? Double.toString(value.getAsDouble()) : "";
     }
 
     public static void main(String[] args) throws InterruptedException {
