@@ -5,6 +5,10 @@ import cybershield.GraphCheckpoint;
 import cybershield.MpjGraphResult;
 import cybershield.MpjGraphResult.Exchange;
 import cybershield.NetworkFactory;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -13,6 +17,11 @@ import mpi.MPI;
 
 /** Executes one synthetic chain simulation across MPI ranks. */
 public final class GraphSimulation {
+    private static final String CHECKPOINT_NAME = "graph.csgc";
+
+    private record Launch(int[] settings, Path checkpoint) {
+    }
+
     @FunctionalInterface
     interface SnapshotHook {
         void update(int step, int rank, int[] snapshot);
@@ -30,10 +39,13 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[7];
+            int[] settings = new int[9];
+            Path checkpoint = null;
             if (rank == 0) {
                 try {
-                    settings = settings(args, ranks);
+                    var launch = launch(args, ranks);
+                    settings = launch.settings();
+                    checkpoint = launch.checkpoint();
                 } catch (IllegalArgumentException failure) {
                     System.err.println("Graph configuration error: " + failure.getMessage());
                 }
@@ -42,17 +54,17 @@ public final class GraphSimulation {
             if (settings[0] == 0) {
                 return;
             }
-            run(rank, ranks, settings[1], settings[2], settings[3],
-                    Exchange.values()[settings[4]], settings[5] == 1, settings[6] == 1, hook);
+            run(rank, ranks, settings, checkpoint, hook);
         } finally {
             MPI.Finalize();
         }
     }
 
-    private static int[] settings(String[] args, int ranks) {
-        if (args.length != 0 && (args.length < 3 || args.length > 6)) {
+    private static Launch launch(String[] args, int ranks) {
+        if (args.length != 0 && args.length < 3) {
             throw new IllegalArgumentException(
-                    "Use computers steps scenario [collective|blocking|nonblocking] [--converge] [--verify-steps].");
+                    "Use computers steps scenario [exchange] [--converge] [--verify-steps]"
+                            + " [--checkpoint directory interval] [--stop-after-checkpoint].");
         }
         int computers = args.length == 0 ? 100 : Integer.parseInt(args[0]);
         int steps = args.length == 0 ? 99 : Integer.parseInt(args[1]);
@@ -65,18 +77,49 @@ public final class GraphSimulation {
             strategy = Exchange.valueOf(args[firstOption++].toUpperCase(Locale.ROOT));
         }
         var flags = new HashSet<String>();
+        Path checkpoint = null;
+        int interval = 0;
         for (int index = firstOption; index < args.length; index++) {
             String option = args[index];
-            if ((!option.equals("--converge") && !option.equals("--verify-steps")) || !flags.add(option)) {
+            if (!flags.add(option)) {
                 throw new IllegalArgumentException("Unknown or duplicate graph option: " + option);
             }
+            switch (option) {
+                case "--converge", "--verify-steps", "--stop-after-checkpoint" -> { }
+                case "--checkpoint" -> {
+                    if (index + 2 >= args.length) {
+                        throw new IllegalArgumentException("Supply a checkpoint directory and step interval.");
+                    }
+                    Path directory = Path.of(args[++index]).toAbsolutePath().normalize();
+                    interval = Integer.parseInt(args[++index]);
+                    if (interval < 1 || interval > 1000
+                            || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+                        throw new IllegalArgumentException("Use an existing checkpoint directory and interval of 1 to 1000 steps.");
+                    }
+                    checkpoint = directory.resolve(CHECKPOINT_NAME);
+                }
+                default -> throw new IllegalArgumentException("Unknown graph option: " + option);
+            }
         }
-        return new int[] {1, computers, steps, scenario, strategy.ordinal(),
-                flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0};
+        boolean stop = flags.contains("--stop-after-checkpoint");
+        if (stop && checkpoint == null) {
+            throw new IllegalArgumentException("--stop-after-checkpoint requires --checkpoint.");
+        }
+        return new Launch(new int[] {1, computers, steps, scenario, strategy.ordinal(),
+                flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0,
+                interval, stop ? 1 : 0}, checkpoint);
     }
 
-    private static void run(int rank, int ranks, int computers, int steps, int scenario,
-            Exchange strategy, boolean converge, boolean verifySteps, SnapshotHook hook) throws Exception {
+    private static void run(int rank, int ranks, int[] settings, Path checkpoint, SnapshotHook hook) throws Exception {
+        int computers = settings[1];
+        int steps = settings[2];
+        int scenario = settings[3];
+        var workload = new GraphCheckpoint.Workload(computers, steps, scenario);
+        var strategy = Exchange.values()[settings[4]];
+        boolean converge = settings[5] == 1;
+        boolean verifySteps = settings[6] == 1;
+        int interval = settings[7];
+        boolean stopAfterCheckpoint = settings[8] == 1;
         var graph = new ChainPartition(computers, ranks);
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
@@ -93,6 +136,10 @@ public final class GraphSimulation {
         if (verifySteps) {
             verifyStep(0, rank, graph, state, collection, reference, stepMismatch, hook);
         }
+        if (interval > 0 && steps == 0
+                && publishCheckpoint(rank, state, collection, workload, 0, false, checkpoint, stopAfterCheckpoint)) {
+            return;
+        }
         for (int step = 0; step < steps; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
@@ -103,10 +150,15 @@ public final class GraphSimulation {
                 long started = System.nanoTime();
                 MPI.COMM_WORLD.Allreduce(changedHere, 0, changedAnywhere, 0, 1, MPI.INT, MPI.MAX);
                 convergenceNanos += System.nanoTime() - started;
-                if (changedAnywhere[0] == 0) {
-                    converged = true;
-                    break;
-                }
+                converged = changedAnywhere[0] == 0;
+            }
+            if (interval > 0 && (simulatedSteps % interval == 0 || simulatedSteps == steps || converged)
+                    && publishCheckpoint(rank, state, collection, workload, simulatedSteps, converged,
+                            checkpoint, stopAfterCheckpoint)) {
+                return;
+            }
+            if (converged) {
+                break;
             }
         }
         long[] localMetrics = {System.nanoTime() - propagationStarted, exchange.computationNanos(),
@@ -119,8 +171,7 @@ public final class GraphSimulation {
         int[] count = {Arrays.stream(local).sum()};
         int[] total = new int[1];
         MPI.COMM_WORLD.Reduce(count, 0, total, 0, 1, MPI.INT, MPI.SUM, 0);
-        var snapshot = collection.checkpoint(local, rank, new GraphCheckpoint.Workload(computers, steps, scenario),
-                simulatedSteps, converged);
+        var snapshot = collection.checkpoint(local, rank, workload, simulatedSteps, converged);
         if (rank == 0) {
             int[] global = snapshot.state().stream().mapToInt(Integer::intValue).toArray();
             long sequentialNanos = verify(graph, global, total[0], steps, scenario);
@@ -151,6 +202,34 @@ public final class GraphSimulation {
             result.ranks().forEach(row -> System.out.println(row.protocolLine()));
             System.out.println("GRAPH PASS: Distributed state matches the sequential chain.");
         }
+    }
+
+    private static boolean publishCheckpoint(int rank, PartitionState state, GraphStateCollection collection,
+            GraphCheckpoint.Workload workload, int step, boolean converged, Path file, boolean stop) throws Exception {
+        int[] failed = new int[1];
+        try {
+            var snapshot = collection.checkpoint(state.snapshot(), rank, workload, step, converged);
+            if (rank == 0) {
+                GraphCheckpoint.write(file, snapshot);
+            }
+        } catch (IOException | IllegalArgumentException failure) {
+            if (rank != 0) {
+                throw failure;
+            }
+            System.err.println("Graph checkpoint save at step " + step + " failed: " + failure.getMessage());
+            failed[0] = 1;
+        }
+        MPI.COMM_WORLD.Bcast(failed, 0, failed.length, MPI.INT, 0);
+        if (failed[0] != 0) {
+            throw new IOException("Graph checkpoint publication failed at step " + step + ".");
+        }
+        if (rank == 0) {
+            System.out.println("GRAPH CHECKPOINT SAVED at step " + step);
+            if (stop) {
+                System.out.println("GRAPH STOPPED AFTER CHECKPOINT at step " + step);
+            }
+        }
+        return stop;
     }
 
     private static void verifyStep(int step, int rank, ChainPartition graph, PartitionState local, GraphStateCollection collection,
