@@ -6,6 +6,8 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
+    record Latency(long minimumNanos, double medianNanos, long p95Nanos, long maximumNanos, double meanNanos) {
+    }
     private enum Operation {
         COPY, PING_PONG, NONBLOCKING_PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE, BARRIER
     }
@@ -62,6 +64,7 @@ public final class MpiMicrobenchmark {
         long[] elapsed = new long[1];
         long[] maximum = new long[1];
         int count = configuration.warmups() + configuration.trials();
+        long[] samples = rank == 0 ? new long[configuration.trials()] : new long[0];
         for (int iteration = 0; iteration < count; iteration++) {
             for (int index = 0; index < send.length; index++) {
                 send[index] = pattern(rank, iteration, index);
@@ -116,15 +119,47 @@ public final class MpiMicrobenchmark {
             }
             MPI.COMM_WORLD.Reduce(elapsed, 0, maximum, 0, 1, MPI.LONG, MPI.MAX, 0);
             if (rank == 0 && iteration >= configuration.warmups()) {
+                samples[iteration - configuration.warmups()] = maximum[0];
                 System.out.printf(Locale.ROOT, "MPI_MICRO_TRIAL,%s,%d,%d,%d,%d%n", configuration.operation(),
                         ranks, send.length, iteration - configuration.warmups() + 1, maximum[0]);
             }
         }
         if (rank == 0) {
+            var latency = summarize(samples);
+            String bandwidth = configuration.operation() == Operation.BANDWIDTH
+                    ? effectiveMiBPerSecond(configuration.words(), latency.meanNanos()).stream()
+                            .mapToObj(Double::toString).findFirst().orElse("unavailable")
+                    : "unavailable";
+            System.out.printf(Locale.ROOT, "MPI MICROBENCH STATS: min_ns=%d median_ns=%.1f p95_ns=%d max_ns=%d "
+                    + "mean_ns=%.1f effective_mib_s=%s%n", latency.minimumNanos(), latency.medianNanos(),
+                    latency.p95Nanos(), latency.maximumNanos(), latency.meanNanos(), bandwidth);
             System.out.printf("MPI MICROBENCH PASS: operation=%s ranks=%d words=%d warmups=%d trials=%d%n",
                     configuration.operation(), ranks, configuration.words(), configuration.warmups(),
                     configuration.trials());
         }
+    }
+
+    static Latency summarize(long[] samples) {
+        if (samples.length == 0 || Arrays.stream(samples).anyMatch(sample -> sample < 0)) {
+            throw new IllegalArgumentException("Supply nonnegative benchmark samples.");
+        }
+        long[] sorted = samples.clone();
+        Arrays.sort(sorted);
+        double median = sorted[sorted.length / 2];
+        if (sorted.length % 2 == 0) {
+            median = 0.5 * sorted[sorted.length / 2 - 1] + 0.5 * median;
+        }
+        int p95Index = (int) Math.ceil(sorted.length * 0.95) - 1;
+        return new Latency(sorted[0], median, sorted[p95Index], sorted[sorted.length - 1],
+                Arrays.stream(sorted).mapToDouble(value -> value).average().orElseThrow());
+    }
+
+    static java.util.OptionalDouble effectiveMiBPerSecond(int words, double elapsedNanos) {
+        if (words < 1 || !Double.isFinite(elapsedNanos) || elapsedNanos <= 0) {
+            return java.util.OptionalDouble.empty();
+        }
+        double rate = (double) words * Integer.BYTES * 1e9 / (1024 * 1024 * elapsedNanos);
+        return Double.isFinite(rate) ? java.util.OptionalDouble.of(rate) : java.util.OptionalDouble.empty();
     }
 
     private static void verifyReduction(int[] received, int ranks, int iteration) {
