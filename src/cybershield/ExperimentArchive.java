@@ -21,6 +21,9 @@ import java.util.concurrent.TimeUnit;
 public final class ExperimentArchive {
     private static final Duration MPJ_TIMEOUT = Duration.ofSeconds(30);
     private static final String ARCHIVED_MANIFEST = "manifest.tsv";
+    private static final String JOURNAL = "outcomes.tsv";
+    private static final String JOURNAL_HEADER = "case\tstatus\tdetail";
+    private static final int MAX_ARCHIVE_FILE_BYTES = 65_536;
 
     public record Run(Path directory, int completed, int failed) {
     }
@@ -52,8 +55,8 @@ public final class ExperimentArchive {
                 "physicalMemoryBytes\t" + environment.physicalMemoryBytes(), "physicalMachines\t1"),
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         var commands = new ArrayList<String>();
-        var journal = directory.resolve("outcomes.tsv");
-        Files.writeString(journal, "case\tstatus\tdetail\n", StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        var journal = directory.resolve(JOURNAL);
+        Files.writeString(journal, JOURNAL_HEADER + "\n", StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         for (var entry : manifest.cases()) {
             Path csv = root.relativize(directory.resolve(csvName(entry)));
             var args = command(entry, root.relativize(classDirectory), csv);
@@ -137,6 +140,8 @@ public final class ExperimentArchive {
         if (!originalManifest.cases().equals(newManifest.cases())) {
             throw new IOException("Archives contain different ordered cases.");
         }
+        requireCompletedJournal(first, originalManifest);
+        requireCompletedJournal(second, newManifest);
         List<Comparison> comparisons = new ArrayList<>();
         for (var entry : originalManifest.cases()) {
             boolean graph = entry instanceof ExperimentManifest.Graph;
@@ -150,6 +155,39 @@ public final class ExperimentArchive {
                     mean(second.resolve(csv), field, trials, entry)));
         }
         return List.copyOf(comparisons);
+    }
+
+    private static void requireCompletedJournal(Path archive, ExperimentManifest manifest) throws IOException {
+        List<String> lines = archiveLines(archive.resolve(JOURNAL));
+        if (lines.isEmpty() || !JOURNAL_HEADER.equals(lines.getFirst())) {
+            throw new IOException("Archive has an invalid outcomes journal header.");
+        }
+        int index = 1;
+        for (var entry : manifest.cases()) {
+            String prefix = entry.name() + "\t";
+            if (index + 1 >= lines.size() || !lines.get(index).equals(prefix + "STARTED\t")
+                    || !lines.get(index + 1).equals(prefix + "COMPLETED\t" + csvName(entry))) {
+                throw new IOException("Archive has no valid successful completion for case " + entry.name() + ".");
+            }
+            index += 2;
+        }
+        if (index != lines.size()) {
+            throw new IOException("Archive outcomes journal has unexpected entries after completion.");
+        }
+    }
+
+    private static List<String> archiveLines(Path file) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Archive file is missing or not regular: " + file.getFileName());
+        }
+        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = input.readNBytes(MAX_ARCHIVE_FILE_BYTES + 1);
+            if (bytes.length > MAX_ARCHIVE_FILE_BYTES) {
+                throw new IOException("Archive file exceeds the size limit: " + file.getFileName());
+            }
+            return java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes))
+                    .toString().lines().toList();
+        }
     }
 
     private static double mean(Path csv, String field, int expectedTrials, ExperimentManifest.Case entry)

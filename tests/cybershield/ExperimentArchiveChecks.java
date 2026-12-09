@@ -87,6 +87,12 @@ public final class ExperimentArchiveChecks {
                     List::removeLast);
             assertRejectedCsv(project, original, replay, "graph", "duplicate execution_id",
                     rows -> setCell(rows, 2, "execution_id", cell(rows, 1, "execution_id")));
+            assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
+                    rows -> rows.set(rows.size() - 1, "socket\tFAILED\tIOException"));
+            assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
+                    List::removeLast);
+            assertRejectedArtifact(project, original, replay, "outcomes.tsv", "unexpected entries",
+                    rows -> rows.add(rows.getLast()));
             var commands = Files.readAllLines(replay.directory().resolve("commands.tsv"));
             check(commands.getFirst().startsWith("graph\tjava\t-cp\tout\t")
                     && commands.getLast().contains("\t127.0.0.1\t"), "Commands are not project-relative");
@@ -115,21 +121,26 @@ public final class ExperimentArchiveChecks {
 
     private static void assertRejectedCsv(Path project, ExperimentArchive.Run original, ExperimentArchive.Run replay,
             String caseName, String diagnostic, Consumer<List<String>> edit) throws IOException {
-        Path csv = replay.directory().resolve("case-" + caseName + ".csv");
-        byte[] saved = Files.readAllBytes(csv);
+        assertRejectedArtifact(project, original, replay, "case-" + caseName + ".csv", diagnostic, edit);
+    }
+
+    private static void assertRejectedArtifact(Path project, ExperimentArchive.Run original, ExperimentArchive.Run replay,
+            String name, String diagnostic, Consumer<List<String>> edit) throws IOException {
+        Path artifact = replay.directory().resolve(name);
+        byte[] saved = Files.readAllBytes(artifact);
         try {
-            List<String> altered = new ArrayList<>(Files.readAllLines(csv));
+            List<String> altered = new ArrayList<>(Files.readAllLines(artifact));
             edit.accept(altered);
-            Files.write(csv, altered);
+            Files.write(artifact, altered);
             try {
                 ExperimentArchive.compare(project, project.relativize(original.directory()),
                         project.relativize(replay.directory()));
-                throw new AssertionError("Accepted modified " + caseName + " experiment CSV");
+                throw new AssertionError("Accepted modified experiment artifact " + name);
             } catch (IOException failure) {
                 check(failure.getMessage().contains(diagnostic), "Wrong comparison diagnostic: " + failure);
             }
         } finally {
-            Files.write(csv, saved);
+            Files.write(artifact, saved);
         }
     }
 
