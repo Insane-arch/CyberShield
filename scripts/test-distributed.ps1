@@ -59,6 +59,9 @@ try {
         Invoke-Verification "MpjGraphExecutionChecks" {
             & $java -cp $coreClasspath cybershield.MpjGraphExecutionChecks $core
         }
+        Invoke-Verification "GraphCheckpointIntegrationChecks" {
+            & $java -cp $coreClasspath cybershield.GraphCheckpointIntegrationChecks $core
+        }
         Invoke-Verification "ExperimentArchiveChecks" {
             & $java -cp $coreClasspath cybershield.ExperimentArchiveChecks $core
         }
