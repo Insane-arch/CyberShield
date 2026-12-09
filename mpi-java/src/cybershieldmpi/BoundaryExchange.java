@@ -16,6 +16,8 @@ final class BoundaryExchange {
     private final Request[] requests;
     private long computationNanos;
     private long exchangeNanos;
+    private long postingNanos;
+    private long waitingNanos;
 
     BoundaryExchange(Exchange strategy, ChainPartition.Partition partition, int ranks) {
         this.strategy = strategy;
@@ -66,13 +68,17 @@ final class BoundaryExchange {
                             BOUNDARY_TAG);
                 }
                 if (requests.length > 0) {
-                    exchangeNanos += System.nanoTime() - started;
+                    long elapsed = System.nanoTime() - started;
+                    postingNanos += elapsed;
+                    exchangeNanos += elapsed;
                 }
                 prepareInterior(state);
                 if (requests.length > 0) {
                     started = System.nanoTime();
                     Request.Waitall(requests);
-                    exchangeNanos += System.nanoTime() - started;
+                    long elapsed = System.nanoTime() - started;
+                    waitingNanos += elapsed;
+                    exchangeNanos += elapsed;
                 }
             }
         }
@@ -114,6 +120,14 @@ final class BoundaryExchange {
 
     long exchangeNanos() {
         return exchangeNanos;
+    }
+
+    long postingNanos() {
+        return postingNanos;
+    }
+
+    long waitingNanos() {
+        return waitingNanos;
     }
 
     private void fillMessage(int index, int step) {

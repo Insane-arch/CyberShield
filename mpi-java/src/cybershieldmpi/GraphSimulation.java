@@ -243,7 +243,7 @@ public final class GraphSimulation {
             }
         }
         long[] localMetrics = {System.nanoTime() - propagationStarted, exchange.computationNanos(),
-                exchange.exchangeNanos(), convergenceNanos};
+                exchange.exchangeNanos(), convergenceNanos, exchange.postingNanos(), exchange.waitingNanos()};
         long[] metrics = new long[localMetrics.length * ranks];
         MPI.COMM_WORLD.Gather(localMetrics, 0, localMetrics.length, MPI.LONG, metrics, 0, localMetrics.length,
                 MPI.LONG, 0);
@@ -264,7 +264,8 @@ public final class GraphSimulation {
                 long payloads = (strategy == Exchange.COLLECTIVE ? 1L : neighbours) * (simulatedSteps - startingStep);
                 long bytes = payloads * (strategy == Exchange.COLLECTIVE ? 3 : 2) * Integer.BYTES;
                 rankMetrics.add(new MpjGraphResult.Rank(owner, collection.partitionSize(owner), neighbours, metrics[index],
-                        metrics[index + 1], metrics[index + 2], metrics[index + 3], payloads, bytes));
+                        metrics[index + 1], metrics[index + 2], metrics[index + 3], payloads, bytes,
+                        metrics[index + 4], metrics[index + 5]));
                 maximumNanos = Math.max(maximumNanos, metrics[index]);
             }
             var result = new MpjGraphResult(computers, steps, scenario, strategy, converge, simulatedSteps,

@@ -12,6 +12,7 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
     private static final String GRAPH = "CS_GRAPH_V1";
     private static final String RESUMED_GRAPH = "CS_GRAPH_V2";
     private static final String RANK = "CS_GRAPH_RANK_V1";
+    private static final String TIMED_RANK = "CS_GRAPH_RANK_V2";
     static final String VERIFIED = "GRAPH PASS: Distributed state matches the sequential chain.";
     public static final String STEP_VERIFICATION_PREFIX = "Verified graph snapshots: ";
     public static final String CHECKPOINT_SAVED_PREFIX = "GRAPH CHECKPOINT SAVED at step ";
@@ -27,19 +28,29 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
     }
 
     public record Rank(int index, int computers, int neighbours, long propagationNanos, long computationNanos,
-            long exchangeNanos, long convergenceNanos, long sentPayloads, long payloadBytes) {
+            long exchangeNanos, long convergenceNanos, long sentPayloads, long payloadBytes, long postingNanos,
+            long waitingNanos) {
+        public Rank(int index, int computers, int neighbours, long propagationNanos, long computationNanos,
+                long exchangeNanos, long convergenceNanos, long sentPayloads, long payloadBytes) {
+            this(index, computers, neighbours, propagationNanos, computationNanos, exchangeNanos, convergenceNanos,
+                    sentPayloads, payloadBytes, 0, 0);
+        }
+
         public Rank {
             if (index < 0 || computers < 0 || neighbours < 0 || neighbours > 2 || propagationNanos < 0
                     || computationNanos < 0 || exchangeNanos < 0 || convergenceNanos < 0
                     || computationNanos > propagationNanos || exchangeNanos > propagationNanos
-                    || convergenceNanos > propagationNanos || sentPayloads < 0 || payloadBytes < 0) {
+                    || convergenceNanos > propagationNanos || sentPayloads < 0 || payloadBytes < 0
+                    || postingNanos < 0 || postingNanos > exchangeNanos || waitingNanos < 0
+                    || waitingNanos > exchangeNanos - postingNanos) {
                 throw new IllegalArgumentException("Invalid graph rank measurement.");
             }
         }
 
         public String protocolLine() {
-            return String.format(Locale.ROOT, "%s %d %d %d %d %d %d %d %d %d", RANK, index, computers, neighbours,
-                    propagationNanos, computationNanos, exchangeNanos, convergenceNanos, sentPayloads, payloadBytes);
+            return String.format(Locale.ROOT, "%s %d %d %d %d %d %d %d %d %d %d %d", TIMED_RANK, index, computers,
+                    neighbours, propagationNanos, computationNanos, exchangeNanos, convergenceNanos, sentPayloads,
+                    payloadBytes, postingNanos, waitingNanos);
         }
     }
 
@@ -99,13 +110,15 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
                     throw new IllegalArgumentException("Invalid or duplicate graph summary.");
                 }
                 graph = fields;
-            } else if (RANK.equals(fields[0])) {
-                if (fields.length != 10 || rankRows.size() == 12) {
+            } else if (RANK.equals(fields[0]) || TIMED_RANK.equals(fields[0])) {
+                boolean splitTimings = TIMED_RANK.equals(fields[0]);
+                if (fields.length != (splitTimings ? 12 : 10) || rankRows.size() == 12) {
                     throw new IllegalArgumentException("Invalid graph rank rows.");
                 }
                 rankRows.add(new Rank(integer(fields[1]), integer(fields[2]), integer(fields[3]),
                         number(fields[4]), number(fields[5]), number(fields[6]), number(fields[7]),
-                        number(fields[8]), number(fields[9])));
+                        number(fields[8]), number(fields[9]), splitTimings ? number(fields[10]) : 0,
+                        splitTimings ? number(fields[11]) : 0));
             }
         }
         if (graph == null || integer(graph[10]) != rankRows.size() || !output.contains(VERIFIED)
@@ -121,7 +134,7 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
 
     static boolean requiredOutput(String line) {
         return line.startsWith(GRAPH + " ") || line.startsWith(RESUMED_GRAPH + " ") || line.startsWith(RANK + " ")
-                || line.equals(VERIFIED) || line.startsWith(STEP_VERIFICATION_PREFIX)
+                || line.startsWith(TIMED_RANK + " ") || line.equals(VERIFIED) || line.startsWith(STEP_VERIFICATION_PREFIX)
                 || line.startsWith(CHECKPOINT_RESTORED_PREFIX) || line.startsWith(CHECKPOINT_STOPPED_PREFIX)
                 || MpjRankEvent.isEvent(line);
     }
