@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.io.DataOutputStream;
+import java.io.DataInputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -17,6 +18,7 @@ public final class WorkerSessionDeadlineChecks {
         verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded", "EXPIRED");
         verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
         verifyInvalidSession(loopback);
+        verifyVersionRejection(loopback);
         try (var worker = start(loopback, 4000, 1000, 2, "-Dcybershield.connectionBacklog=3")) {
             verifyHealthySession(worker);
             Thread.sleep(1200);
@@ -53,6 +55,27 @@ public final class WorkerSessionDeadlineChecks {
             output.flush();
             check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
                     "Worker did not classify a rejected task count as invalid");
+        }
+    }
+
+    private static void verifyVersionRejection(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 4000, 1000, 1); var client = new Socket()) {
+            client.connect(worker.simulation(), 1000);
+            client.setSoTimeout(3000);
+            var output = new DataOutputStream(client.getOutputStream());
+            output.writeInt(WorkerProtocol.MAGIC);
+            output.writeInt(WorkerProtocol.VERSION + 1);
+            output.writeInt(WorkerProtocol.FIXED_LENGTH_FRAMES);
+            output.writeInt(1);
+            output.flush();
+            var input = new DataInputStream(client.getInputStream());
+            check(input.readInt() == WorkerProtocol.MAGIC
+                    && input.readInt() == WorkerProtocol.Problem.UNSUPPORTED_VERSION.code
+                    && input.readInt() == WorkerProtocol.VERSION
+                    && input.readInt() == WorkerProtocol.FIXED_LENGTH_FRAMES
+                    && input.read() == -1, "Worker did not explicitly reject an unsupported framed version");
+            check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
+                    "Worker counted a rejected negotiation as successful");
         }
     }
 
