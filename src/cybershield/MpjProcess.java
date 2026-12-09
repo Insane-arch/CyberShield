@@ -1,10 +1,7 @@
 package cybershield;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -35,6 +32,12 @@ final class MpjProcess {
     static Run run(MpjBatchExecution.Environment environment, int ranks, Duration timeout,
             String program, List<String> programArguments, Consumer<String> onOutput)
             throws IOException, InterruptedException {
+        return run(environment, ranks, timeout, program, programArguments, MpjOutputLimits.DEFAULT, onOutput);
+    }
+
+    static Run run(MpjBatchExecution.Environment environment, int ranks, Duration timeout,
+            String program, List<String> programArguments, MpjOutputLimits limits, Consumer<String> onOutput)
+            throws IOException, InterruptedException {
         Path core = environment.classes();
         Path java = Path.of(System.getProperty("java.home"), "bin", "java");
         var arguments = new ArrayList<>(List.of(java.toString(), "-Dfile.encoding=UTF-8", "-jar",
@@ -46,7 +49,7 @@ final class MpjProcess {
         builder.environment().put("MPJ_HOME", environment.mpjHome().toString());
         long started = System.nanoTime();
         Process process = builder.start();
-        var output = new FutureTask<>(() -> readOutput(process, onOutput));
+        var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, onOutput));
         var reader = new Thread(output, "CyberShield-MPJ-output");
         reader.setDaemon(true);
         try {
@@ -82,15 +85,4 @@ final class MpjProcess {
         return Math.max(0, timeout.toNanos() - (System.nanoTime() - started));
     }
 
-    private static List<String> readOutput(Process process, Consumer<String> onOutput) throws IOException {
-        List<String> lines = new ArrayList<>();
-        try (var reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lines.add(line);
-                onOutput.accept(line);
-            }
-        }
-        return List.copyOf(lines);
-    }
 }

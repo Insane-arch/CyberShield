@@ -1,0 +1,26 @@
+package cybershield;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MpjOutputChecks {
+    public static void main(String[] args) throws Exception {
+        var observed = new ArrayList<String>();
+        var limits = new MpjOutputLimits(2, 6, 256);
+        var input = new ByteArrayInputStream(("old\r\n" + "x".repeat(9000) + "\nlast\né")
+                .getBytes(StandardCharsets.UTF_8));
+        List<String> retained = MpjOutput.collect(input, limits, observed::add);
+        check(retained.equals(List.of("last", "é")), "The byte-limited window retained the wrong lines");
+        check(observed.equals(List.of("old", "x".repeat(256), "last", "é")),
+                "The line reader did not bound a long line or preserve UTF-8 and line edges");
+        System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}
