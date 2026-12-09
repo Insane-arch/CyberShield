@@ -209,8 +209,9 @@ public final class MpjGraphExecution {
             Consumer<String> onOutput) throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
         var environment = configuration.environment();
-        if (!Files.isRegularFile(environment.classes().resolve("mpi/cybershieldmpi/GraphSimulation.class"))) {
-            throw new IOException("Run the MPJ build to compile GraphSimulation.");
+        if (!Files.isRegularFile(environment.classes().resolve("mpi/cybershieldmpi/GraphSimulation.class"))
+                || !Files.isRegularFile(environment.classes().resolve("cybershield/MpjGraphResult.class"))) {
+            throw new IOException("Run the MPJ build to compile GraphSimulation and MpjGraphResult.");
         }
         var arguments = new ArrayList<>(List.of(Integer.toString(configuration.computers()),
                 Integer.toString(configuration.steps()), Integer.toString(configuration.scenario()),

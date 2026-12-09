@@ -60,6 +60,7 @@ public final class MpjGraphExecutionChecks {
         verifyCheckpointAdapter(config);
         verifyRankProgress(environment);
         verifyRankEventValidation(environment);
+        verifyStandaloneGraphClasses(environment);
         var essentialsOnly = new MpjGraphExecution.Configuration(environment, 3, 8, 7, 2,
                 MpjGraphResult.Exchange.BLOCKING, false, true, Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
         var compact = MpjGraphExecution.run(essentialsOnly, line -> {});
@@ -67,6 +68,32 @@ public final class MpjGraphExecutionChecks {
                 && compact.outputStats().droppedLines() > 0 && compact.output().stream().allMatch(MpjGraphResult::requiredOutput),
                 "Low retention evicted a required graph result");
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyStandaloneGraphClasses(MpjBatchExecution.Environment original) throws Exception {
+        Path classes = Files.createTempDirectory(original.classes().getParent(), "graph-only-classes-");
+        try (var paths = Files.walk(original.classes())) {
+            for (Path file : paths.filter(Files::isRegularFile).toList()) {
+                String name = file.getFileName().toString();
+                if (name.endsWith(".class") && !name.startsWith("BatchSimulation") && !name.startsWith("MpjBatchResult")) {
+                    Path target = classes.resolve(original.classes().relativize(file));
+                    Files.createDirectories(target.getParent());
+                    Files.copy(file, target);
+                }
+            }
+        }
+        var environment = new MpjBatchExecution.Environment(original.mpjHome(), classes);
+        var graph = new MpjGraphExecution.Configuration(environment, 3, 5, 3, 0,
+                MpjGraphResult.Exchange.BLOCKING, false, Duration.ofSeconds(30));
+        check(MpjGraphExecution.run(graph, line -> {}).result().compromised() == 4,
+                "Graph adapter depended on omitted batch entry points");
+        var batch = new MpjBatchExecution.Configuration(environment, 3, 5, 3, 1, false, Duration.ofSeconds(30));
+        try {
+            MpjBatchExecution.run(batch, line -> {});
+            throw new AssertionError("Batch adapter did not validate its own files");
+        } catch (IOException expected) {
+            check(expected.getMessage().contains("BatchSimulation"), "Wrong batch deployment diagnostic");
+        }
     }
 
     private static void verifyProtocolVersions(List<String> lines) {

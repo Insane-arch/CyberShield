@@ -19,8 +19,7 @@ public final class MpjBatchExecution {
                     || !Files.isRegularFile(mpjHome.resolve("lib/mpj.jar"))) {
                 throw new IllegalArgumentException("MPJ_HOME must contain lib/starter.jar and lib/mpj.jar.");
             }
-            if (!Files.isRegularFile(classes.resolve("mpi/cybershieldmpi/BatchSimulation.class"))
-                    || !Files.isRegularFile(classes.resolve("cybershield/MpjBatchResult.class"))) {
+            if (!Files.isDirectory(classes)) {
                 throw new IllegalArgumentException("Select the compiled class directory from scripts/build-mpj.ps1.");
             }
         }
@@ -67,6 +66,11 @@ public final class MpjBatchExecution {
     public static Run run(Configuration configuration, Consumer<String> onOutput)
             throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
+        Path classes = configuration.environment().classes();
+        if (!Files.isRegularFile(classes.resolve("mpi/cybershieldmpi/BatchSimulation.class"))
+                || !Files.isRegularFile(classes.resolve("cybershield/MpjBatchResult.class"))) {
+            throw new IOException("Run the MPJ build to compile BatchSimulation and MpjBatchResult.");
+        }
         var arguments = new ArrayList<>(List.of(Integer.toString(configuration.computers()),
                 Integer.toString(configuration.steps()), Integer.toString(configuration.tasks()), "--structured"));
         if (configuration.roundRobin()) {
