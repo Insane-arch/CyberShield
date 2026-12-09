@@ -13,6 +13,9 @@ final class GraphSparseExchange {
     private final int[][] receiving;
     private final Request[] requests;
     private final boolean compact;
+    private int[][] previousOutgoing;
+    private int[][] previousIncoming;
+    private int previousDeltaStep;
 
     GraphSparseExchange(GraphCommunicationPlan plan, int rank) {
         this(plan, rank, false);
@@ -67,6 +70,70 @@ final class GraphSparseExchange {
             }
             apply(step, state, peers.get(index).receiveVertices(), receiving[index]);
         }
+    }
+
+    void changedOnly(int step, int[] state) throws MPIException {
+        if (compact || step < 1 || step != previousDeltaStep + 1) {
+            throw new IllegalArgumentException("Delta exchange requires consecutive steps and word buffers.");
+        }
+        int count = peers.size();
+        boolean initial = previousDeltaStep == 0;
+        if (initial) {
+            previousOutgoing = new int[count][];
+            previousIncoming = new int[count][];
+        }
+        for (int index = 0; index < count; index++) {
+            var peer = peers.get(index);
+            if (initial) {
+                previousOutgoing[index] = new int[peer.sendVertices().size()];
+                previousIncoming[index] = new int[peer.receiveVertices().size()];
+            }
+            requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
+                    MPI.INT, peer.rank(), TAG);
+        }
+        for (int index = 0; index < count; index++) {
+            var peer = peers.get(index);
+            int[] packet = sending[index];
+            packet[0] = step;
+            int words = 1;
+            for (int position = 0; position < peer.sendVertices().size(); position++) {
+                int value = state[peer.sendVertices().get(position)];
+                if (value != 0 && value != 1) {
+                    throw new IllegalStateException("Sparse boundary state must be binary.");
+                }
+                if (initial || previousOutgoing[index][position] != value) {
+                    packet[words++] = (position << 1) | value;
+                    previousOutgoing[index][position] = value;
+                }
+            }
+            requests[count + index] = MPI.COMM_WORLD.Isend(packet, 0, words, MPI.INT, peer.rank(), TAG);
+        }
+        if (count != 0) {
+            var statuses = Request.Waitall(requests);
+            java.lang.ref.Reference.reachabilityFence(sending);
+            for (int index = 0; index < count; index++) {
+                var peer = peers.get(index);
+                int words = statuses[index].Get_count(MPI.INT);
+                int[] packet = receiving[index];
+                int[] incoming = previousIncoming[index];
+                if (words < 1 || words > packet.length || packet[0] != step || (initial && words != packet.length)) {
+                    throw new IllegalStateException("Invalid sparse delta message header.");
+                }
+                int lastPosition = -1;
+                for (int word = 1; word < words; word++) {
+                    int position = packet[word] >>> 1;
+                    if (position <= lastPosition || position >= incoming.length) {
+                        throw new IllegalStateException("Invalid sparse delta vertex order.");
+                    }
+                    incoming[position] = packet[word] & 1;
+                    lastPosition = position;
+                }
+                for (int position = 0; position < incoming.length; position++) {
+                    state[peer.receiveVertices().get(position)] = incoming[position];
+                }
+            }
+        }
+        previousDeltaStep = step;
     }
 
     private int packetWords(int vertices) {

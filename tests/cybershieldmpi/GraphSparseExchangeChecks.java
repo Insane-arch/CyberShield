@@ -13,12 +13,33 @@ public final class GraphSparseExchangeChecks {
                 var partition = GraphPartition.roundRobin(topology, ranks);
                 verify(partition, rank, false);
                 verify(partition, rank, true);
+                verifyDelta(partition, rank);
             }
             if (rank == 0) {
                 System.out.println("SPARSE MPI PASS");
             }
         } finally {
             MPI.Finalize();
+        }
+    }
+
+    private static void verifyDelta(GraphPartition partition, int rank) throws Exception {
+        var plan = new GraphCommunicationPlan(partition);
+        var exchange = new GraphSparseExchange(plan, rank);
+        for (int step = 1; step <= 6; step++) {
+            int[] state = new int[partition.vertexCount()];
+            java.util.Arrays.fill(state, -1);
+            for (int vertex : partition.vertices(rank)) {
+                state[vertex] = vertex % 3 < step / 2 ? 1 : 0;
+            }
+            exchange.changedOnly(step, state);
+            for (var peer : plan.peers(rank)) {
+                for (int vertex : peer.receiveVertices()) {
+                    if (state[vertex] != (vertex % 3 < step / 2 ? 1 : 0)) {
+                        throw new AssertionError("Incorrect delta state at step " + step + " for vertex " + vertex);
+                    }
+                }
+            }
         }
     }
 
