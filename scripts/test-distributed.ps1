@@ -85,6 +85,12 @@ try {
         Invoke-Verification "BoundaryExchangeChecks" {
             & $java -cp $mpjClasspath cybershieldmpi.BoundaryExchangeChecks
         }
+        Invoke-Verification "GraphTopologyChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphTopologyChecks }
+        Invoke-Verification "GraphPartitionChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphPartitionChecks }
+        Invoke-Verification "GraphReferenceChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphReferenceChecks }
+        Invoke-Verification "GraphPartitionStateChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphPartitionStateChecks }
+        Invoke-Verification "GraphExecutionConfigChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphExecutionConfigChecks }
+        Invoke-Verification "GraphMpiEngineChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphMpiEngineChecks }
     }
 
     $verified = $true
