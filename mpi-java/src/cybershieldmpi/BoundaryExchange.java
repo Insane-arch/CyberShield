@@ -79,10 +79,7 @@ final class BoundaryExchange {
         int left = 0;
         int right = 0;
         for (int index = 0; index < edges.size(); index++) {
-            int flag = receiving[index][1];
-            if (receiving[index][0] != step || (flag != 0 && flag != 1)) {
-                throw new IllegalStateException("Invalid boundary state for graph step " + step);
-            }
+            int flag = validateBoundaryState(step, receiving[index][0], receiving[index][1]);
             if (isLeft(edges.get(index))) {
                 left = flag;
             } else {
@@ -93,6 +90,16 @@ final class BoundaryExchange {
         boolean changed = state.finishStep(left, right);
         computationNanos += System.nanoTime() - started;
         return changed;
+    }
+
+    static int validateBoundaryState(int step, int receivedStep, int active) {
+        if (receivedStep != step) {
+            throw new IllegalStateException("Invalid boundary step: expected " + step + ", received " + receivedStep + ".");
+        }
+        if (active != 0 && active != 1) {
+            throw new IllegalStateException("Invalid boundary state at step " + step + ": " + active + ".");
+        }
+        return active;
     }
 
     private void prepareInterior(PartitionState state) {

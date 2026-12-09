@@ -78,6 +78,9 @@ try {
         Invoke-Verification "GraphStepFaultChecks" {
             & $java -cp $mpjClasspath cybershieldmpi.GraphStepFaultChecks $testClasses $core
         }
+        Invoke-Verification "BoundaryExchangeChecks" {
+            & $java -cp $mpjClasspath cybershieldmpi.BoundaryExchangeChecks
+        }
     }
 
     $verified = $true
