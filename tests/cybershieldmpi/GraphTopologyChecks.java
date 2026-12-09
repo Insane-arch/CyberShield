@@ -108,8 +108,8 @@ public final class GraphTopologyChecks {
                 GraphTopology.tree(2, 4, 31), GraphTopology.random(31, 0.2, 44),
                 GraphTopology.clustered(3, 10, 0.3, 3, 44));
         for (GraphTopology topology : topologies) {
-            var first = new java.util.HashSet<String>();
-            var second = new java.util.HashSet<String>();
+            var first = new java.util.ArrayList<String>();
+            var second = new java.util.ArrayList<String>();
             for (int index = 0; index < topology.edges().size(); index++) {
                 var edge = topology.edges().get(index);
                 first.add(edge.id() + "\t" + edge.sourceNodeId() + "\t" + edge.targetNodeId());
