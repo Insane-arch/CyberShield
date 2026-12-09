@@ -173,3 +173,20 @@ Assert-MpjRun -Name "Verify local MPI bandwidth payloads and statistics" `
     -LauncherArguments "-Program MpiMicrobenchmark -Ranks 2 -ProgramArguments @('BANDWIDTH','4096','1','3')" `
     -ShouldSucceed $true -ExpectedOutput @("MPI MICROBENCH PASS: operation=BANDWIDTH ranks=2 words=4096 warmups=1 trials=3",
         "MPI MICROBENCH STATS:")
+
+foreach ($mode in @("COLLECTIVE", "COMPACT", "DELTA")) {
+    Assert-MpjRun -Name "Verify scheduled isolation and protection with $mode" `
+        -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('ring','9','4','$mode','--isolate-at=2:1','--protect-at=2:7','--verify-steps','--step-stats','--containment')" `
+        -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH STEP: step=2 compromised=3 isolated=1 protected=1",
+            "ARBITRARY GRAPH CONTAINMENT: baseline=9 defended=3 prevented=6 propagation_reduction=0.750000",
+            "ARBITRARY GRAPH PASS: vertices=9 steps=4 exchange=$mode compromised=3 ranks=5")
+}
+foreach ($mode in @("BLOCKING", "NONBLOCKING")) {
+    Assert-MpjRun -Name "Verify repeatable seeded containment with $mode" `
+        -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('ring','31','4','$mode','--scenario-seed=435','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH SCENARIO: seed=435 seeds=[14, 22, 29] isolated=[4, 6, 13, 17, 18] protected=[2, 3, 19, 26, 30]",
+            "ARBITRARY GRAPH PASS: vertices=31 steps=4 exchange=$mode compromised=12 ranks=5")
+}
+Assert-MpjRun -Name "Verify scheduled reference without per-step collection" `
+    -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('ring','9','4','DELTA','--protect-at=2:2,2:7')" `
+    -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH PASS: vertices=9 steps=4 exchange=DELTA compromised=3 ranks=5")
