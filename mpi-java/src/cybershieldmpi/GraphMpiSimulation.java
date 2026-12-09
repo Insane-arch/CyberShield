@@ -92,8 +92,9 @@ public final class GraphMpiSimulation {
         for (int step = 1; step <= options.steps(); step++) {
             switch (options.exchange()) {
                 case COLLECTIVE -> {
+                    long callStart = profile == null ? 0 : System.nanoTime();
                     collect(local, global);
-                    if (profile != null) profile.record(GraphOperationProfile.Operation.ALLREDUCE);
+                    if (profile != null) profile.record(GraphOperationProfile.Operation.ALLREDUCE, callStart);
                 }
                 case BLOCKING -> exchange.blocking(step, local);
                 case NONBLOCKING, COMPACT -> exchange.nonblocking(step, local);
@@ -114,10 +115,13 @@ public final class GraphMpiSimulation {
         MPI.COMM_WORLD.Reduce(elapsed, 0, maximumElapsed, 0, 1, MPI.LONG, MPI.MAX, 0);
         MPI.COMM_WORLD.Reduce(localWords, 0, totalWords, 0, 1, MPI.LONG, MPI.SUM, 0);
         long[] applicationCalls = null;
+        long[] applicationTimes = null;
         if (profile != null) {
             long[] counts = profile.counts();
             applicationCalls = new long[counts.length];
+            applicationTimes = new long[counts.length];
             MPI.COMM_WORLD.Reduce(counts, 0, applicationCalls, 0, counts.length, MPI.LONG, MPI.SUM, 0);
+            MPI.COMM_WORLD.Reduce(profile.nanos(), 0, applicationTimes, 0, counts.length, MPI.LONG, MPI.SUM, 0);
         }
         collect(local, global);
         if (!options.verifySteps()) {
@@ -133,6 +137,7 @@ public final class GraphMpiSimulation {
             if (options.profile()) {
                 System.out.println(GraphCommunicationMeasurements.localMulticore(totalWords[0]).report());
                 System.out.println(GraphOperationProfile.report(applicationCalls));
+                System.out.println(GraphOperationProfile.reportTimes(applicationTimes));
             }
         }
     }

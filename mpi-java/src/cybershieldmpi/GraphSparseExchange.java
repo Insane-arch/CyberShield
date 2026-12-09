@@ -45,9 +45,10 @@ final class GraphSparseExchange {
         for (int index = 0; index < peers.size(); index++) {
             var peer = peers.get(index);
             pack(step, state, peer.sendVertices(), sending[index]);
+            long callStart = startCall();
             var status = MPI.COMM_WORLD.Sendrecv(sending[index], 0, sending[index].length, MPI.INT, peer.rank(), TAG,
                     receiving[index], 0, receiving[index].length, MPI.INT, peer.rank(), TAG);
-            record(GraphOperationProfile.Operation.SENDRECV);
+            record(GraphOperationProfile.Operation.SENDRECV, callStart);
             sentWords += sending[index].length;
             if (status.Get_count(MPI.INT) != receiving[index].length) {
                 throw new IllegalStateException("Sparse boundary message length mismatch.");
@@ -64,18 +65,21 @@ final class GraphSparseExchange {
         for (int index = 0; index < count; index++) {
             var peer = peers.get(index);
             pack(step, state, peer.sendVertices(), sending[index]);
+            long callStart = startCall();
             requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
                     MPI.INT, peer.rank(), TAG);
-            record(GraphOperationProfile.Operation.IRECV);
+            record(GraphOperationProfile.Operation.IRECV, callStart);
         }
         for (int index = 0; index < count; index++) {
+            long callStart = startCall();
             requests[count + index] = MPI.COMM_WORLD.Isend(sending[index], 0, sending[index].length,
                     MPI.INT, peers.get(index).rank(), TAG);
-            record(GraphOperationProfile.Operation.ISEND);
+            record(GraphOperationProfile.Operation.ISEND, callStart);
             sentWords += sending[index].length;
         }
+        long callStart = startCall();
         var statuses = Request.Waitall(requests);
-        record(GraphOperationProfile.Operation.WAITALL);
+        record(GraphOperationProfile.Operation.WAITALL, callStart);
         java.lang.ref.Reference.reachabilityFence(sending);
         for (int index = 0; index < count; index++) {
             if (statuses[index].Get_count(MPI.INT) != receiving[index].length) {
@@ -101,9 +105,10 @@ final class GraphSparseExchange {
                 previousOutgoing[index] = new int[peer.sendVertices().size()];
                 previousIncoming[index] = new int[peer.receiveVertices().size()];
             }
+            long callStart = startCall();
             requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
                     MPI.INT, peer.rank(), TAG);
-            record(GraphOperationProfile.Operation.IRECV);
+            record(GraphOperationProfile.Operation.IRECV, callStart);
         }
         for (int index = 0; index < count; index++) {
             var peer = peers.get(index);
@@ -120,13 +125,15 @@ final class GraphSparseExchange {
                     previousOutgoing[index][position] = value;
                 }
             }
+            long callStart = startCall();
             requests[count + index] = MPI.COMM_WORLD.Isend(packet, 0, words, MPI.INT, peer.rank(), TAG);
-            record(GraphOperationProfile.Operation.ISEND);
+            record(GraphOperationProfile.Operation.ISEND, callStart);
             sentWords += words;
         }
         if (count != 0) {
+            long callStart = startCall();
             var statuses = Request.Waitall(requests);
-            record(GraphOperationProfile.Operation.WAITALL);
+            record(GraphOperationProfile.Operation.WAITALL, callStart);
             java.lang.ref.Reference.reachabilityFence(sending);
             for (int index = 0; index < count; index++) {
                 var peer = peers.get(index);
@@ -157,9 +164,13 @@ final class GraphSparseExchange {
         return sentWords;
     }
 
-    private void record(GraphOperationProfile.Operation operation) {
+    private long startCall() {
+        return profile == null ? 0 : System.nanoTime();
+    }
+
+    private void record(GraphOperationProfile.Operation operation, long callStart) {
         if (profile != null) {
-            profile.record(operation);
+            profile.record(operation, callStart);
         }
     }
 
