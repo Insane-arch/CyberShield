@@ -1348,3 +1348,317 @@ The December 9 plan was completed as 90 local commits, with a targeted check for
 | S30 | 712–721 | Distributed execution observability |
 | S31 | 722–731 | Performance analysis and experiment provenance |
 | S32 | 732–741 | Extended verification and stabilization |
+
+## Plan 4 scope index
+
+| Units | Scope |
+| --- | --- |
+| 742–751 | Immutable arbitrary graph topologies |
+| 752–761 | Graph partitioning |
+| 762–771 | Arbitrary graph MPI execution |
+| 772–781 | Sparse communication |
+| 782–791 | Durable task deduplication |
+| 792–801 | Runtime profiling |
+| 802–811 | Microbenchmarks |
+| 812–821 | Synthetic containment |
+| 822–831 | Measured optimization |
+| 832–841 | Regression and handover |
+
+### S33 — Advanced Network Topologies
+
+**Engineering units: 742–751**
+
+**Priority: Critical**
+
+Extend the existing chain-based distributed graph simulation with arbitrary synthetic graph support.
+
+Inspect existing shared topology implementations first. Reuse compatible functionality rather than duplicating Hamza's work.
+
+- 742: Implement an immutable arbitrary graph topology representation with validated node and edge identities.
+- 743: Implement efficient sparse adjacency storage suitable for distributed graph processing.
+- 744: Implement ring topology generation and connectivity verification.
+- 745: Implement star topology generation and hub connectivity verification.
+- 746: Implement configurable two-dimensional grid topology generation.
+- 747: Implement bounded tree topology generation.
+- 748: Implement seeded random synthetic graph generation with reproducible results.
+- 749: Implement clustered graph generation with configurable inter-cluster connectivity.
+- 750: Implement validated graph topology import and export with bounded input sizes.
+- 751: Implement comprehensive topology validation and deterministic generation regression tests.
+
+**Acceptance criteria:**
+
+- Graph generation is reproducible.
+- Invalid nodes, edges and configurations are rejected.
+- Existing chain behavior remains unchanged.
+- Topologies support an independent sequential simulation reference.
+- No real network discovery or scanning is involved.
+
+---
+
+### S34 — Advanced Graph Partitioning Algorithms
+
+**Engineering units: 752–761**
+
+**Priority: High**
+
+- 752: Implement a reusable arbitrary graph partition ownership model.
+- 753: Implement balanced contiguous vertex partitioning for general graphs.
+- 754: Implement round-robin vertex partitioning.
+- 755: Implement breadth-first locality-aware graph partitioning.
+- 756: Implement degree-aware partition allocation.
+- 757: Implement a deterministic greedy edge-cut reduction strategy.
+- 758: Implement partition boundary and neighboring-rank discovery for arbitrary topologies.
+- 759: Implement partition quality metrics covering vertex imbalance, edge imbalance and cross-partition edges.
+- 760: Implement a partition strategy comparison tool using equivalent synthetic graphs.
+- 761: Add generated partition invariant tests and document supported partition strategies.
+
+**Acceptance criteria:**
+
+- Every vertex has exactly one owner.
+- All original graph edges remain represented.
+- Partition results are deterministic.
+- Cross-partition edges are identified correctly.
+- Partition quality comparisons use equivalent workloads.
+- Performance claims use actual measurements.
+
+---
+
+### S35 — Arbitrary Graph MPI Simulation
+
+**Engineering units: 762–771**
+
+**Priority: Critical**
+
+- 762: Implement an independent sequential arbitrary graph simulation reference.
+- 763: Implement partition-local simulation state for arbitrary vertex ownership.
+- 764: Implement arbitrary graph configuration distribution across MPI ranks.
+- 765: Implement cross-partition infection-state communication planning.
+- 766: Implement synchronous collective-based arbitrary graph simulation.
+- 767: Implement global state reconstruction and compromised-node aggregation.
+- 768: Implement arbitrary graph isolation and protection semantics.
+- 769: Implement arbitrary graph convergence detection.
+- 770: Implement per-step sequential versus distributed state verification.
+- 771: Expose arbitrary graph execution through a compatible CLI and add live local MPI regression tests.
+
+**Acceptance criteria:**
+
+- Sequential and distributed results match node by node.
+- Intermediate simulation states match when verification is enabled.
+- Ring, star, grid, tree and other supported topologies operate correctly.
+- Idle and uneven ranks remain supported.
+- Original chain simulation and independent MPI execution remain operational.
+
+Do not modify existing chain semantics to simplify arbitrary graph implementation.
+
+---
+
+### S36 — Distributed Communication Optimization
+
+**Engineering units: 772–781**
+
+**Priority: High**
+
+- 772: Implement sparse communication plans containing only relevant neighboring ranks.
+- 773: Implement aggregated boundary payloads for multiple vertices sharing the same destination rank.
+- 774: Implement deadlock-safe blocking sparse boundary exchange.
+- 775: Implement non-blocking sparse boundary exchange with correct request completion.
+- 776: Implement reusable boundary communication buffers.
+- 777: Implement optional compact boundary state encoding.
+- 778: Implement change-only boundary updates with a verified initial synchronization.
+- 779: Implement communication strategy selection through a validated execution configuration.
+- 780: Add equivalence tests comparing full-state, sparse and change-only exchanges.
+- 781: Benchmark communication strategies using equivalent verified workloads and preserve measured results.
+
+**Acceptance criteria:**
+
+- Optimized communication must preserve simulation correctness.
+- Missing, duplicated or incorrectly ordered boundary updates are detected.
+- Non-blocking buffers remain valid until requests complete.
+- Logical payload reductions are measured accurately.
+- No unsupported claim of actual runtime overlap is made.
+
+---
+
+### S37 — Durable Distributed Task Deduplication
+
+**Engineering units: 782–791**
+
+**Priority: High**
+
+Extend existing retry and checkpoint functionality with optional worker-side durable result tracking.
+
+- 782: Implement a stable distributed task identity containing execution identity and workload fingerprint.
+- 783: Implement an opt-in protocol capability for durable task identities while preserving legacy compatibility.
+- 784: Implement validated worker-side completed-task result storage.
+- 785: Implement duplicate task detection against previously persisted results.
+- 786: Implement cached response retrieval for safely repeated identical tasks.
+- 787: Implement rejection of reused task identities containing contradictory workload information.
+- 788: Implement durable result journal publication and restart recovery.
+- 789: Implement configurable storage limits and safe retention policies.
+- 790: Add live worker restart, lost-response and duplicate-request regression tests.
+- 791: Verify scheduler compatibility, measure avoided recomputation and document deduplication guarantees.
+
+**Acceptance criteria:**
+
+- Previously persisted identical tasks can return verified results without recomputation.
+- Conflicting task identities are rejected.
+- Existing protocol modes continue to work.
+- Storage growth remains bounded.
+- Corrupted records cannot produce accepted results.
+- Crash windows and retention limits are documented.
+
+Do not claim exactly-once execution unless every necessary guarantee is genuinely implemented and verified.
+
+---
+
+### S38 — MPI Runtime Profiling and Instrumentation
+
+**Engineering units: 792–801**
+
+**Priority: Medium-High**
+
+Address original partial milestones 516, 594 and 595 where supported.
+
+- 792: Inspect the installed MPJ runtime and identify genuinely available profiling and instrumentation capabilities.
+- 793: Implement a runtime capability report distinguishing supported and unsupported measurements.
+- 794: Implement an optional instrumentation interface separating application-level counters from runtime transport observations.
+- 795: Implement measured MPI operation invocation accounting.
+- 796: Implement per-operation timing summaries for supported communication primitives.
+- 797: Investigate and implement internal collective message measurement if an appropriate runtime interface exists.
+- 798: Investigate and implement actual runtime transport byte measurement if supported.
+- 799: Implement controlled experiments examining communication progress during computation.
+- 800: Verify profiler compatibility, measurement integrity and instrumentation overhead.
+- 801: Update the original audit statuses based on actual runtime evidence and document unsupported measurements.
+
+**Acceptance criteria:**
+
+- Runtime measurements are never fabricated.
+- Logical payload bytes remain distinct from measured transport traffic.
+- Application calls remain distinct from internal MPI messages.
+- Non-blocking communication is not automatically described as actual communication/computation overlap.
+
+If the installed MPJ runtime does not expose a required metric, record the limitation and continue. Do not manufacture an implementation or commit merely to mark a unit completed.
+
+Do not replace the working MPI runtime solely to force these milestones to completion.
+
+---
+
+### S39 — Distributed Communication Microbenchmarks
+
+**Engineering units: 802–811**
+
+**Priority: Medium**
+
+- 802: Implement a configurable local MPI communication benchmark harness.
+- 803: Implement point-to-point round-trip latency experiments.
+- 804: Implement message-size bandwidth experiments.
+- 805: Implement collective broadcast performance experiments.
+- 806: Implement scatter and gather performance experiments.
+- 807: Implement reduction and all-reduction performance experiments.
+- 808: Implement barrier synchronization overhead experiments.
+- 809: Implement blocking versus non-blocking communication comparisons.
+- 810: Implement latency distribution and effective bandwidth calculations with formula validation.
+- 811: Execute bounded local microbenchmarks, export raw results and document actual findings.
+
+**Acceptance criteria:**
+
+- Every benchmark verifies transferred data.
+- Warmups and measured trials are separated.
+- Message sizes and rank counts are recorded.
+- Latency and throughput calculations are correct.
+- Local multicore results are not presented as physical network performance.
+- Historical benchmark files remain unchanged.
+
+Avoid excessive benchmark durations.
+
+---
+
+### S40 — Advanced Containment Scenarios
+
+**Engineering units: 812–821**
+
+**Priority: Medium**
+
+Introduce additional synthetic containment experiments without changing existing defaults.
+
+- 812: Implement configurable multiple initial compromised nodes.
+- 813: Implement multiple protected-node configurations.
+- 814: Implement multiple isolated-node configurations.
+- 815: Implement deterministic scheduled node isolation during simulation.
+- 816: Implement deterministic scheduled protection activation.
+- 817: Implement reproducible seeded scenario configuration generation.
+- 818: Implement per-step compromised, protected and isolated node statistics.
+- 819: Implement containment effectiveness and simulated propagation reduction metrics.
+- 820: Implement sequential versus MPI verification for the new scenario configurations.
+- 821: Add reproducible scenario comparison experiments and technical usage documentation.
+
+**Acceptance criteria:**
+
+- All containment actions affect only simulated graph state.
+- Existing single-node scenarios remain backward compatible.
+- Scheduled actions follow explicitly documented step semantics.
+- Sequential and distributed outcomes match.
+- Seeded scenarios are reproducible.
+
+Do not introduce actual malware execution, exploitation or host manipulation.
+
+---
+
+### S41 — Distributed Performance Optimization
+
+**Engineering units: 822–831**
+
+**Priority: Medium**
+
+Use actual profiling evidence to identify bottlenecks.
+
+- 822: Profile arbitrary graph execution and identify measurable allocation and computation overhead.
+- 823: Implement reusable simulation state storage where profiling justifies it.
+- 824: Implement efficient sparse frontier-based propagation preserving step semantics.
+- 825: Implement optional active-vertex processing for suitable sparse workloads.
+- 826: Implement compact local vertex state storage where correctness and performance justify it.
+- 827: Reduce avoidable global-state reconstruction outside required verification or checkpoint boundaries.
+- 828: Implement communication-aware partition strategy recommendations using measured or explicitly estimated costs.
+- 829: Implement controlled comparison of optimized and baseline graph execution.
+- 830: Add allocation, correctness and performance regression coverage for implemented optimizations.
+- 831: Record verified optimization results, limitations and workloads where the original implementation performs better.
+
+**Acceptance criteria:**
+
+- Every optimization preserves sequential correctness.
+- Benchmark comparisons use equivalent workloads and measurement boundaries.
+- Slower implementations are reported honestly.
+- Unsupported or ineffective optimizations are not presented as successful improvements.
+
+Do not introduce unnecessary complexity solely to increase commit counts.
+
+---
+
+### S42 — Advanced Verification and Stabilization
+
+**Engineering units: 832–841**
+
+**Priority: Mandatory before handover**
+
+- 832: Add cross-topology sequential versus MPI differential regression verification.
+- 833: Add partition strategy correctness and deterministic partition quality tests.
+- 834: Add communication optimization compatibility and failure-path verification.
+- 835: Add durable worker deduplication and restart recovery integration verification.
+- 836: Verify arbitrary graph checkpoint compatibility where supported and explicitly document unsupported configurations.
+- 837: Verify runtime profiling outputs, communication benchmark calculations and historical result preservation.
+- 838: Execute the complete isolated Java, TCP and MPI regression suite.
+- 839: Verify compatibility against Hamza's latest available read-only application snapshot.
+- 840: Reconcile all fourth-plan milestones, original partial audit findings and actual commit mappings.
+- 841: Update the technical engineering handover and record the final verified local repository checkpoint.
+
+**Acceptance criteria:**
+
+- Existing distributed functionality remains operational.
+- New graph execution modes are verified.
+- Supported optimizations produce correct results.
+- Existing checkpoints and archives remain usable.
+- No historical benchmark evidence is overwritten.
+- No unauthorized branch changes occur.
+- All remaining limitations are accurately documented.
+
+---
