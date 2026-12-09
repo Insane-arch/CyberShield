@@ -24,8 +24,17 @@ public final class GraphExecutionConfigChecks {
                 && plan.peers(0).stream().allMatch(peer -> peer.sendVertices().stream()
                         .allMatch(vertex -> partition.ownerOf(vertex) == 0))
                 && plan.crossPartitionEdgeCount() == partition.crossPartitionEdges().size()
-                && plan.totalSendVertexReferences() == plan.crossPartitionEdgeCount() * 2L,
+                && plan.totalSendVertexReferences() <= plan.crossPartitionEdgeCount() * 2L,
                 "Arbitrary graph communication plan omitted a cross-partition boundary");
+        var star = GraphTopology.star(20);
+        var aggregate = new GraphCommunicationPlan(GraphPartition.contiguous(star, 2));
+        var first = aggregate.peers(0).getFirst();
+        var second = aggregate.peers(1).getFirst();
+        check(aggregate.crossPartitionEdgeCount() == 10 && aggregate.totalSendVertexReferences() == 11
+                && first.sendVertices().equals(java.util.List.of(0))
+                && first.receiveVertices().equals(second.sendVertices())
+                && second.receiveVertices().equals(first.sendVertices()),
+                "Peer aggregation did not deduplicate the hub or preserve reciprocal ordering");
         System.out.println("PASS: bounded graph configuration encoding and rank payload validation");
     }
     private static void rejects(Runnable action) {
