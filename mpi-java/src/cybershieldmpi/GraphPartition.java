@@ -35,6 +35,17 @@ public final class GraphPartition {
         return new GraphPartition(topology, ranks, owners);
     }
 
+    public static GraphPartition roundRobin(GraphTopology topology, int ranks) {
+        if (topology == null || topology.nodes().isEmpty() || ranks < 1 || ranks > 1024) {
+            throw new IllegalArgumentException("Partitioning requires a nonempty topology and 1 to 1024 ranks.");
+        }
+        int[] owners = new int[topology.nodes().size()];
+        for (int vertex = 0; vertex < owners.length; vertex++) {
+            owners[vertex] = vertex % ranks;
+        }
+        return new GraphPartition(topology, ranks, owners);
+    }
+
     public int ranks() { return ranks; }
     public int vertexCount() { return owners.length; }
     public int ownerOf(int vertex) { return owners[java.util.Objects.checkIndex(vertex, owners.length)]; }

@@ -12,6 +12,10 @@ public final class GraphPartitionChecks {
                 "Contiguous partition does not balance successive vertices");
         check(Arrays.equals(GraphPartition.contiguous(graph, 5).owners(), contiguous.owners()),
                 "Contiguous partition changed across runs");
+        var roundRobin = GraphPartition.roundRobin(graph, 5);
+        check(Arrays.equals(roundRobin.owners(), new int[] {0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1})
+                && Arrays.equals(GraphPartition.roundRobin(graph, 5).owners(), roundRobin.owners()),
+                "Round-robin partition is incorrect or nondeterministic");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
