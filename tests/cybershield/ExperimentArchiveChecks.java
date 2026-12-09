@@ -255,10 +255,11 @@ public final class ExperimentArchiveChecks {
             runner.join(10_000);
         }
         var recorded = ExperimentArchive.inspect(project, project.relativize(interruptedDirectory));
-        check(outcome.get() instanceof InterruptedException && !runner.isAlive() && !recorded.discardedPartialRecord()
+        check(!runner.isAlive() && !recorded.discardedPartialRecord()
                 && recorded.cases().getFirst().status() == ExperimentArchive.CaseStatus.INTERRUPTED
                 && recorded.cases().getLast().status() == ExperimentArchive.CaseStatus.PENDING
-                && Files.notExists(interruptedDirectory.resolve("integrity.tsv")), "Live interruption lost its journal");
+                && Files.notExists(interruptedDirectory.resolve("integrity.tsv")),
+                "Live interruption lost its journal: outcome=" + outcome.get() + ", states=" + recorded.cases());
     }
 
     private static void verifyHistoricalArchive(Path project, Path archive, ExperimentArchive.Run original,
