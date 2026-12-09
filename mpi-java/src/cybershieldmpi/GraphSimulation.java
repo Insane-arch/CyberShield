@@ -4,6 +4,8 @@ import cybershield.DistributedBatch;
 import cybershield.GraphCheckpoint;
 import cybershield.MpjGraphResult;
 import cybershield.MpjGraphResult.Exchange;
+import cybershield.MpjRankEvent;
+import cybershield.MpjRankEvent.Phase;
 import cybershield.NetworkFactory;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +20,27 @@ import mpi.MPI;
 /** Executes one synthetic chain simulation across MPI ranks. */
 public final class GraphSimulation {
     private record Launch(int[] settings, Path checkpoint, Path resume) {
+    }
+
+    private static final class RankEvents {
+        private final int rank;
+        private final boolean enabled;
+        private int step;
+
+        RankEvents(int rank, boolean enabled) {
+            this.rank = rank;
+            this.enabled = enabled;
+        }
+
+        void atStep(int completedSteps) {
+            step = completedSteps;
+        }
+
+        void emit(Phase phase) {
+            if (enabled) {
+                System.out.println(new MpjRankEvent(rank, phase, step).protocolLine());
+            }
+        }
     }
 
     @FunctionalInterface
@@ -37,7 +60,7 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[10];
+            int[] settings = new int[11];
             Path checkpoint = null;
             Path resume = null;
             if (rank == 0) {
@@ -54,7 +77,15 @@ public final class GraphSimulation {
             if (settings[0] == 0) {
                 return;
             }
-            run(rank, ranks, settings, checkpoint, resume, hook);
+            var events = new RankEvents(rank, settings[10] == 1);
+            events.emit(Phase.STARTED);
+            try {
+                boolean stopped = run(rank, ranks, settings, checkpoint, resume, hook, events);
+                events.emit(stopped ? Phase.CHECKPOINTED : Phase.COMPLETED);
+            } catch (Exception | Error failure) {
+                events.emit(Phase.FAILED);
+                throw failure;
+            }
         } finally {
             MPI.Finalize();
         }
@@ -86,7 +117,7 @@ public final class GraphSimulation {
                 throw new IllegalArgumentException("Unknown or duplicate graph option: " + option);
             }
             switch (option) {
-                case "--converge", "--verify-steps", "--stop-after-checkpoint" -> { }
+                case "--converge", "--verify-steps", "--stop-after-checkpoint", "--rank-events" -> { }
                 case "--resume" -> {
                     if (index + 1 >= args.length) {
                         throw new IllegalArgumentException("Supply the directory containing the graph checkpoint.");
@@ -114,10 +145,11 @@ public final class GraphSimulation {
         }
         return new Launch(new int[] {1, computers, steps, scenario, strategy.ordinal(),
                 flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0,
-                interval, stop ? 1 : 0, resume == null ? 0 : 1}, checkpoint, resume);
+                interval, stop ? 1 : 0, resume == null ? 0 : 1, flags.contains("--rank-events") ? 1 : 0}, checkpoint, resume);
     }
 
-    private static void run(int rank, int ranks, int[] settings, Path checkpoint, Path resume, SnapshotHook hook)
+    private static boolean run(int rank, int ranks, int[] settings, Path checkpoint, Path resume, SnapshotHook hook,
+            RankEvents events)
             throws Exception {
         int computers = settings[1];
         int steps = settings[2];
@@ -140,6 +172,8 @@ public final class GraphSimulation {
         if (settings[9] == 1) {
             var restoration = collection.restore(rank, resume, workload, state);
             startingStep = restoration.completedSteps();
+            events.atStep(startingStep);
+            events.emit(Phase.RESTORED);
             converged = converge && restoration.converged();
             if (rank == 0) {
                 System.out.println(MpjGraphResult.CHECKPOINT_RESTORED_PREFIX + startingStep);
@@ -156,11 +190,12 @@ public final class GraphSimulation {
         if (interval > 0 && (startingStep == steps || converged)
                 && publishCheckpoint(rank, state, collection, workload, startingStep, converged,
                         checkpoint, stopAfterCheckpoint)) {
-            return;
+            return true;
         }
         for (int step = startingStep; step < steps && !converged; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
+            events.atStep(simulatedSteps);
             if (verifySteps) {
                 verifyStep(simulatedSteps, rank, graph, state, collection, reference, stepMismatch, hook);
             }
@@ -173,7 +208,7 @@ public final class GraphSimulation {
             if (interval > 0 && (simulatedSteps % interval == 0 || simulatedSteps == steps || converged)
                     && publishCheckpoint(rank, state, collection, workload, simulatedSteps, converged,
                             checkpoint, stopAfterCheckpoint)) {
-                return;
+                return true;
             }
             if (converged) {
                 break;
@@ -220,6 +255,7 @@ public final class GraphSimulation {
             result.ranks().forEach(row -> System.out.println(row.protocolLine()));
             System.out.println("GRAPH PASS: Distributed state matches the sequential chain.");
         }
+        return false;
     }
 
     private static boolean publishCheckpoint(int rank, PartitionState state, GraphStateCollection collection,

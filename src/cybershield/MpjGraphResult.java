@@ -122,7 +122,8 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
     static boolean requiredOutput(String line) {
         return line.startsWith(GRAPH + " ") || line.startsWith(RESUMED_GRAPH + " ") || line.startsWith(RANK + " ")
                 || line.equals(VERIFIED) || line.startsWith(STEP_VERIFICATION_PREFIX)
-                || line.startsWith(CHECKPOINT_RESTORED_PREFIX) || line.startsWith(CHECKPOINT_STOPPED_PREFIX);
+                || line.startsWith(CHECKPOINT_RESTORED_PREFIX) || line.startsWith(CHECKPOINT_STOPPED_PREFIX)
+                || MpjRankEvent.isEvent(line);
     }
 
     private static int integer(String field) {
