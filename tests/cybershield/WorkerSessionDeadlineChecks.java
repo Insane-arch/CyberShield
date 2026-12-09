@@ -1,5 +1,6 @@
 package cybershield;
 
+import java.io.DataOutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -13,26 +14,42 @@ import java.util.concurrent.TimeUnit;
 public final class WorkerSessionDeadlineChecks {
     public static void main(String[] args) throws Exception {
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
-        verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded");
-        verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded");
+        verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded", "EXPIRED");
+        verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
+        verifyInvalidSession(loopback);
         try (var worker = start(loopback, 4000, 1000, 2)) {
             verifyHealthySession(worker);
             Thread.sleep(1200);
             verifyHealthySession(worker);
-            check(worker.await(0).contains("Successful sessions : 2"),
-                    "A previous absolute deadline affected a new session");
+            String output = worker.await(0);
+            check(output.contains("Successful sessions : 2") && output.contains("CS_WORKER_SESSION_V1 2 COMPLETED 3")
+                    && output.contains("CS_WORKER_SESSIONS_V1 accepted=2 completed=2 denied=0 expired=0"),
+                    "Healthy sessions did not report consistent completion counts");
         }
         System.out.println("PASS: Absolute and idle deadlines, scoped socket closure and timer reset.");
     }
 
-    private static void verifyTimeout(InetAddress loopback, int idleMs, int sessionMs, String diagnostic)
+    private static void verifyTimeout(InetAddress loopback, int idleMs, int sessionMs, String diagnostic, String outcome)
             throws Exception {
         try (var worker = start(loopback, idleMs, sessionMs, 1); var client = new Socket()) {
             client.connect(worker.simulation(), 1000);
             client.setSoTimeout(3000);
             check(client.getInputStream().read() == -1, "Timed-out simulation socket stayed open");
             String output = worker.await(1);
-            check(output.contains(diagnostic), "Wrong worker timeout diagnostic:\n" + output);
+            check(output.contains(diagnostic) && output.contains("CS_WORKER_SESSION_V1 1 ACCEPTED 0")
+                    && output.contains("CS_WORKER_SESSION_V1 1 " + outcome + " 0"),
+                    "Wrong worker timeout diagnostic:\n" + output);
+        }
+    }
+
+    private static void verifyInvalidSession(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 4000, 1000, 1); var client = new Socket()) {
+            client.connect(worker.simulation(), 1000);
+            var output = new DataOutputStream(client.getOutputStream());
+            output.writeInt(0);
+            output.flush();
+            check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
+                    "Worker did not classify a rejected task count as invalid");
         }
     }
 

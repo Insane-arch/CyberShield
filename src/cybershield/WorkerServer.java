@@ -10,7 +10,10 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,6 +35,29 @@ public class WorkerServer {
 
     private static final int DEFAULT_MAX_SESSIONS = 1;
     private static final int CONNECTION_BACKLOG = 16;
+
+    private enum SessionOutcome { ACCEPTED, COMPLETED, DENIED, EXPIRED, IDLE_TIMEOUT, INVALID, TRANSPORT_FAILURE }
+
+    private static final class SessionAccounting {
+        private final EnumMap<SessionOutcome, Integer> totals = new EnumMap<>(SessionOutcome.class);
+
+        void record(int session, SessionOutcome outcome, int verifiedTasks) {
+            totals.merge(outcome, 1, Integer::sum);
+            System.out.println("CS_WORKER_SESSION_V1 " + session + " " + outcome + " " + verifiedTasks);
+        }
+
+        int count(SessionOutcome outcome) {
+            return totals.getOrDefault(outcome, 0);
+        }
+
+        String summary() {
+            var fields = new StringJoiner(" ", "CS_WORKER_SESSIONS_V1 ", "");
+            for (var outcome : SessionOutcome.values()) {
+                fields.add(outcome.name().toLowerCase(Locale.ROOT) + "=" + count(outcome));
+            }
+            return fields.toString();
+        }
+    }
 
     private static void printUsage() {
 
@@ -285,8 +311,7 @@ public class WorkerServer {
                         : "Persistent"));
 
         int acceptedSessions = 0;
-        int successfulSessions = 0;
-        int failedSessions = 0;
+        var accounting = new SessionAccounting();
 
         long completedTasks = 0;
 
@@ -320,6 +345,7 @@ public class WorkerServer {
 
                 busy.set(true);
                 acceptedSessions++;
+                accounting.record(acceptedSessions, SessionOutcome.ACCEPTED, 0);
 
                 System.out.println(
                         "\nSession "
@@ -340,7 +366,7 @@ public class WorkerServer {
 
                     completedTasks += tasks;
 
-                    successfulSessions++;
+                    accounting.record(acceptedSessions, SessionOutcome.COMPLETED, tasks);
 
                     System.out.println(
                             "Session "
@@ -348,11 +374,13 @@ public class WorkerServer {
                             + " completed successfully.");
 
                 } catch (IOException exception) {
-                    failedSessions++;
+                    SessionOutcome outcome;
                     if (deadline.expired() || exception instanceof WorkerSessionDeadline.Expired) {
+                        outcome = SessionOutcome.EXPIRED;
                         System.err.println("Absolute worker session deadline exceeded in session " + acceptedSessions
                                 + " (" + config.sessionTimeoutMs() + " ms).");
                     } else if (exception instanceof SocketTimeoutException) {
+                        outcome = SessionOutcome.IDLE_TIMEOUT;
                         System.err.println("\nWorker read timeout exceeded.");
                         System.err.println("Configured timeout: " + readTimeoutMs + " ms");
                         System.err.println("Coordinator did not provide data within the configured read timeout.");
@@ -360,11 +388,14 @@ public class WorkerServer {
                     } else if (exception instanceof WorkerProtocol.Violation || exception instanceof EOFException) {
                         var problem = exception instanceof WorkerProtocol.Violation violation
                                 ? violation.problem : WorkerProtocol.Problem.TRUNCATED;
+                        outcome = problem == WorkerProtocol.Problem.PEER_DENIED ? SessionOutcome.DENIED : SessionOutcome.INVALID;
                         System.err.println("Protocol violation " + problem + " in session " + acceptedSessions
                                 + ": " + exception.getMessage());
                     } else {
+                        outcome = SessionOutcome.TRANSPORT_FAILURE;
                         System.err.println("Session " + acceptedSessions + " failed: " + exception.getMessage());
                     }
+                    accounting.record(acceptedSessions, outcome, 0);
                 } finally {
                     busy.set(acceptedSessions == maxSessions);
                 }
@@ -378,6 +409,9 @@ public class WorkerServer {
             }
         }
 
+        int successfulSessions = accounting.count(SessionOutcome.COMPLETED);
+        int failedSessions = acceptedSessions - successfulSessions;
+        System.out.println(accounting.summary());
         System.out.println(
                 "\n====================================");
 

@@ -49,7 +49,8 @@ public final class WorkerHealthIntegrationChecks {
                 throw new AssertionError("Rejected connection should consume one configured session.");
             }
             String output = new String(worker.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (!output.contains("Protocol violation PEER_DENIED") || !output.contains("Failed sessions     : 1")) {
+            if (!output.contains("Protocol violation PEER_DENIED") || !output.contains("Failed sessions     : 1")
+                    || !output.contains("CS_WORKER_SESSION_V1 1 DENIED 0")) {
                 throw new AssertionError("Peer refusal missing from worker output.\n" + output);
             }
             awaitHealth(health, WorkerHealth.State.UNREACHABLE);
