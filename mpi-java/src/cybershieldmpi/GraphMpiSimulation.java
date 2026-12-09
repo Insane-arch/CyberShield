@@ -11,16 +11,17 @@ public final class GraphMpiSimulation {
     public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING, COMPACT, DELTA }
 
     private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
-            List<Integer> seeds) {
+            List<Integer> seeds, List<Integer> protectedNodes) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 7) {
+            if (args.length < 4 || args.length > 8) {
                 throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
             var flags = new java.util.HashMap<String, String>();
             for (int index = 4; index < args.length; index++) {
                 String[] flag = args[index].split("=", 2);
                 boolean switchFlag = flag[0].equals("--verify-steps") || flag[0].equals("--profile");
-                if ((!switchFlag && !flag[0].equals("--seeds")) || (switchFlag != (flag.length == 1))
+                if ((!switchFlag && !java.util.Set.of("--seeds", "--protect").contains(flag[0]))
+                        || (switchFlag != (flag.length == 1))
                         || flags.putIfAbsent(flag[0], switchFlag ? "" : flag[1]) != null) {
                     throw new IllegalArgumentException("Unknown, incomplete, or repeated graph option " + flag[0]);
                 }
@@ -64,7 +65,8 @@ public final class GraphMpiSimulation {
             }
             return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)),
                     flags.containsKey("--verify-steps"), flags.containsKey("--profile"),
-                    vertices(flags.getOrDefault("--seeds", "0"), topology.nodes().size()));
+                    vertices(flags.getOrDefault("--seeds", "0"), topology.nodes().size()),
+                    vertices(flags.getOrDefault("--protect", ""), topology.nodes().size()));
         }
     }
 
@@ -102,7 +104,8 @@ public final class GraphMpiSimulation {
         for (int seed : options.seeds()) {
             initial[seed] = 1;
         }
-        var config = new GraphExecutionConfig(topology, partition, initial, new int[0], new int[0]);
+        var config = new GraphExecutionConfig(topology, partition, initial, new int[0],
+                options.protectedNodes().stream().mapToInt(Integer::intValue).toArray());
         int[] local = new int[initial.length];
         for (int seed : options.seeds()) {
             local[seed] = partition.ownerOf(seed) == rank ? 1 : 0;
@@ -111,7 +114,7 @@ public final class GraphMpiSimulation {
         var profile = options.profile() ? new GraphOperationProfile() : null;
         var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
                 options.exchange() == Exchange.COMPACT, profile);
-        var reference = new GraphReference(topology, options.seeds(), List.of(), List.of());
+        var reference = new GraphReference(topology, options.seeds(), List.of(), options.protectedNodes());
         MPI.COMM_WORLD.Barrier();
         long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
