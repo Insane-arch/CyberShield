@@ -1,11 +1,15 @@
 package cybershield;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class CheckpointRecoveryProcessChecks {
@@ -28,6 +32,7 @@ public final class CheckpointRecoveryProcessChecks {
             }
             check(runClient("read", directory, lastPort).contains("PASS restored 5 and ran 0"),
                     "Completed checkpoint could not be read without a worker");
+            verifyExclusiveOwnership(directory, lastPort);
         } finally {
             Files.deleteIfExists(directory.resolve("tasks.cscp"));
             Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
@@ -51,9 +56,19 @@ public final class CheckpointRecoveryProcessChecks {
                     if (start && progress.taskId() == 1 && progress.status() == DistributedBatch.Status.COMPLETED) {
                         Thread.currentThread().interrupt();
                     }
+                    if (mode.equals("hold") && progress.taskId() == 1) {
+                        System.out.println("LOCK HELD");
+                        try {
+                            if (System.in.read() != 1) {
+                                throw new IOException("Missing lock release signal");
+                            }
+                        } catch (IOException failure) {
+                            throw new UncheckedIOException(failure);
+                        }
+                    }
                 });
                 check(!start && results.size() == tasks.size(), "Invalid checkpoint recovery result");
-                int restored = mode.equals("read") ? 5 : 1;
+                int restored = mode.equals("read") || mode.equals("hold") ? 5 : 1;
                 for (int index = 0; index < results.size(); index++) {
                     var result = results.get(index);
                     check(result.taskId() == index + 1 && result.restored() == (index < restored)
@@ -64,13 +79,17 @@ public final class CheckpointRecoveryProcessChecks {
             } catch (InterruptedException expected) {
                 check(start && Files.isRegularFile(configuration.checkpointFile()), "Unexpected interrupted checkpoint");
                 System.out.println("PASS durable result before interruption");
+            } catch (IOException failure) {
+                if (!mode.equals("refuse") || !failure.getMessage().contains("already owns this checkpoint directory")) {
+                    throw failure;
+                }
+                System.out.println("PASS competing checkpoint owner refused");
             }
         }
     }
 
     private static String runClient(String mode, Path directory, int port) throws Exception {
-        Process process = new ProcessBuilder(JAVA, "-cp", System.getProperty("java.class.path"),
-                Client.class.getName(), mode, directory.toString(), Integer.toString(port)).redirectErrorStream(true).start();
+        Process process = startClient(mode, directory, port);
         try {
             check(process.waitFor(10, TimeUnit.SECONDS), "Checkpoint client exceeded its deadline");
             String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -82,6 +101,41 @@ public final class CheckpointRecoveryProcessChecks {
                 process.waitFor(3, TimeUnit.SECONDS);
             }
         }
+    }
+
+    private static Process startClient(String mode, Path directory, int port) throws IOException {
+        return new ProcessBuilder(JAVA, "-cp", System.getProperty("java.class.path"), Client.class.getName(),
+                mode, directory.toString(), Integer.toString(port)).redirectErrorStream(true).start();
+    }
+
+    private static void verifyExclusiveOwnership(Path directory, int port) throws Exception {
+        Path checkpoint = directory.resolve("tasks.cscp");
+        byte[] durable = Files.readAllBytes(checkpoint);
+        Process owner = startClient("hold", directory, port);
+        try {
+            var marker = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return owner.inputReader().readLine();
+                } catch (IOException failure) {
+                    throw new UncheckedIOException(failure);
+                }
+            }).get(5, TimeUnit.SECONDS);
+            check("LOCK HELD".equals(marker), "Owner did not acquire the checkpoint lock: " + marker);
+            check(runClient("refuse", directory, port).contains("PASS competing checkpoint owner refused"),
+                    "A second process acquired the occupied checkpoint");
+            check(Arrays.equals(durable, Files.readAllBytes(checkpoint)), "Competing owner changed the checkpoint");
+            try (var release = owner.getOutputStream()) {
+                release.write(1);
+            }
+            check(owner.waitFor(5, TimeUnit.SECONDS) && owner.exitValue() == 0, "Original owner failed to release");
+        } finally {
+            if (owner.isAlive()) {
+                owner.destroyForcibly();
+                owner.waitFor(3, TimeUnit.SECONDS);
+            }
+        }
+        check(runClient("read", directory, port).contains("PASS restored 5 and ran 0"),
+                "A new client could not acquire the released checkpoint");
     }
 
     private static Worker startWorker() throws Exception {
