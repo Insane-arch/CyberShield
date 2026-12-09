@@ -13,6 +13,7 @@ final class GraphSparseExchange {
     private final int[][] receiving;
     private final Request[] requests;
     private final boolean compact;
+    private final GraphOperationProfile profile;
     private int[][] previousOutgoing;
     private int[][] previousIncoming;
     private int previousDeltaStep;
@@ -23,8 +24,13 @@ final class GraphSparseExchange {
     }
 
     GraphSparseExchange(GraphCommunicationPlan plan, int rank, boolean compact) {
+        this(plan, rank, compact, null);
+    }
+
+    GraphSparseExchange(GraphCommunicationPlan plan, int rank, boolean compact, GraphOperationProfile profile) {
         peers = plan.peers(rank);
         this.compact = compact;
+        this.profile = profile;
         sending = new int[peers.size()][];
         receiving = new int[peers.size()][];
         requests = new Request[peers.size() * 2];
@@ -41,6 +47,7 @@ final class GraphSparseExchange {
             pack(step, state, peer.sendVertices(), sending[index]);
             var status = MPI.COMM_WORLD.Sendrecv(sending[index], 0, sending[index].length, MPI.INT, peer.rank(), TAG,
                     receiving[index], 0, receiving[index].length, MPI.INT, peer.rank(), TAG);
+            record(GraphOperationProfile.Operation.SENDRECV);
             sentWords += sending[index].length;
             if (status.Get_count(MPI.INT) != receiving[index].length) {
                 throw new IllegalStateException("Sparse boundary message length mismatch.");
@@ -59,13 +66,16 @@ final class GraphSparseExchange {
             pack(step, state, peer.sendVertices(), sending[index]);
             requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
                     MPI.INT, peer.rank(), TAG);
+            record(GraphOperationProfile.Operation.IRECV);
         }
         for (int index = 0; index < count; index++) {
             requests[count + index] = MPI.COMM_WORLD.Isend(sending[index], 0, sending[index].length,
                     MPI.INT, peers.get(index).rank(), TAG);
+            record(GraphOperationProfile.Operation.ISEND);
             sentWords += sending[index].length;
         }
         var statuses = Request.Waitall(requests);
+        record(GraphOperationProfile.Operation.WAITALL);
         java.lang.ref.Reference.reachabilityFence(sending);
         for (int index = 0; index < count; index++) {
             if (statuses[index].Get_count(MPI.INT) != receiving[index].length) {
@@ -93,6 +103,7 @@ final class GraphSparseExchange {
             }
             requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
                     MPI.INT, peer.rank(), TAG);
+            record(GraphOperationProfile.Operation.IRECV);
         }
         for (int index = 0; index < count; index++) {
             var peer = peers.get(index);
@@ -110,10 +121,12 @@ final class GraphSparseExchange {
                 }
             }
             requests[count + index] = MPI.COMM_WORLD.Isend(packet, 0, words, MPI.INT, peer.rank(), TAG);
+            record(GraphOperationProfile.Operation.ISEND);
             sentWords += words;
         }
         if (count != 0) {
             var statuses = Request.Waitall(requests);
+            record(GraphOperationProfile.Operation.WAITALL);
             java.lang.ref.Reference.reachabilityFence(sending);
             for (int index = 0; index < count; index++) {
                 var peer = peers.get(index);
@@ -142,6 +155,12 @@ final class GraphSparseExchange {
 
     long sentWords() {
         return sentWords;
+    }
+
+    private void record(GraphOperationProfile.Operation operation) {
+        if (profile != null) {
+            profile.record(operation);
+        }
     }
 
     private int packetWords(int vertices) {

@@ -83,14 +83,18 @@ public final class GraphMpiSimulation {
         int[] local = new int[initial.length];
         local[0] = partition.ownerOf(0) == rank ? 1 : 0;
         int[] global = new int[local.length];
+        var profile = options.profile() ? new GraphOperationProfile() : null;
         var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
-                options.exchange() == Exchange.COMPACT);
+                options.exchange() == Exchange.COMPACT, profile);
         var reference = new GraphReference(topology, List.of(0), List.of(), List.of());
         MPI.COMM_WORLD.Barrier();
         long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
             switch (options.exchange()) {
-                case COLLECTIVE -> collect(local, global);
+                case COLLECTIVE -> {
+                    collect(local, global);
+                    if (profile != null) profile.record(GraphOperationProfile.Operation.ALLREDUCE);
+                }
                 case BLOCKING -> exchange.blocking(step, local);
                 case NONBLOCKING, COMPACT -> exchange.nonblocking(step, local);
                 case DELTA -> exchange.changedOnly(step, local);
@@ -109,6 +113,12 @@ public final class GraphMpiSimulation {
         long[] totalWords = new long[1];
         MPI.COMM_WORLD.Reduce(elapsed, 0, maximumElapsed, 0, 1, MPI.LONG, MPI.MAX, 0);
         MPI.COMM_WORLD.Reduce(localWords, 0, totalWords, 0, 1, MPI.LONG, MPI.SUM, 0);
+        long[] applicationCalls = null;
+        if (profile != null) {
+            long[] counts = profile.counts();
+            applicationCalls = new long[counts.length];
+            MPI.COMM_WORLD.Reduce(counts, 0, applicationCalls, 0, counts.length, MPI.LONG, MPI.SUM, 0);
+        }
         collect(local, global);
         if (!options.verifySteps()) {
             reference.run(options.steps(), false);
@@ -122,6 +132,7 @@ public final class GraphMpiSimulation {
                     maximumElapsed[0], totalWords[0], options.verifySteps());
             if (options.profile()) {
                 System.out.println(GraphCommunicationMeasurements.localMulticore(totalWords[0]).report());
+                System.out.println(GraphOperationProfile.report(applicationCalls));
             }
         }
     }
