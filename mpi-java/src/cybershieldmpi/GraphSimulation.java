@@ -17,8 +17,6 @@ import mpi.MPI;
 
 /** Executes one synthetic chain simulation across MPI ranks. */
 public final class GraphSimulation {
-    private static final String CHECKPOINT_NAME = "graph.csgc";
-
     private record Launch(int[] settings, Path checkpoint, Path resume) {
     }
 
@@ -93,7 +91,7 @@ public final class GraphSimulation {
                     if (index + 1 >= args.length) {
                         throw new IllegalArgumentException("Supply the directory containing the graph checkpoint.");
                     }
-                    resume = Path.of(args[++index]).toAbsolutePath().normalize().resolve(CHECKPOINT_NAME);
+                    resume = Path.of(args[++index]).toAbsolutePath().normalize().resolve(GraphCheckpoint.FILE_NAME);
                 }
                 case "--checkpoint" -> {
                     if (index + 2 >= args.length) {
@@ -105,7 +103,7 @@ public final class GraphSimulation {
                             || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
                         throw new IllegalArgumentException("Use an existing checkpoint directory and interval of 1 to 1000 steps.");
                     }
-                    checkpoint = directory.resolve(CHECKPOINT_NAME);
+                    checkpoint = directory.resolve(GraphCheckpoint.FILE_NAME);
                 }
                 default -> throw new IllegalArgumentException("Unknown graph option: " + option);
             }
@@ -144,7 +142,7 @@ public final class GraphSimulation {
             startingStep = restoration.completedSteps();
             converged = converge && restoration.converged();
             if (rank == 0) {
-                System.out.println("GRAPH CHECKPOINT RESTORED at step " + startingStep);
+                System.out.println(MpjGraphResult.CHECKPOINT_RESTORED_PREFIX + startingStep);
             }
         }
         int simulatedSteps = startingStep;
@@ -244,9 +242,9 @@ public final class GraphSimulation {
             throw new IOException("Graph checkpoint publication failed at step " + step + ".");
         }
         if (rank == 0) {
-            System.out.println("GRAPH CHECKPOINT SAVED at step " + step);
+            System.out.println(MpjGraphResult.CHECKPOINT_SAVED_PREFIX + step);
             if (stop) {
-                System.out.println("GRAPH STOPPED AFTER CHECKPOINT at step " + step);
+                System.out.println(MpjGraphResult.CHECKPOINT_STOPPED_PREFIX + step);
             }
         }
         return stop;

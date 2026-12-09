@@ -121,8 +121,8 @@ try {
             $ProgramArguments += $batchOptions
         }
     } elseif ($Program -eq "GraphSimulation") {
-        if ($ProgramArguments.Count -notin @(0, 3, 4, 5, 6)) {
-            throw "Use computers steps scenario [collective|blocking|nonblocking] [--converge] [--verify-steps]."
+        if ($ProgramArguments.Count -in @(1, 2)) {
+            throw "Use computers steps scenario [exchange] [--converge] [--verify-steps] [--checkpoint directory interval] [--stop-after-checkpoint] [--resume directory]."
         }
     } elseif ($Program -eq "PointToPointDemo") {
         if ($ProgramArguments.Count -gt 0 -and
@@ -212,7 +212,16 @@ try {
         MultiRankSimulation { "All 3 MPJ worker results match local and expected totals." }
         CollectiveSimulation { "All 3 gathered results match local and expected totals." }
         BatchSimulation { "All $batchTaskCount batch results match local and expected totals." }
-        GraphSimulation { "GRAPH PASS: Distributed state matches the sequential chain." }
+        GraphSimulation {
+            if ($ProgramArguments -ccontains "--stop-after-checkpoint") {
+                "GRAPH STOPPED AFTER CHECKPOINT at step *"
+            } else {
+                "GRAPH PASS: Distributed state matches the sequential chain."
+            }
+            if ($ProgramArguments -ccontains "--resume") {
+                "GRAPH CHECKPOINT RESTORED at step *"
+            }
+        }
         BatchSpeedupBenchmark {
             "All 12 task totals passed verification*"
             "CSV EXPORT PASS"

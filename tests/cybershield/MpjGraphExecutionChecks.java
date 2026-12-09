@@ -50,7 +50,27 @@ public final class MpjGraphExecutionChecks {
             check(expected.getMessage().contains("timeout"), "Wrong graph timeout error");
         }
         verifyBenchmark(config, run);
+        verifyCheckpointAdapter(config);
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyCheckpointAdapter(MpjGraphExecution.Configuration config) throws Exception {
+        Path directory = Files.createTempDirectory("cybershield-graph-adapter-checkpoint-");
+        try {
+            var save = new MpjGraphExecution.Checkpoints(directory, 1, null);
+            var stopped = MpjGraphExecution.saveAndStop(config, save, line -> {});
+            check(stopped.snapshot().completedSteps() == 1 && stopped.file().equals(directory.resolve(GraphCheckpoint.FILE_NAME)),
+                    "Graph adapter did not return the persisted stop state");
+            var restart = new MpjGraphExecution.Checkpoints(null, 0, directory);
+            var resumed = MpjGraphExecution.run(config, restart, line -> {});
+            check(resumed.result().startingStep() == 1 && resumed.result().simulatedSteps() == 3
+                    && resumed.verifiedSnapshots() == 3 && resumed.result().compromised() == 3,
+                    "Graph adapter lost restart progress or final verification");
+        } finally {
+            Files.deleteIfExists(directory.resolve(GraphCheckpoint.FILE_NAME));
+            Files.deleteIfExists(directory.resolve(GraphCheckpoint.FILE_NAME + ".lock"));
+            Files.delete(directory);
+        }
     }
 
     private static void verifyBenchmark(MpjGraphExecution.Configuration config, MpjGraphExecution.Run run)

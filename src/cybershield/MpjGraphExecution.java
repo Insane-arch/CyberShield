@@ -2,6 +2,7 @@ package cybershield;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,12 +40,95 @@ public final class MpjGraphExecution {
         }
     }
 
+    public record Checkpoints(Path saveDirectory, int interval, Path resumeDirectory) {
+        public Checkpoints {
+            if ((saveDirectory == null && interval != 0) || (saveDirectory != null && (interval < 1 || interval > 1000))) {
+                throw new IllegalArgumentException("Use a save directory with an interval of 1 to 1000 steps.");
+            }
+            if (saveDirectory != null) {
+                saveDirectory = saveDirectory.toAbsolutePath().normalize();
+            }
+            if (resumeDirectory != null) {
+                resumeDirectory = resumeDirectory.toAbsolutePath().normalize();
+            }
+        }
+    }
+
+    public record SavedCheckpoint(Path file, GraphCheckpoint.Snapshot snapshot, Duration processElapsed,
+            List<String> output) {
+        public SavedCheckpoint {
+            output = List.copyOf(output);
+        }
+    }
+
     private MpjGraphExecution() {
     }
 
     /** Streams launcher output on a reader thread and returns verified metrics on success. */
     public static Run run(Configuration configuration, Consumer<String> onOutput)
             throws IOException, InterruptedException {
+        return run(configuration, new Checkpoints(null, 0, null), onOutput);
+    }
+
+    /** Runs a graph with optional periodic checkpoints and optional restart in a fresh MPJ process. */
+    public static Run run(Configuration configuration, Checkpoints checkpoints, Consumer<String> onOutput)
+            throws IOException, InterruptedException {
+        UUID execution = UUID.randomUUID();
+        var process = launch(configuration, checkpoints, false, onOutput);
+        try {
+            var result = MpjGraphResult.parse(process.output());
+            if (result.ranks().size() != configuration.ranks() || result.computers() != configuration.computers()
+                    || result.requestedSteps() != configuration.steps() || result.scenario() != configuration.scenario()
+                    || result.exchange() != configuration.exchange() || result.converge() != configuration.converge()) {
+                throw new IllegalArgumentException("Graph output disagrees with the requested configuration.");
+            }
+            String prefix = MpjGraphResult.CHECKPOINT_RESTORED_PREFIX;
+            var restoreRows = process.output().stream().filter(line -> line.startsWith(prefix)).toList();
+            if (checkpoints.resumeDirectory() == null
+                    ? result.startingStep() != 0 || !restoreRows.isEmpty()
+                    : !restoreRows.equals(List.of(prefix + result.startingStep()))) {
+                throw new IllegalArgumentException("Graph output disagrees with the requested restore.");
+            }
+            if (checkpoints.saveDirectory() != null) {
+                var saved = readSaved(configuration, checkpoints, process);
+                if (saved.snapshot().completedSteps() != result.simulatedSteps()) {
+                    throw new IllegalArgumentException("Final graph step does not match its saved checkpoint.");
+                }
+            }
+            int snapshots = verifySnapshotReport(configuration, result, process.output());
+            return new Run(execution, result, process.processElapsed(), process.output(), snapshots);
+        } catch (IllegalArgumentException failure) {
+            throw new IOException("Unverified MPJ graph: " + failure.getMessage(), failure);
+        }
+    }
+
+    public static SavedCheckpoint saveAndStop(Configuration configuration, Checkpoints checkpoints,
+            Consumer<String> onOutput) throws IOException, InterruptedException {
+        if (checkpoints.saveDirectory() == null) {
+            throw new IllegalArgumentException("A save directory is required to stop after a checkpoint.");
+        }
+        var process = launch(configuration, checkpoints, true, onOutput);
+        var saved = readSaved(configuration, checkpoints, process);
+        if (process.output().contains(MpjGraphResult.VERIFIED)
+                || !process.output().contains(MpjGraphResult.CHECKPOINT_STOPPED_PREFIX + saved.snapshot().completedSteps())) {
+            throw new IOException("MPJ did not verify a stop after the saved graph checkpoint.");
+        }
+        return saved;
+    }
+
+    private static SavedCheckpoint readSaved(Configuration configuration, Checkpoints checkpoints, MpjProcess.Run process)
+            throws IOException {
+        Path file = checkpoints.saveDirectory().resolve(GraphCheckpoint.FILE_NAME);
+        var workload = new GraphCheckpoint.Workload(configuration.computers(), configuration.steps(), configuration.scenario());
+        var snapshot = GraphCheckpoint.read(file, workload);
+        if (!process.output().contains(MpjGraphResult.CHECKPOINT_SAVED_PREFIX + snapshot.completedSteps())) {
+            throw new IOException("MPJ did not report the persisted graph checkpoint.");
+        }
+        return new SavedCheckpoint(file, snapshot, process.processElapsed(), process.output());
+    }
+
+    private static MpjProcess.Run launch(Configuration configuration, Checkpoints checkpoints, boolean stop,
+            Consumer<String> onOutput) throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
         var environment = configuration.environment();
         if (!Files.isRegularFile(environment.classes().resolve("mpi/cybershieldmpi/GraphSimulation.class"))) {
@@ -59,24 +143,22 @@ public final class MpjGraphExecution {
         if (configuration.verifySteps()) {
             arguments.add("--verify-steps");
         }
-        UUID execution = UUID.randomUUID();
+        if (checkpoints.saveDirectory() != null) {
+            arguments.addAll(List.of("--checkpoint", checkpoints.saveDirectory().toString(),
+                    Integer.toString(checkpoints.interval())));
+        }
+        if (checkpoints.resumeDirectory() != null) {
+            arguments.addAll(List.of("--resume", checkpoints.resumeDirectory().toString()));
+        }
+        if (stop) {
+            arguments.add("--stop-after-checkpoint");
+        }
         var process = MpjProcess.run(environment, configuration.ranks(), configuration.timeout(), "GraphSimulation",
                 arguments, onOutput);
-        try {
-            if (MpjProcess.rankFailed(process.output())) {
-                throw new IllegalArgumentException("An MPJ rank reported an execution error.");
-            }
-            var result = MpjGraphResult.parse(process.output());
-            if (result.ranks().size() != configuration.ranks() || result.computers() != configuration.computers()
-                    || result.requestedSteps() != configuration.steps() || result.scenario() != configuration.scenario()
-                    || result.exchange() != configuration.exchange() || result.converge() != configuration.converge()) {
-                throw new IllegalArgumentException("Graph output disagrees with the requested configuration.");
-            }
-            int snapshots = verifySnapshotReport(configuration, result, process.output());
-            return new Run(execution, result, process.processElapsed(), process.output(), snapshots);
-        } catch (IllegalArgumentException failure) {
-            throw new IOException("Unverified MPJ graph: " + failure.getMessage(), failure);
+        if (MpjProcess.rankFailed(process.output())) {
+            throw new IOException("Unverified MPJ graph: an MPJ rank reported an execution error.");
         }
+        return process;
     }
 
     private static int verifySnapshotReport(Configuration configuration, MpjGraphResult result, List<String> output) {
@@ -85,7 +167,7 @@ public final class MpjGraphExecution {
         if (!configuration.verifySteps() && rows.isEmpty()) {
             return 0;
         }
-        int expected = result.simulatedSteps() + 1;
+        int expected = result.executedSteps() + 1;
         if (!configuration.verifySteps() || !rows.equals(List.of(prefix + expected))) {
             throw new IllegalArgumentException("Graph output disagrees with the requested step verification.");
         }

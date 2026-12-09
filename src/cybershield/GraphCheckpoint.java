@@ -18,6 +18,7 @@ import java.util.Objects;
 
 /** Portable checkpoint for one completed step of a synthetic chain simulation. */
 public final class GraphCheckpoint {
+    public static final String FILE_NAME = "graph.csgc";
     private static final int MAGIC = 0x43534743; // CSGC
     private static final int VERSION = 1;
     private static final int HEADER_BYTES = 7 * Integer.BYTES;
