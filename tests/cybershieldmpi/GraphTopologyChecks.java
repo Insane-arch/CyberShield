@@ -32,6 +32,14 @@ public final class GraphTopologyChecks {
         rejects(() -> new GraphTopology.Node("x".repeat(129)));
         rejects(() -> new GraphTopology.Edge(" e", "x", "x"));
         rejects(() -> new GraphTopology(null, List.of()));
+        var ring = GraphTopology.ring(17);
+        check(ring.nodes().size() == 17 && ring.edges().size() == 17
+                && java.util.stream.IntStream.range(0, 17).allMatch(index -> ring.degree(index) == 2)
+                && java.util.stream.IntStream.range(0, 17).allMatch(index -> ring.indexOf("n" + index) == index),
+                "Ring generation produced a disconnected or irregular cycle");
+        check(GraphTopology.ring(17).edges().equals(ring.edges()), "Ring edge IDs or order were not deterministic");
+        rejects(() -> GraphTopology.ring(2));
+        rejects(() -> GraphTopology.ring(100_001));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 

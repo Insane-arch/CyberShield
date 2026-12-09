@@ -70,6 +70,19 @@ public final class GraphTopology {
         }
     }
 
+    public static GraphTopology ring(int size) {
+        if (size < 3 || size > 100_000) {
+            throw new IllegalArgumentException("Ring size must be between 3 and 100000 nodes.");
+        }
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>(size);
+        for (int index = 0; index < size; index++) {
+            nodes.add(new Node("n" + index));
+            edges.add(new Edge("e" + index, "n" + index, "n" + ((index + 1) % size)));
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }
