@@ -13,15 +13,15 @@ public final class GraphMpiSimulation {
     private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
             List<Integer> seeds, List<Integer> protectedNodes, List<Integer> isolatedNodes,
             java.util.Map<Integer, List<Integer>> isolationSchedule,
-            java.util.Map<Integer, List<Integer>> protectionSchedule, Long scenarioSeed) {
+            java.util.Map<Integer, List<Integer>> protectionSchedule, Long scenarioSeed, boolean stepStats) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 12) {
+            if (args.length < 4 || args.length > 13) {
                 throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
             var flags = new java.util.HashMap<String, String>();
             for (int index = 4; index < args.length; index++) {
                 String[] flag = args[index].split("=", 2);
-                boolean switchFlag = flag[0].equals("--verify-steps") || flag[0].equals("--profile");
+                boolean switchFlag = java.util.Set.of("--verify-steps", "--profile", "--step-stats").contains(flag[0]);
                 if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at", "--protect-at",
                         "--scenario-seed")
                         .contains(flag[0]))
@@ -82,7 +82,8 @@ public final class GraphMpiSimulation {
                     flags.containsKey("--verify-steps"), flags.containsKey("--profile"),
                     scenario.seeds(), scenario.protectedNodes(), scenario.isolated(),
                     schedule(flags.getOrDefault("--isolate-at", ""), steps, count),
-                    schedule(flags.getOrDefault("--protect-at", ""), steps, count), scenarioSeed);
+                    schedule(flags.getOrDefault("--protect-at", ""), steps, count), scenarioSeed,
+                    flags.containsKey("--step-stats"));
         }
     }
 
@@ -157,6 +158,9 @@ public final class GraphMpiSimulation {
         var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
                 options.exchange() == Exchange.COMPACT, profile);
         var reference = new GraphReference(topology, options.seeds(), options.isolatedNodes(), options.protectedNodes());
+        if (options.stepStats() && rank == 0) {
+            printStep(0, options.seeds().size(), isolated.size(), protectedNodes.size());
+        }
         MPI.COMM_WORLD.Barrier();
         long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
@@ -183,6 +187,14 @@ public final class GraphMpiSimulation {
                 collect(local, global);
                 advanceReference(options, reference, step);
                 verify(global, reference, step);
+            }
+            if (options.stepStats()) {
+                int[] localCount = {GraphStateAggregation.compromisedCount(local)};
+                int[] total = new int[1];
+                MPI.COMM_WORLD.Reduce(localCount, 0, total, 0, 1, MPI.INT, MPI.SUM, 0);
+                if (rank == 0) {
+                    printStep(step, total[0], isolated.size(), protectedNodes.size());
+                }
             }
         }
         long[] elapsed = {System.nanoTime() - started};
@@ -224,6 +236,11 @@ public final class GraphMpiSimulation {
                 System.out.println(GraphOperationProfile.reportTimes(applicationTimes));
             }
         }
+    }
+
+    private static void printStep(int step, int compromised, int isolated, int protectedNodes) {
+        System.out.printf("ARBITRARY GRAPH STEP: step=%d compromised=%d isolated=%d protected=%d%n",
+                step, compromised, isolated, protectedNodes);
     }
 
     private static void advanceReference(Options options, GraphReference reference, int step) {
