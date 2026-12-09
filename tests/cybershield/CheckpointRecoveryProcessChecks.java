@@ -35,12 +35,41 @@ public final class CheckpointRecoveryProcessChecks {
                     "Completed checkpoint could not be read without a worker");
             verifyExclusiveOwnership(directory, lastPort);
             verifyInterruptedWrite(directory, lastPort);
+            verifyAtomicReplacementFailure(directory, lastPort);
         } finally {
             Files.deleteIfExists(directory.resolve("tasks.cscp"));
             Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
             Files.delete(directory);
         }
         System.out.println("PASS: Separate client JVMs persisted, resumed and reread one TCP checkpoint.");
+    }
+
+    private static void verifyAtomicReplacementFailure(Path directory, int port) throws Exception {
+        Path checkpoint = directory.resolve("tasks.cscp");
+        byte[] durable = Files.readAllBytes(checkpoint);
+        try {
+            CheckpointPublisher.publish(checkpoint, ByteBuffer.wrap(durable), true, (file, data) -> {
+                while (data.hasRemaining()) {
+                    file.write(data);
+                }
+            }, (staged, destination) -> {
+                check(Files.size(staged) == durable.length, "Attempted replacement before staging all bytes");
+                throw new java.nio.file.AtomicMoveNotSupportedException(staged.toString(), destination.toString(),
+                        "fixture filesystem");
+            });
+            throw new AssertionError("Ignored unavailable atomic replacement");
+        } catch (IOException expected) {
+            check(expected.getMessage().contains("must support atomic replacement")
+                    && expected.getCause() instanceof java.nio.file.AtomicMoveNotSupportedException,
+                    "Lost the atomic replacement failure diagnostic");
+        }
+        check(Arrays.equals(durable, Files.readAllBytes(checkpoint)), "Atomic replacement failure changed durable bytes");
+        try (var children = Files.list(directory)) {
+            check(children.noneMatch(file -> file.getFileName().toString().endsWith(".tmp")),
+                    "An unsuccessful replacement leaked its staging file");
+        }
+        check(runClient("read", directory, port).contains("PASS restored 5 and ran 0"),
+                "Restart failed after an unsupported atomic replacement");
     }
 
     private static void verifyInterruptedWrite(Path directory, int port) throws Exception {
