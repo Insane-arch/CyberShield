@@ -167,6 +167,50 @@ public final class GraphTopology {
         return new GraphTopology(nodes, edges);
     }
 
+    public static GraphTopology clustered(int clusters, int nodesPerCluster, double intraProbability,
+            int interClusterEdges, long seed) {
+        if (clusters < 2 || clusters > 100 || nodesPerCluster < 1 || nodesPerCluster > 1_000
+                || (long) clusters * nodesPerCluster > 10_000 || !Double.isFinite(intraProbability)
+                || intraProbability < 0 || intraProbability > 1 || interClusterEdges < 1
+                || interClusterEdges > clusters * (clusters - 1) / 2) {
+            throw new IllegalArgumentException("Cluster count, size, density or inter-cluster connectivity is invalid.");
+        }
+        int size = clusters * nodesPerCluster;
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>();
+        var random = new java.util.SplittableRandom(seed);
+        for (int index = 0; index < size; index++) {
+            nodes.add(new Node("n" + index));
+        }
+        for (int cluster = 0; cluster < clusters; cluster++) {
+            int start = cluster * nodesPerCluster;
+            int end = start + nodesPerCluster;
+            for (int first = start; first < end; first++) {
+                for (int second = first + 1; second < end; second++) {
+                    if (random.nextDouble() < intraProbability) {
+                        edges.add(new Edge("e" + first + "_" + second, "n" + first, "n" + second));
+                    }
+                }
+            }
+        }
+        int added = 0;
+        while (added < interClusterEdges) {
+            int firstCluster = random.nextInt(clusters);
+            int secondCluster = random.nextInt(clusters - 1);
+            if (secondCluster >= firstCluster) {
+                secondCluster++;
+            }
+            int first = firstCluster * nodesPerCluster + random.nextInt(nodesPerCluster);
+            int second = secondCluster * nodesPerCluster + random.nextInt(nodesPerCluster);
+            String id = "x" + Math.min(first, second) + "_" + Math.max(first, second);
+            if (edges.stream().noneMatch(edge -> edge.id().equals(id))) {
+                edges.add(new Edge(id, "n" + first, "n" + second));
+                added++;
+            }
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }

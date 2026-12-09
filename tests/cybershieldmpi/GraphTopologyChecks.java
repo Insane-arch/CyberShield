@@ -74,6 +74,14 @@ public final class GraphTopologyChecks {
                 "Random edge probability endpoints are incorrect");
         rejects(() -> GraphTopology.random(0, 0.5, 1));
         rejects(() -> GraphTopology.random(8, Double.NaN, 1));
+        var clustered = GraphTopology.clustered(4, 12, 0.25, 5, 991L);
+        long interCluster = clustered.edges().stream().filter(edge ->
+                Integer.parseInt(edge.sourceNodeId().substring(1)) / 12
+                        != Integer.parseInt(edge.targetNodeId().substring(1)) / 12).count();
+        check(clustered.nodes().size() == 48 && interCluster == 5
+                && clustered.edges().equals(GraphTopology.clustered(4, 12, 0.25, 5, 991L).edges()),
+                "Cluster generation lost requested inter-cluster edges or repeatability");
+        rejects(() -> GraphTopology.clustered(2, 3, 0.5, 2, 1));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 
