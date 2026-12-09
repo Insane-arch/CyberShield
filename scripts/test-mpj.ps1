@@ -169,3 +169,7 @@ Assert-MpjRun -Name "Verify graph delta profiling counts and timing output" `
     -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH PASS: vertices=171 steps=8 exchange=DELTA compromised=171 ranks=5",
         "MPI APPLICATION CALLS: allreduce=0 sendrecv=0 irecv=64 isend=64 waitall=40",
         "MPI APPLICATION SUM_RANK_NS: allreduce=0 sendrecv=0")
+Assert-MpjRun -Name "Verify local MPI bandwidth payloads and statistics" `
+    -LauncherArguments "-Program MpiMicrobenchmark -Ranks 2 -ProgramArguments @('BANDWIDTH','4096','1','3')" `
+    -ShouldSucceed $true -ExpectedOutput @("MPI MICROBENCH PASS: operation=BANDWIDTH ranks=2 words=4096 warmups=1 trials=3",
+        "MPI MICROBENCH STATS:")

@@ -19,3 +19,24 @@ The first query returned completion in zero of six immediate trials and five of 
 Four paired trials on a 171-vertex star used five local ranks, eight steps and delta exchange. An initial pair warmed the host and was discarded. Trial order alternated, and every run verified the complete final state. Both settings submitted 340 logical words. Profiling correctly recorded 64 matching sends and receives and 40 completion waits in each enabled trial.
 
 Mean maximum rank loop time was 147.063 ms with profiling off and 180.878 ms with profiling on. The sample estimates the effect of profiling for this workload on this host. The profiler reports time summed across ranks, so its duration fields measure total time inside an operation across ranks. The loop metric reports the maximum rank interval. [Raw trials](results/mpi-profile-overhead-2026-12-09.csv)
+## Local communication microbenchmarks
+
+The multicore launcher ran 12 cases with two warmup iterations and eight verified samples per case. Measurements exclude payload setup, the alignment barrier, validation, and the timing reduction. Each interval reports the slowest rank. The barrier case times synchronization alone and verifies rank participation in a separate untimed reduction.
+
+| Operation | Ranks | Words per payload | Median interval | Effective MiB/s |
+| --- | ---: | ---: | ---: | ---: |
+| Blocking round trip | 2 | 32 | 3.720 ms | |
+| Nonblocking round trip | 2 | 32 | 3.710 ms | |
+| One-way transfer | 2 | 32 | 2.538 ms | 0.046 |
+| One-way transfer | 2 | 4,096 | 2.032 ms | 7.292 |
+| One-way transfer | 2 | 65,536 | 2.306 ms | 102.139 |
+| Broadcast | 4 | 4,096 | 6.398 ms | |
+| Scatter | 4 | 4,096 | 8.627 ms | |
+| Gather | 4 | 4,096 | 6.615 ms | |
+| Reduce | 4 | 4,096 | 7.201 ms | |
+| Allreduce | 4 | 4,096 | 12.394 ms | |
+| Barrier | 4 | 1 control word | 8.893 ms | |
+
+Bandwidth divides one-way application payload bytes by the mean timed interval. The paired round trips had similar medians at 32 words. The measured rates describe MPJ multicore on one host. [Raw trials](results/mpi-microbenchmarks-2026-12-09.csv)
+
+After building MPI, use `./scripts/run-mpj.ps1 -Program MpiMicrobenchmark -Ranks 2 -ProgramArguments @('BANDWIDTH','4096','2','8')`.

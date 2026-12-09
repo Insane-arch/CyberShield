@@ -92,6 +92,7 @@ try {
         Invoke-Verification "GraphPartitionStateChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphPartitionStateChecks }
         Invoke-Verification "GraphExecutionConfigChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphExecutionConfigChecks }
         Invoke-Verification "GraphMpiEngineChecks" { & $java -cp $mpjClasspath cybershieldmpi.GraphMpiEngineChecks }
+        Invoke-Verification "MpiMicrobenchmarkChecks" { & $java -cp $mpjClasspath cybershieldmpi.MpiMicrobenchmarkChecks }
     }
 
     $verified = $true
