@@ -6,7 +6,7 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST }
+    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -45,6 +45,9 @@ public final class MpiMicrobenchmark {
         }
         int[] send = new int[configuration.words()];
         int[] receive = new int[configuration.words()];
+        boolean scatter = configuration.operation() == Operation.SCATTER;
+        boolean gather = configuration.operation() == Operation.GATHER;
+        int[] collective = new int[scatter || gather ? configuration.words() * ranks : 0];
         long[] elapsed = new long[1];
         long[] maximum = new long[1];
         int count = configuration.warmups() + configuration.trials();
@@ -56,6 +59,16 @@ public final class MpiMicrobenchmark {
             if (configuration.operation() == Operation.BROADCAST && rank == 0) {
                 System.arraycopy(send, 0, receive, 0, send.length);
             }
+            if (scatter && rank == 0) {
+                for (int owner = 0; owner < ranks; owner++) {
+                    for (int index = 0; index < send.length; index++) {
+                        collective[owner * send.length + index] = pattern(owner, iteration, index);
+                    }
+                }
+            }
+            if (gather && rank == 0) {
+                Arrays.fill(collective, 0);
+            }
             MPI.COMM_WORLD.Barrier();
             long started = System.nanoTime();
             switch (configuration.operation()) {
@@ -63,10 +76,21 @@ public final class MpiMicrobenchmark {
                 case PING_PONG -> pingPong(send, receive, rank);
                 case BANDWIDTH -> transfer(send, receive, rank);
                 case BROADCAST -> MPI.COMM_WORLD.Bcast(receive, 0, receive.length, MPI.INT, 0);
+                case SCATTER -> MPI.COMM_WORLD.Scatter(collective, 0, send.length, MPI.INT,
+                        receive, 0, receive.length, MPI.INT, 0);
+                case GATHER -> MPI.COMM_WORLD.Gather(send, 0, send.length, MPI.INT,
+                        collective, 0, receive.length, MPI.INT, 0);
             }
             elapsed[0] = System.nanoTime() - started;
-            if (configuration.operation() != Operation.BANDWIDTH || rank == 1) {
-                verify(receive, configuration.operation() == Operation.COPY ? rank : 0, iteration);
+            if (gather) {
+                if (rank == 0) {
+                    for (int source = 0; source < ranks; source++) {
+                        verify(collective, source * send.length, send.length, source, iteration);
+                    }
+                }
+            } else if (configuration.operation() != Operation.BANDWIDTH || rank == 1) {
+                verify(receive, 0, receive.length, configuration.operation() == Operation.COPY || scatter ? rank : 0,
+                        iteration);
             }
             MPI.COMM_WORLD.Reduce(elapsed, 0, maximum, 0, 1, MPI.LONG, MPI.MAX, 0);
             if (rank == 0 && iteration >= configuration.warmups()) {
@@ -103,9 +127,9 @@ public final class MpiMicrobenchmark {
         return 1 + index + rank * 65_537 + iteration * 97;
     }
 
-    private static void verify(int[] received, int expectedSource, int iteration) {
-        for (int index = 0; index < received.length; index++) {
-            if (received[index] != pattern(expectedSource, iteration, index)) {
+    private static void verify(int[] received, int offset, int length, int expectedSource, int iteration) {
+        for (int index = 0; index < length; index++) {
+            if (received[offset + index] != pattern(expectedSource, iteration, index)) {
                 throw new AssertionError("MPI benchmark payload mismatch at word " + index);
             }
         }
