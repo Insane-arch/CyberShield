@@ -4,7 +4,6 @@ import cybershield.DistributedBatch;
 import cybershield.MpjGraphResult;
 import cybershield.MpjGraphResult.Exchange;
 import cybershield.NetworkFactory;
-import cybershield.SequentialSimulator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -127,20 +126,15 @@ public final class GraphSimulation {
     }
 
     private static long verify(int[] global, int total, int steps, int scenario) {
-        var reference = NetworkFactory.createChainScenario(global.length, scenario);
-        var simulator = new SequentialSimulator(reference);
+        var reference = new SequentialStepReference(global.length, scenario);
         long started = System.nanoTime();
-        for (int step = 0; step < steps; step++) {
-            simulator.runStep();
-        }
+        reference.advanceTo(steps);
         long elapsed = System.nanoTime() - started;
-        for (int index = 0; index < global.length; index++) {
-            int expected = reference.getComputer(index + 1).isCompromised() ? 1 : 0;
-            if (global[index] != expected) {
-                throw new AssertionError("Different compromised state at computer " + (index + 1));
-            }
+        int mismatch = reference.firstMismatch(global);
+        if (mismatch != 0) {
+            throw new AssertionError("Different compromised state at computer " + mismatch);
         }
-        if (total != simulator.getCompromisedCount()) {
+        if (total != reference.compromisedCount()) {
             throw new AssertionError("Reduced count disagrees with the sequential reference.");
         }
         return elapsed;

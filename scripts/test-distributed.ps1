@@ -72,6 +72,9 @@ try {
         Invoke-Verification "mpj-test-compilation" { & $javac -encoding UTF-8 -cp $mpjClasspath -d $testClasses @mpjTests }
         Invoke-Verification "BatchResultChecks" { & $java -cp $mpjClasspath cybershieldmpi.BatchResultChecks }
         Invoke-Verification "ChainPartitionChecks" { & $java -cp $mpjClasspath cybershieldmpi.ChainPartitionChecks }
+        Invoke-Verification "SequentialStepReferenceChecks" {
+            & $java -cp $mpjClasspath cybershieldmpi.SequentialStepReferenceChecks
+        }
     }
 
     $verified = $true
