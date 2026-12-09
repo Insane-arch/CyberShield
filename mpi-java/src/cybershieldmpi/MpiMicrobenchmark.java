@@ -6,7 +6,7 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG, BANDWIDTH }
+    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -53,12 +53,16 @@ public final class MpiMicrobenchmark {
                 send[index] = pattern(rank, iteration, index);
             }
             Arrays.fill(receive, 0);
+            if (configuration.operation() == Operation.BROADCAST && rank == 0) {
+                System.arraycopy(send, 0, receive, 0, send.length);
+            }
             MPI.COMM_WORLD.Barrier();
             long started = System.nanoTime();
             switch (configuration.operation()) {
                 case COPY -> System.arraycopy(send, 0, receive, 0, send.length);
                 case PING_PONG -> pingPong(send, receive, rank);
                 case BANDWIDTH -> transfer(send, receive, rank);
+                case BROADCAST -> MPI.COMM_WORLD.Bcast(receive, 0, receive.length, MPI.INT, 0);
             }
             elapsed[0] = System.nanoTime() - started;
             if (configuration.operation() != Operation.BANDWIDTH || rank == 1) {
