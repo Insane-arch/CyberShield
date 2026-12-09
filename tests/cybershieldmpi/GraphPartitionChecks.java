@@ -7,6 +7,11 @@ public final class GraphPartitionChecks {
         var graph = GraphTopology.grid(3, 4);
         int[] owners = {0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3};
         var partition = new GraphPartition(graph, 4, owners);
+        var contiguous = GraphPartition.contiguous(graph, 5);
+        check(Arrays.equals(contiguous.owners(), new int[] {0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4}),
+                "Contiguous partition does not balance successive vertices");
+        check(Arrays.equals(GraphPartition.contiguous(graph, 5).owners(), contiguous.owners()),
+                "Contiguous partition changed across runs");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");

@@ -1,6 +1,5 @@
 package cybershieldmpi;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** Immutable single-owner assignment for every topology vertex. */
@@ -23,6 +22,17 @@ public final class GraphPartition {
                 throw new IllegalArgumentException("Partition owner is outside the communicator.");
             }
         }
+    }
+
+    public static GraphPartition contiguous(GraphTopology topology, int ranks) {
+        if (topology == null || topology.nodes().isEmpty() || ranks < 1 || ranks > 1024) {
+            throw new IllegalArgumentException("Partitioning requires a nonempty topology and 1 to 1024 ranks.");
+        }
+        int[] owners = new int[topology.nodes().size()];
+        for (int vertex = 0; vertex < owners.length; vertex++) {
+            owners[vertex] = (int) ((long) vertex * ranks / owners.length);
+        }
+        return new GraphPartition(topology, ranks, owners);
     }
 
     public int ranks() { return ranks; }
