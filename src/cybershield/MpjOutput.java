@@ -17,6 +17,9 @@ final class MpjOutput {
     private record Line(long sequence, String text, int bytes) {
     }
 
+    record Capture(List<String> lines, MpjOutputStats stats) {
+    }
+
     private final MpjOutputLimits limits;
     private final ArrayDeque<Line> recent = new ArrayDeque<>();
     private final List<Line> required = new ArrayList<>();
@@ -24,31 +27,38 @@ final class MpjOutput {
     private Line rankFailure;
     private int retainedBytes;
     private long sequence;
+    private long droppedLines;
+    private long droppedBytes;
+    private long truncatedLines;
 
     private MpjOutput(MpjOutputLimits limits) {
         this.limits = limits;
     }
 
-    static List<String> collect(InputStream input, MpjOutputLimits limits, Consumer<String> observer) throws IOException {
+    static Capture collect(InputStream input, MpjOutputLimits limits, Consumer<String> observer) throws IOException {
         var output = new MpjOutput(limits);
         byte[] line = new byte[limits.maxLineBytes()];
         int length = 0;
-        boolean truncated = false;
+        long rawBytes = 0;
+        int last = -1;
         try (var reader = new BufferedInputStream(input)) {
             for (int value; (value = reader.read()) != -1;) {
                 if (value == '\n') {
-                    output.add(line, length, truncated, observer);
+                    output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
                     length = 0;
-                    truncated = false;
-                } else if (length < line.length) {
-                    line[length++] = (byte) value;
+                    rawBytes = 0;
+                    last = -1;
                 } else {
-                    truncated = true;
+                    rawBytes++;
+                    last = value;
+                    if (length < line.length) {
+                        line[length++] = (byte) value;
+                    }
                 }
             }
         }
-        if (length != 0 || truncated) {
-            output.add(line, length, truncated, observer);
+        if (rawBytes != 0) {
+            output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
         }
         var combined = new ArrayList<>(output.required);
         combined.addAll(output.recent);
@@ -59,11 +69,17 @@ final class MpjOutput {
             combined.add(output.rankFailure);
         }
         combined.sort(Comparator.comparingLong(Line::sequence));
-        return combined.stream().map(Line::text).toList();
+        return new Capture(combined.stream().map(Line::text).toList(),
+                new MpjOutputStats(output.droppedLines, output.droppedBytes, output.truncatedLines));
     }
 
-    private void add(byte[] line, int length, boolean truncated, Consumer<String> observer) throws IOException {
-        int bytes = length > 0 && !truncated && line[length - 1] == '\r' ? length - 1 : length;
+    private void add(byte[] line, int length, long rawBytes, Consumer<String> observer) throws IOException {
+        int bytes = (int) Math.min(length, rawBytes);
+        boolean truncated = rawBytes > bytes;
+        if (truncated) {
+            truncatedLines++;
+            droppedBytes += rawBytes - bytes;
+        }
         String text = new String(line, 0, bytes, StandardCharsets.UTF_8);
         var entry = new Line(sequence++, text, bytes);
         if (MpjBatchResult.requiredOutput(text) || MpjGraphResult.requiredOutput(text)) {
@@ -72,18 +88,32 @@ final class MpjOutput {
             }
             required.add(entry);
         } else if (text.startsWith(MpjGraphResult.CHECKPOINT_SAVED_PREFIX)) {
+            if (lastCheckpoint != null) {
+                discard(lastCheckpoint);
+            }
             lastCheckpoint = entry;
         } else if (MpjProcess.rankFailureLine(text)) {
             if (rankFailure == null) {
                 rankFailure = entry;
+            } else {
+                discard(entry);
             }
         } else if (limits.maxLines() > 0 && bytes <= limits.maxBytes()) {
             while (recent.size() >= limits.maxLines() || retainedBytes + bytes > limits.maxBytes()) {
-                retainedBytes -= recent.removeFirst().bytes();
+                Line oldest = recent.removeFirst();
+                retainedBytes -= oldest.bytes();
+                discard(oldest);
             }
             recent.addLast(entry);
             retainedBytes += bytes;
+        } else {
+            discard(entry);
         }
         observer.accept(text);
+    }
+
+    private void discard(Line entry) {
+        droppedLines++;
+        droppedBytes += entry.bytes();
     }
 }

@@ -50,7 +50,11 @@ public final class MpjBatchExecution {
         }
     }
 
-    public record Run(MpjBatchResult result, Duration processElapsed, List<String> output) {
+    public record Run(MpjBatchResult result, Duration processElapsed, List<String> output, MpjOutputStats outputStats) {
+        public Run(MpjBatchResult result, Duration processElapsed, List<String> output) {
+            this(result, processElapsed, output, MpjOutputStats.NONE);
+        }
+
         public Run {
             output = List.copyOf(output);
         }
@@ -70,7 +74,8 @@ public final class MpjBatchExecution {
         }
         var launched = MpjProcess.run(configuration.environment(), configuration.ranks(), configuration.timeout(),
                 "BatchSimulation", arguments, configuration.outputLimits(), onOutput);
-        return new Run(parse(configuration, launched.output()), launched.processElapsed(), launched.output());
+        return new Run(parse(configuration, launched.output()), launched.processElapsed(), launched.output(),
+                launched.outputStats());
     }
 
     private static MpjBatchResult parse(Configuration configuration, List<String> output) throws IOException {

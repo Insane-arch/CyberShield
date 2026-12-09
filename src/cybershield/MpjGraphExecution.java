@@ -38,9 +38,14 @@ public final class MpjGraphExecution {
     }
 
     public record Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output,
-            int verifiedSnapshots) {
+            int verifiedSnapshots, MpjOutputStats outputStats) {
         public Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output) {
             this(executionId, result, processElapsed, output, 0);
+        }
+
+        public Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output,
+                int verifiedSnapshots) {
+            this(executionId, result, processElapsed, output, verifiedSnapshots, MpjOutputStats.NONE);
         }
 
         public Run {
@@ -63,7 +68,12 @@ public final class MpjGraphExecution {
     }
 
     public record SavedCheckpoint(Path file, GraphCheckpoint.Snapshot snapshot, Duration processElapsed,
-            List<String> output) {
+            List<String> output, MpjOutputStats outputStats) {
+        public SavedCheckpoint(Path file, GraphCheckpoint.Snapshot snapshot, Duration processElapsed,
+                List<String> output) {
+            this(file, snapshot, processElapsed, output, MpjOutputStats.NONE);
+        }
+
         public SavedCheckpoint {
             output = List.copyOf(output);
         }
@@ -104,7 +114,7 @@ public final class MpjGraphExecution {
                 }
             }
             int snapshots = verifySnapshotReport(configuration, result, process.output());
-            return new Run(execution, result, process.processElapsed(), process.output(), snapshots);
+            return new Run(execution, result, process.processElapsed(), process.output(), snapshots, process.outputStats());
         } catch (IllegalArgumentException failure) {
             throw new IOException("Unverified MPJ graph: " + failure.getMessage(), failure);
         }
@@ -132,7 +142,7 @@ public final class MpjGraphExecution {
         if (!process.output().contains(MpjGraphResult.CHECKPOINT_SAVED_PREFIX + snapshot.completedSteps())) {
             throw new IOException("MPJ did not report the persisted graph checkpoint.");
         }
-        return new SavedCheckpoint(file, snapshot, process.processElapsed(), process.output());
+        return new SavedCheckpoint(file, snapshot, process.processElapsed(), process.output(), process.outputStats());
     }
 
     private static MpjProcess.Run launch(Configuration configuration, Checkpoints checkpoints, boolean stop,

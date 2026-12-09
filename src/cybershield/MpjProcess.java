@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /** Local MPJ process lifecycle shared by the batch and graph adapters. */
 final class MpjProcess {
-    record Run(Duration processElapsed, List<String> output) {
+    record Run(Duration processElapsed, List<String> output, MpjOutputStats outputStats) {
     }
 
     private MpjProcess() {
@@ -52,11 +52,11 @@ final class MpjProcess {
                 throw new IOException("MPJ " + program + " exceeded its process timeout.");
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
-            List<String> lines = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
+            var captured = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
             if (process.exitValue() != 0) {
                 throw new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
             }
-            return new Run(elapsed, lines);
+            return new Run(elapsed, captured.lines(), captured.stats());
         } catch (TimeoutException failure) {
             throw new IOException("Timed out reading MPJ output.", failure);
         } catch (ExecutionException failure) {
