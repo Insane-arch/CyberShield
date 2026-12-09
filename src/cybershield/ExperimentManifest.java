@@ -41,6 +41,10 @@ public record ExperimentManifest(UUID id, UUID replayOf, String sourceRevision, 
 
     public sealed interface Case permits Graph, Socket {
         String name();
+        int computers();
+        int steps();
+        int warmups();
+        int trials();
         String line();
     }
 

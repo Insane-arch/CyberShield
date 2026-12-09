@@ -35,17 +35,19 @@ public final class ExperimentArchiveChecks {
         var socket = new ExperimentManifest.Socket("socket", 11, 5, 3, DistributedBatch.Scheduling.DYNAMIC,
                 List.of(workerPort), 3, WorkerProtocol.FRAMED_V1, 0, 1);
         var manifest = ExperimentManifest.capture("unknown", List.of(graph, socket));
-        check(ExperimentArchive.compatible(graph,
-                new ExperimentManifest.Graph("graph", 11, 5, 0, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2)),
+        check(ExperimentArchive.incompatibleField(graph,
+                new ExperimentManifest.Graph("graph", 11, 5, 0, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2)) == null,
                 "Equivalent graph workloads should compare across rank counts and exchange modes");
-        check(!ExperimentArchive.compatible(graph,
-                new ExperimentManifest.Graph("graph", 11, 5, 2, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2)),
+        check("scenario".equals(ExperimentArchive.incompatibleField(graph,
+                new ExperimentManifest.Graph("graph", 11, 5, 2, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2))),
                 "Graph comparison must reject different defence scenarios");
-        check(ExperimentArchive.compatible(socket,
+        check(ExperimentArchive.incompatibleField(socket,
                 new ExperimentManifest.Socket("socket", 11, 5, 3, DistributedBatch.Scheduling.ROUND_ROBIN,
-                        List.of(12345, 12346), 1, WorkerProtocol.LEGACY, 0, 1)),
+                        List.of(12345, 12346), 1, WorkerProtocol.LEGACY, 0, 1)) == null,
                 "Equivalent socket workloads should compare across execution strategies");
-        check(!ExperimentArchive.compatible(socket, graph), "Graph and socket timing intervals differ");
+        check("backend".equals(ExperimentArchive.incompatibleField(socket,
+                new ExperimentManifest.Graph("socket", 11, 5, 0, 3, MpjGraphResult.Exchange.BLOCKING, 0, 1))),
+                "Graph and socket timing intervals differ");
         Path input = archive.resolve("input.tsv");
         manifest.write(input);
         check(ExperimentManifest.read(input).equals(manifest), "Experiment manifest did not round trip");
@@ -98,7 +100,7 @@ public final class ExperimentArchiveChecks {
                     List::removeLast);
             assertRejectedCsv(project, original, replay, "graph", "duplicate execution_id",
                     rows -> setCell(rows, 2, "execution_id", cell(rows, 1, "execution_id")));
-            assertRejectedCsv(project, original, replay, "graph", "field computers",
+            assertRejectedCsv(project, original, replay, "graph", "newer case-graph.csv: Archive CSV field computers expected '11' but found '999'",
                     rows -> setCell(rows, 1, "computers", "999"));
             assertRejectedCsv(project, original, replay, "graph", "field partition_sizes",
                     rows -> setCell(rows, 1, "partition_sizes", "3|4|4"));
@@ -112,7 +114,7 @@ public final class ExperimentArchiveChecks {
                     rows -> setCell(rows, 1, "worker_protocol", "LEGACY"));
             assertRejectedCsv(project, original, replay, "socket", "field worker_ports",
                     rows -> setCell(rows, 1, "worker_ports", "65536"));
-            assertRejectedArtifact(project, original, replay, "manifest.tsv", "different ordered cases",
+            assertRejectedArtifact(project, original, replay, "manifest.tsv", "position 2 (socket): field steps differs",
                     rows -> rows.set(3, rows.get(3).replace("socket\tsocket\t11\t5", "socket\tsocket\t11\t6")));
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
                     rows -> rows.set(rows.size() - 1, "socket\tFAILED\tIOException"));

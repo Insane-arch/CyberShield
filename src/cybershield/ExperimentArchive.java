@@ -142,11 +142,14 @@ public final class ExperimentArchive {
         var originalCases = originalManifest.cases();
         var newCases = newManifest.cases();
         if (originalCases.size() != newCases.size()) {
-            throw new IOException("Archives contain different ordered cases.");
+            throw new IOException("Archives contain different ordered cases: expected " + originalCases.size()
+                    + " entries, found " + newCases.size() + ".");
         }
         for (int index = 0; index < originalCases.size(); index++) {
-            if (!compatible(originalCases.get(index), newCases.get(index))) {
-                throw new IOException("Archives contain different ordered cases.");
+            String field = incompatibleField(originalCases.get(index), newCases.get(index));
+            if (field != null) {
+                throw new IOException("Archives contain different ordered cases at position " + (index + 1)
+                        + " (" + originalCases.get(index).name() + "): field " + field + " differs.");
             }
         }
         requireCompletedJournal(first, originalManifest);
@@ -155,30 +158,49 @@ public final class ExperimentArchive {
         for (int index = 0; index < originalCases.size(); index++) {
             var entry = originalCases.get(index);
             var newEntry = newCases.get(index);
-            String csv = csvName(entry);
-            comparisons.add(new Comparison(entry.name(), mean(first.lines(csv), entry),
-                    mean(second.lines(csv), newEntry)));
+            comparisons.add(new Comparison(entry.name(), compareCase(first, entry, "original"),
+                    compareCase(second, newEntry, "newer")));
         }
         first.verify(originalManifest);
         second.verify(newManifest);
         return List.copyOf(comparisons);
     }
 
-    static boolean compatible(ExperimentManifest.Case original, ExperimentManifest.Case newer) {
+    static String incompatibleField(ExperimentManifest.Case original, ExperimentManifest.Case newer) {
         if (!original.name().equals(newer.name())) {
-            return false;
+            return "case_name";
+        }
+        if (original.getClass() != newer.getClass()) {
+            return "backend";
         }
         if (original instanceof ExperimentManifest.Graph first && newer instanceof ExperimentManifest.Graph second) {
-            return first.computers() == second.computers() && first.steps() == second.steps()
-                    && first.scenario() == second.scenario() && first.warmups() == second.warmups()
-                    && first.trials() == second.trials();
+            if (first.scenario() != second.scenario()) {
+                return "scenario";
+            }
+        } else if (original instanceof ExperimentManifest.Socket first && newer instanceof ExperimentManifest.Socket second
+                && first.tasks() != second.tasks()) {
+            return "tasks";
         }
-        if (original instanceof ExperimentManifest.Socket first && newer instanceof ExperimentManifest.Socket second) {
-            return first.computers() == second.computers() && first.steps() == second.steps()
-                    && first.tasks() == second.tasks() && first.warmups() == second.warmups()
-                    && first.trials() == second.trials();
+        if (original.computers() != newer.computers()) {
+            return "computers";
         }
-        return false;
+        if (original.steps() != newer.steps()) {
+            return "steps";
+        }
+        if (original.warmups() != newer.warmups()) {
+            return "warmups";
+        }
+        return original.trials() == newer.trials() ? null : "trials";
+    }
+
+    private static double compareCase(ExperimentEvidence archive, ExperimentManifest.Case entry, String side)
+            throws IOException {
+        String file = csvName(entry);
+        try {
+            return mean(archive.lines(file), entry);
+        } catch (IOException failure) {
+            throw new IOException("Cannot compare " + side + " " + file + ": " + failure.getMessage(), failure);
+        }
     }
 
     private static void requireCompletedJournal(ExperimentEvidence archive, ExperimentManifest manifest)
@@ -204,10 +226,7 @@ public final class ExperimentArchive {
     private static double mean(List<String> lines, ExperimentManifest.Case entry) throws IOException {
         String field = entry instanceof ExperimentManifest.Graph
                 ? "max_rank_propagation_ns" : "distributed_end_to_end_ns";
-        int expectedTrials = switch (entry) {
-            case ExperimentManifest.Graph graph -> graph.trials();
-            case ExperimentManifest.Socket socket -> socket.trials();
-        };
+        int expectedTrials = entry.trials();
         if (lines.isEmpty()) {
             throw new IOException("Archive CSV is missing its header.");
         }
@@ -331,9 +350,20 @@ public final class ExperimentArchive {
     private static void requireField(List<String> header, String[] row, String field, Object expected)
             throws IOException {
         int position = header.indexOf(field);
-        if (position < 0 || !row[position].equals(expected.toString())) {
-            throw new IOException("Archive CSV field " + field + " does not match the manifest.");
+        if (position < 0) {
+            throw new IOException("Archive CSV field " + field + " is missing.");
         }
+        String actual = row[position];
+        if (!actual.equals(expected.toString())) {
+            throw new IOException("Archive CSV field " + field + " expected '" + preview(expected.toString())
+                    + "' but found '" + preview(actual) + "'.");
+        }
+    }
+
+    private static String preview(String value) {
+        int limit = 80;
+        String trimmed = value.substring(0, Math.min(value.length(), limit)).replaceAll("\\p{Cntrl}", "?");
+        return value.length() > limit ? trimmed + "..." : trimmed;
     }
 
     static String csvName(ExperimentManifest.Case entry) {
