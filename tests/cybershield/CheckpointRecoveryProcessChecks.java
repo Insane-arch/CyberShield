@@ -36,12 +36,41 @@ public final class CheckpointRecoveryProcessChecks {
             verifyExclusiveOwnership(directory, lastPort);
             verifyInterruptedWrite(directory, lastPort);
             verifyAtomicReplacementFailure(directory, lastPort);
+            verifyAbruptClientExit(directory);
         } finally {
             Files.deleteIfExists(directory.resolve("tasks.cscp"));
             Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
             Files.delete(directory);
         }
         System.out.println("PASS: Separate client JVMs persisted, resumed and reread one TCP checkpoint.");
+    }
+
+    private static void verifyAbruptClientExit(Path parent) throws Exception {
+        Path directory = Files.createTempDirectory(parent, "abrupt-");
+        try {
+            try (var first = startWorker()) {
+                String output = runClient("abrupt", directory, first.port(), 73);
+                check(output.contains("HALT with a durable result and partial staging file"),
+                        "Fixture did not stop during a staged write: " + output);
+                first.verify(1);
+            }
+            try (var files = Files.list(directory)) {
+                check(files.filter(path -> path.getFileName().toString().endsWith(".tmp")).count() == 1,
+                        "The halted process should leave one unfinished staging file");
+            }
+            try (var replacement = startWorker()) {
+                check(runClient("resume", directory, replacement.port()).contains("PASS restored 1 and ran 4"),
+                        "Restart did not recover the durable result after abrupt exit");
+                replacement.verify(4);
+            }
+        } finally {
+            try (var files = Files.list(directory)) {
+                for (Path file : files.toList()) {
+                    Files.delete(file);
+                }
+            }
+            Files.delete(directory);
+        }
     }
 
     private static void verifyAtomicReplacementFailure(Path directory, int port) throws Exception {
@@ -109,7 +138,7 @@ public final class CheckpointRecoveryProcessChecks {
     public static final class Client {
         public static void main(String[] args) throws Exception {
             String mode = args[0];
-            boolean start = mode.equals("start");
+            boolean start = mode.equals("start") || mode.equals("abrupt");
             Path directory = Path.of(args[1]);
             int port = Integer.parseInt(args[2]);
             var tasks = DistributedBatch.chainWorkload(20, 19, 5);
@@ -119,6 +148,9 @@ public final class CheckpointRecoveryProcessChecks {
             try {
                 var results = CheckpointedBatch.run(request, configuration, progress -> {
                     if (start && progress.taskId() == 1 && progress.status() == DistributedBatch.Status.COMPLETED) {
+                        if (mode.equals("abrupt")) {
+                            haltDuringStaging(configuration.checkpointFile());
+                        }
                         Thread.currentThread().interrupt();
                     }
                     if (mode.equals("hold") && progress.taskId() == 1) {
@@ -151,14 +183,36 @@ public final class CheckpointRecoveryProcessChecks {
                 System.out.println("PASS competing checkpoint owner refused");
             }
         }
+
+        private static void haltDuringStaging(Path checkpoint) {
+            try {
+                var durable = ByteBuffer.wrap(Files.readAllBytes(checkpoint));
+                CheckpointPublisher.publish(checkpoint, durable, true, (file, contents) -> {
+                    ByteBuffer partial = contents.slice(0, contents.remaining() / 2);
+                    while (partial.hasRemaining()) {
+                        file.write(partial);
+                    }
+                    file.force(true);
+                    System.out.println("HALT with a durable result and partial staging file");
+                    System.out.flush();
+                    Runtime.getRuntime().halt(73);
+                });
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        }
     }
 
     private static String runClient(String mode, Path directory, int port) throws Exception {
+        return runClient(mode, directory, port, 0);
+    }
+
+    private static String runClient(String mode, Path directory, int port, int expectedExit) throws Exception {
         Process process = startClient(mode, directory, port);
         try {
             check(process.waitFor(10, TimeUnit.SECONDS), "Checkpoint client exceeded its deadline");
             String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            check(process.exitValue() == 0, "Checkpoint client failed: " + output);
+            check(process.exitValue() == expectedExit, "Unexpected checkpoint client exit: " + output);
             return output;
         } finally {
             if (process.isAlive()) {
