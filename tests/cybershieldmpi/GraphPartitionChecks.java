@@ -45,6 +45,20 @@ public final class GraphPartitionChecks {
                 && cutPartition.quality().minimumDegreeLoad() == 4 && cutPartition.quality().maximumDegreeLoad() == 6
                 && cutPartition.quality().crossPartitionEdges() == 3,
                 "Partition quality metrics disagree with vertex and edge enumeration");
+        var strategies = GraphPartitionComparison.compare(greedyGraph, 4);
+        check(strategies.size() == GraphPartition.Strategy.values().length
+                && strategies.values().stream().allMatch(item -> item.topology() == greedyGraph
+                        && item.ranks() == 4 && item.vertexCount() == 64),
+                "Strategy comparison changed the equivalent graph workload");
+        try {
+            var csv = java.nio.file.Files.createTempFile("partition-comparison-", ".csv");
+            java.nio.file.Files.delete(csv);
+            GraphPartitionComparison.writeCsv(greedyGraph, 4, csv);
+            check(java.nio.file.Files.readAllLines(csv).size() == 6, "Comparison CSV omitted a strategy");
+            java.nio.file.Files.delete(csv);
+        } catch (java.io.IOException error) {
+            throw new AssertionError("Comparison CSV could not be written", error);
+        }
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
