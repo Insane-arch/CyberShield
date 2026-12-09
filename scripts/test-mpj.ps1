@@ -160,3 +160,12 @@ Assert-MpjRun -Name "Delta graph with idle ranks" `
 Assert-MpjRun -Name "Reject unknown arbitrary graph exchange" `
     -LauncherArguments "-Program GraphMpiSimulation -Ranks 3 -ProgramArguments @('ring','7','2','UNKNOWN')" `
     -ShouldSucceed $false -ExpectedOutput @("GraphMpiSimulation did not report verified completion")
+Assert-MpjRun -Name "Report local MPI measurement capabilities" `
+    -LauncherArguments "-Program MpiRuntimeCapabilities -Ranks 2" `
+    -ShouldSucceed $true -ExpectedOutput @("MPI CAPABILITIES PASS: ranks=2", "measurement_clock=System.nanoTime",
+        "runtime_collective_messages=unavailable runtime_transport_bytes=unavailable")
+Assert-MpjRun -Name "Verify graph delta profiling counts and timing output" `
+    -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('star','171','8','DELTA','--profile')" `
+    -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH PASS: vertices=171 steps=8 exchange=DELTA compromised=171 ranks=5",
+        "MPI APPLICATION CALLS: allreduce=0 sendrecv=0 irecv=64 isend=64 waitall=40",
+        "MPI APPLICATION SUM_RANK_NS: allreduce=0 sendrecv=0")

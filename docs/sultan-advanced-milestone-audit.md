@@ -246,3 +246,12 @@ The original 170 rows describe the evidence at `194dec5`. The December 9 third p
 | 604 | COMPLETED | `72079c1` measured verified zero-, one- and three-boundary layouts at fixed communicator and workload. Per-rank work changes with ownership. The results are local comparison data. |
 | 627 | COMPLETED | `e8d93fb`, `a072881`, `522770c` and `3861d53` verified compatible comparisons, archive fingerprints, contradictory CSV rejection, executability of recorded arguments and ordered failures. |
 | 650 | COMPLETED | This reconciliation and the third-plan [development checkpoint](sultan-development-progress.md) tie each verification claim to its scope and supporting change. The [handover](sultan-manual-integration-handover.md) records the local and manual validation boundary. |
+## Fourth-plan MPI measurement reconciliation
+
+| Milestone | Status | New evidence |
+| --- | --- | --- |
+| 516 | PARTIALLY IMPLEMENTED | `d7ea55c` shows five of six computation-first trials were complete at the first MPJ request query, compared with zero of six immediate trials. The query and scheduling can affect the observation. Asynchronous progress during computation remains unmeasured. |
+| 594 | PARTIALLY IMPLEMENTED | `3d510c2`, `7df16f3`, and `7723be1` verify per-operation invocation counts and elapsed durations at the application boundary. The inspected multicore runtime provides no collective-internal message counter. |
+| 595 | PARTIALLY IMPLEMENTED | `4b10637` verifies logical payloads from five graph exchange modes. The runtime capability report leaves actual transport bytes unavailable. |
+
+The installed MPJ API inspection and live measurements are recorded in the [runtime measurement guide](mpj-runtime-measurements.md).
