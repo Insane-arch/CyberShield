@@ -82,7 +82,7 @@ public final class MpjGraphExecution {
     private MpjGraphExecution() {
     }
 
-    /** Streams launcher output on a reader thread and returns verified metrics on success. */
+    /** Delivers bounded launcher output and returns verified metrics on success. */
     public static Run run(Configuration configuration, Consumer<String> onOutput)
             throws IOException, InterruptedException {
         return run(configuration, new Checkpoints(null, 0, null), onOutput);

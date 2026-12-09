@@ -39,3 +39,34 @@ count, propagation time, local computation time, exchange time and convergence
 time. The graph summary reports requested and executed step counts. MPI rank
 measurements are emitted after the graph finishes. Their format and the
 adapter's deadline are verified by the distributed suite.
+
+### Launch output and process lifecycle
+
+Both Java MPI adapters accept `MpjOutputLimits`. By default, the recent
+diagnostic window retains up to 512 lines and 256 KiB, with a limit of
+8,192 input bytes per line. Set the ordinary line and byte limits to
+zero to retain just the required records. Structured results, completion
+markers and rank failure indications have separate bounded storage.
+Only the last successful checkpoint-publication marker is retained.
+
+The adapters return `MpjOutputStats` with discarded lines, discarded
+UTF-8 input bytes excluding line endings, and truncated-line counts.
+Observer notifications are subject to their own 256-line queue. A slow
+observer can lose notifications while the launch output is still drained
+and the result verified. The caller gets the observer drop and stall
+indicators. The adapter allows a maximum of 250 ms to finish delivery
+after reading the output, bounded further by the process time remaining.
+A callback already executing is interrupted when delivery is abandoned.
+
+An observer exception stops new notifications and preserves its cause
+while the adapter drains process output. Launch, timeout, nonzero-exit,
+output, observer, rank and result failures have typed reasons in
+`MpjExecutionException`. The exception includes the program, exit code
+when known, and retained diagnostics when capture completed.
+
+The local adapter tracks observed launcher descendants and stops them
+when the parent exits, the deadline passes or the caller interrupts the
+run. This includes observed children that inherited its output pipe.
+The cleanup scope covers project-owned processes observed through the
+launcher. External MPJ daemons and descendants that detach before they
+are observed are outside that scope.

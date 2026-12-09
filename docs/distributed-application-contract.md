@@ -42,9 +42,10 @@ var tasks = run.result().tasks();
 ```
 
 The caller owns the background thread and may interrupt it to cancel the child
-process. The output consumer runs on the adapter's reader thread. Post Swing
+process. A separate, bounded observer delivers output. Post Swing
 updates to the Event Dispatch Thread with `SwingUtilities.invokeLater`.
-Launch and verification failures are reported as `IOException`. Invalid
+Launcher and result failures report a typed `MpjExecutionException`,
+which extends `IOException`. Invalid
 configuration is reported as `IllegalArgumentException`.
 
 The `--structured` option also exposes versioned machine records through
@@ -70,7 +71,7 @@ contracts. Physical integration belongs to the project members.
 
 | Application operation | Interface | Progress and result |
 | --- | --- | --- |
-| Run one chain partitioned across MPJ ranks | `MpjGraphExecution.run(Configuration, onOutput)` | Reader-thread launcher output plus verified totals, rank metrics and elapsed process time |
+| Run one chain partitioned across MPJ ranks | `MpjGraphExecution.run(Configuration, onOutput)` | Bounded launcher callbacks plus verified totals, rank metrics and elapsed process time |
 | Restart independent TCP tasks | `CheckpointedBatch.run(Request, Configuration, onProgress)` | Caller-thread callbacks with original task IDs and restored-result flags |
 | Inspect TCP scheduling | `BatchDiagnostics.run(Request, Scheduling, onResult)` | Existing terminal results plus a bounded event snapshot with worker filtering and CSV export |
 

@@ -65,7 +65,7 @@ Create `MpjGraphExecution.Configuration` with the compiled classes, rank count,
 workload, exchange mode, convergence flag and process deadline. Use
 `MpjBatchExecution.Environment.discover` to find the installed MPJ runtime.
 The graph adapter verifies the structured result and reports launch output
-through a callback on its reader thread. The synchronous return contains a
+through a bounded callback queue on a separate delivery thread. The synchronous return contains a
 run UUID, elapsed launch time and per-rank metrics. Independent MPJ tasks
 continue to use the existing `MpjBatchExecution` entry point.
 

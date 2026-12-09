@@ -63,7 +63,7 @@ public final class MpjBatchExecution {
     private MpjBatchExecution() {
     }
 
-    /** Runs synchronously and invokes the progress consumer on an output-reader thread. */
+    /** Runs synchronously with bounded progress delivery on a separate observer thread. */
     public static Run run(Configuration configuration, Consumer<String> onOutput)
             throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
