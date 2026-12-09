@@ -11,6 +11,7 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -49,6 +50,7 @@ public class WorkerServer {
         System.out.println(
                 "Maximum sessions must be a positive integer.");
         System.out.println("Omit the health port to disable health checks.");
+        System.out.println("Set -Dcybershield.sessionTimeoutMs=N for an absolute session limit; 0 disables it.");
     }
 
     private static void configurationError(String message) {
@@ -90,7 +92,7 @@ public class WorkerServer {
 
     private static int processSession(
             Socket connection,
-            int readTimeoutMs) throws IOException {
+            int readTimeoutMs, WorkerSessionDeadline deadline) throws IOException {
 
         connection.setSoTimeout(readTimeoutMs);
 
@@ -108,6 +110,7 @@ public class WorkerServer {
                                 connection.getOutputStream())
         ) {
 
+            deadline.check();
             var greeting = WorkerProtocol.accept(input, output);
             int taskCount = greeting.tasks();
 
@@ -119,6 +122,7 @@ public class WorkerServer {
                     index < taskCount;
                     index++) {
 
+                deadline.check();
                 WorkerTaskMessage message = greeting.protocol().readTask(input, index + 1);
                 int taskId = message.id();
                 DistributedBatch.Task task = message.task();
@@ -129,9 +133,10 @@ public class WorkerServer {
                         + ", scenario=" + task.scenario());
 
                 long started = reportTiming ? System.nanoTime() : 0;
-                int result = task.sequentialTotal();
+                int result = simulate(task, deadline);
                 long simulationNanos = reportTiming ? System.nanoTime() - started : 0;
 
+                deadline.check();
                 greeting.protocol().writeResult(output, new WorkerResponse(taskId, result));
                 output.flush();
 
@@ -151,9 +156,26 @@ public class WorkerServer {
         }
     }
 
-    public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort) {
+    private static int simulate(DistributedBatch.Task task, WorkerSessionDeadline deadline) throws IOException {
+        if (!deadline.enabled()) {
+            return task.sequentialTotal();
+        }
+        var simulator = new SequentialSimulator(NetworkFactory.createChainScenario(task.computers(), task.scenario()));
+        for (int step = 0; step < task.steps(); step++) {
+            deadline.check();
+            simulator.runStep();
+        }
+        return simulator.getCompromisedCount();
+    }
+
+    public record Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort,
+            int sessionTimeoutMs) {
         public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions) {
             this(endpoint, readTimeoutMs, maxSessions, 0);
+        }
+
+        public Configuration(InetSocketAddress endpoint, int readTimeoutMs, int maxSessions, int healthPort) {
+            this(endpoint, readTimeoutMs, maxSessions, healthPort, 0);
         }
 
         public Configuration {
@@ -165,6 +187,9 @@ public class WorkerServer {
             }
             if (readTimeoutMs <= 0 || maxSessions <= 0) {
                 throw new IllegalArgumentException("Read timeout and maximum sessions must be positive.");
+            }
+            if (sessionTimeoutMs < 0) {
+                throw new IllegalArgumentException("Absolute session timeout must be zero or a positive integer.");
             }
             if (healthPort < 0 || healthPort > 65535 || healthPort == endpoint.getPort()) {
                 throw new IllegalArgumentException("The health port must be between 1 and 65535 and differ from the simulation port.");
@@ -188,7 +213,9 @@ public class WorkerServer {
             int maxSessions = args.length >= 4
                     ? parsePositiveInteger(args[3], "Maximum sessions") : DEFAULT_MAX_SESSIONS;
             int healthPort = args.length == 5 ? parsePositiveInteger(args[4], "Health port") : 0;
-            return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions, healthPort);
+            int sessionTimeoutMs = Integer.parseInt(System.getProperty("cybershield.sessionTimeoutMs", "0"));
+            return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions, healthPort,
+                    sessionTimeoutMs);
         }
     }
 
@@ -265,9 +292,11 @@ public class WorkerServer {
 
         AtomicBoolean busy = new AtomicBoolean();
         int healthPort = config.healthPort();
-        try (ServerSocket server = new ServerSocket(port, CONNECTION_BACKLOG, endpoint.getAddress());
+        try (var sessionTimer = new ScheduledThreadPoolExecutor(1);
+                ServerSocket server = new ServerSocket(port, CONNECTION_BACKLOG, endpoint.getAddress());
                 WorkerHealth.Listener health = healthPort == 0 ? null : new WorkerHealth.Listener(
                         new InetSocketAddress(endpoint.getAddress(), healthPort), busy)) {
+            sessionTimer.setRemoveOnCancelPolicy(true);
             if (health != null) {
                 System.out.println("Health endpoint: " + WorkerExchange.endpointLabel(
                         new InetSocketAddress(endpoint.getAddress(), healthPort)));
@@ -287,6 +316,7 @@ public class WorkerServer {
 
                 Socket acceptedConnection =
                         server.accept();
+                var deadline = new WorkerSessionDeadline(acceptedConnection, config.sessionTimeoutMs(), sessionTimer);
 
                 busy.set(true);
                 acceptedSessions++;
@@ -296,8 +326,7 @@ public class WorkerServer {
                         + acceptedSessions
                         + " started.");
 
-                try (Socket connection =
-                        acceptedConnection) {
+                try (Socket connection = acceptedConnection; deadline) {
 
                     if (!peers.isEmpty() && !peers.contains(connection.getInetAddress())) {
                         throw new WorkerProtocol.Violation(WorkerProtocol.Problem.PEER_DENIED,
@@ -306,7 +335,8 @@ public class WorkerServer {
                     int tasks =
                             processSession(
                                     connection,
-                                    readTimeoutMs);
+                                    readTimeoutMs, deadline);
+                    deadline.check();
 
                     completedTasks += tasks;
 
