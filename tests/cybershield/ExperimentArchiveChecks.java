@@ -98,6 +98,12 @@ public final class ExperimentArchiveChecks {
                     List::removeLast);
             assertRejectedCsv(project, original, replay, "graph", "duplicate execution_id",
                     rows -> setCell(rows, 2, "execution_id", cell(rows, 1, "execution_id")));
+            assertRejectedCsv(project, original, replay, "graph", "field computers",
+                    rows -> setCell(rows, 1, "computers", "999"));
+            assertRejectedCsv(project, original, replay, "graph", "field partition_sizes",
+                    rows -> setCell(rows, 1, "partition_sizes", "3|4|4"));
+            assertRejectedCsv(project, original, replay, "graph", "field compromised",
+                    rows -> setCell(rows, 1, "compromised", "7"));
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
                     rows -> rows.set(rows.size() - 1, "socket\tFAILED\tIOException"));
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
