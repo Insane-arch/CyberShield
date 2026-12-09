@@ -12,10 +12,19 @@ import mpi.MPI;
 
 /** Executes one synthetic chain simulation across MPI ranks. */
 public final class GraphSimulation {
+    @FunctionalInterface
+    interface SnapshotHook {
+        void update(int step, int rank, int[] snapshot);
+    }
+
     private GraphSimulation() {
     }
 
     public static void main(String[] arguments) throws Exception {
+        execute(arguments, null);
+    }
+
+    static void execute(String[] arguments, SnapshotHook hook) throws Exception {
         String[] args = MPI.Init(arguments);
         try {
             int rank = MPI.COMM_WORLD.Rank();
@@ -33,7 +42,7 @@ public final class GraphSimulation {
                 return;
             }
             run(rank, ranks, settings[1], settings[2], settings[3],
-                    Exchange.values()[settings[4]], settings[5] == 1, settings[6] == 1);
+                    Exchange.values()[settings[4]], settings[5] == 1, settings[6] == 1, hook);
         } finally {
             MPI.Finalize();
         }
@@ -66,7 +75,7 @@ public final class GraphSimulation {
     }
 
     private static void run(int rank, int ranks, int computers, int steps, int scenario,
-            Exchange strategy, boolean converge, boolean verifySteps) throws Exception {
+            Exchange strategy, boolean converge, boolean verifySteps, SnapshotHook hook) throws Exception {
         var graph = new ChainPartition(computers, ranks);
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
@@ -80,13 +89,13 @@ public final class GraphSimulation {
         int[] stepMismatch = verifySteps ? new int[1] : null;
         long propagationStarted = System.nanoTime();
         if (verifySteps) {
-            verifyStep(0, rank, graph, state, collection, reference, stepMismatch);
+            verifyStep(0, rank, graph, state, collection, reference, stepMismatch, hook);
         }
         for (int step = 0; step < steps; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
             if (verifySteps) {
-                verifyStep(simulatedSteps, rank, graph, state, collection, reference, stepMismatch);
+                verifyStep(simulatedSteps, rank, graph, state, collection, reference, stepMismatch, hook);
             }
             if (converge) {
                 long started = System.nanoTime();
@@ -140,8 +149,12 @@ public final class GraphSimulation {
     }
 
     private static void verifyStep(int step, int rank, ChainPartition graph, PartitionState local, GraphStateCollection collection,
-            SequentialStepReference reference, int[] mismatch) throws Exception {
-        int[] global = collection.collect(local.snapshot());
+            SequentialStepReference reference, int[] mismatch, SnapshotHook hook) throws Exception {
+        int[] snapshot = local.snapshot();
+        if (hook != null) {
+            hook.update(step, rank, snapshot);
+        }
+        int[] global = collection.collect(snapshot);
         if (rank == 0) {
             reference.advanceTo(step);
             int computer = reference.firstMismatch(global);

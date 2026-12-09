@@ -75,6 +75,9 @@ try {
         Invoke-Verification "SequentialStepReferenceChecks" {
             & $java -cp $mpjClasspath cybershieldmpi.SequentialStepReferenceChecks
         }
+        Invoke-Verification "GraphStepFaultChecks" {
+            & $java -cp $mpjClasspath cybershieldmpi.GraphStepFaultChecks $testClasses $core
+        }
     }
 
     $verified = $true
