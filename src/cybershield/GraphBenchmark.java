@@ -68,14 +68,14 @@ public final class GraphBenchmark {
                         + "requested_steps,simulated_steps,scenario,exchange,convergence,warmups,sequential_ns,"
                         + "max_rank_propagation_ns,process_ns,rank_propagation_ns,rank_compute_ns,rank_exchange_ns,"
                         + "rank_convergence_ns,application_payloads,application_payload_bytes,compromised,verified,"
-                        + "rank_posting_ns,rank_waiting_ns");
+                        + "rank_posting_ns,rank_waiting_ns,rank_mpi_calls_allgather_sendrecv_irecv_isend_waitall_convergence");
                 writer.newLine();
                 for (int index = 0; index < trials.size(); index++) {
                     var run = trials.get(index);
                     var result = run.result();
                     var ranks = result.ranks();
                     writer.write(String.format(Locale.ROOT,
-                            "%d,%s,1,%d,%d,%d,%d,%s,%d,%d,%d,%s,%b,%d,%d,%d,%d,%s,%s,%s,%s,%d,%d,%d,true,%s,%s",
+                            "%d,%s,1,%d,%d,%d,%d,%s,%d,%d,%d,%s,%b,%d,%d,%d,%d,%s,%s,%s,%s,%d,%d,%d,true,%s,%s,%s",
                             index + 1, run.executionId(), ranks.size(), result.computers(), result.computers() - 1,
                             result.boundaryEdges(), joined(ranks, MpjGraphResult.Rank::computers),
                             result.requestedSteps(), result.simulatedSteps(), result.scenario(), result.exchange(),
@@ -87,7 +87,9 @@ public final class GraphBenchmark {
                             joined(ranks, MpjGraphResult.Rank::convergenceNanos),
                             ranks.stream().mapToLong(MpjGraphResult.Rank::sentPayloads).sum(),
                             ranks.stream().mapToLong(MpjGraphResult.Rank::payloadBytes).sum(), result.compromised(),
-                            joined(ranks, MpjGraphResult.Rank::postingNanos), joined(ranks, MpjGraphResult.Rank::waitingNanos)));
+                            joined(ranks, MpjGraphResult.Rank::postingNanos), joined(ranks, MpjGraphResult.Rank::waitingNanos),
+                            ranks.stream().map(rank -> rank.operations().map(operations -> operations.format(":"))
+                                    .orElse("")).collect(Collectors.joining("|"))));
                     writer.newLine();
                 }
             }

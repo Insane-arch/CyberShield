@@ -34,6 +34,9 @@ public final class MpjGraphExecutionChecks {
         check(result.ranks().getFirst().postingNanos() > 0 && result.ranks().getFirst().waitingNanos() > 0
                 && result.ranks().stream().allMatch(rank -> rank.postingNanos() + rank.waitingNanos() == rank.exchangeNanos()),
                 "Non-blocking exchange did not separate posting and completion waits");
+        check(result.ranks().get(1).operations().orElseThrow().equals(new MpjGraphResult.Operations(0, 0, 6, 6, 3, 3))
+                && result.ranks().getLast().operations().orElseThrow().equals(new MpjGraphResult.Operations(0, 0, 0, 0, 0, 3)),
+                "MPI calls did not account separately for active and idle ranks");
         List<String> protocolLines = new ArrayList<>(List.of(result.protocolLine(), MpjGraphResult.VERIFIED));
         result.ranks().forEach(rank -> protocolLines.add(rank.protocolLine()));
         check(MpjGraphResult.parse(protocolLines).equals(result), "Graph contract did not round trip");
@@ -163,7 +166,8 @@ public final class MpjGraphExecutionChecks {
             benchmark.exportCsv(csv);
             List<String> rows = Files.readAllLines(csv);
             check(rows.size() == 2 && rows.getLast().contains("1|1|1|0|0") && rows.getLast().contains(",12,96,3,true,")
-                            && rows.getFirst().endsWith("rank_posting_ns,rank_waiting_ns"),
+                            && rows.getFirst().contains("rank_posting_ns,rank_waiting_ns,rank_mpi_calls_")
+                            && rows.getLast().contains("0:0:6:6:3:3"),
                     "CSV lost correctly verified measurements");
             try {
                 benchmark.exportCsv(csv);

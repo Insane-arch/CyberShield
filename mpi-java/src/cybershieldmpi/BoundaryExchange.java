@@ -19,6 +19,11 @@ final class BoundaryExchange {
     private long exchangeNanos;
     private long postingNanos;
     private long waitingNanos;
+    private int allgathers;
+    private int sendReceives;
+    private int receivesPosted;
+    private int sendsPosted;
+    private int waits;
 
     BoundaryExchange(Exchange strategy, ChainPartition.Partition partition, int ranks) {
         this(strategy, partition, ranks, false);
@@ -41,6 +46,7 @@ final class BoundaryExchange {
         switch (strategy) {
             case COLLECTIVE -> {
                 MPI.COMM_WORLD.Allgather(publication, 0, 3, MPI.INT, gathered, 0, 3, MPI.INT);
+                allgathers++;
                 exchangeNanos += System.nanoTime() - started;
                 for (int index = 0; index < edges.size(); index++) {
                     var edge = edges.get(index);
@@ -56,6 +62,7 @@ final class BoundaryExchange {
                     int peer = edges.get(index).remoteRank();
                     MPI.COMM_WORLD.Sendrecv(sending[index], 0, 2, MPI.INT, peer, BOUNDARY_TAG,
                             receiving[index], 0, 2, MPI.INT, peer, BOUNDARY_TAG);
+                    sendReceives++;
                 }
                 if (!edges.isEmpty()) {
                     exchangeNanos += System.nanoTime() - started;
@@ -66,12 +73,14 @@ final class BoundaryExchange {
                 for (int index = 0; index < edges.size(); index++) {
                     int peer = edges.get(index).remoteRank();
                     requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, 2, MPI.INT, peer, BOUNDARY_TAG);
+                    receivesPosted++;
                 }
                 for (int index = 0; index < edges.size(); index++) {
                     fillMessage(index, step);
                     int peer = edges.get(index).remoteRank();
                     requests[edges.size() + index] = MPI.COMM_WORLD.Isend(sending[index], 0, 2, MPI.INT, peer,
                             BOUNDARY_TAG);
+                    sendsPosted++;
                 }
                 if (requests.length > 0) {
                     long elapsed = System.nanoTime() - started;
@@ -84,6 +93,7 @@ final class BoundaryExchange {
                 if (requests.length > 0) {
                     started = System.nanoTime();
                     Request.Waitall(requests);
+                    waits++;
                     long elapsed = System.nanoTime() - started;
                     waitingNanos += elapsed;
                     exchangeNanos += elapsed;
@@ -139,6 +149,14 @@ final class BoundaryExchange {
 
     long waitingNanos() {
         return waitingNanos;
+    }
+
+    void recordOperations(long[] metrics, int offset) {
+        metrics[offset] = allgathers;
+        metrics[offset + 1] = sendReceives;
+        metrics[offset + 2] = receivesPosted;
+        metrics[offset + 3] = sendsPosted;
+        metrics[offset + 4] = waits;
     }
 
     private void fillMessage(int index, int step) {

@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import mpi.MPI;
 
@@ -214,6 +215,7 @@ public final class GraphSimulation {
         }
         int simulatedSteps = startingStep;
         long convergenceNanos = 0;
+        int convergenceCalls = 0;
         var reference = verifySteps && rank == 0 ? new SequentialStepReference(computers, scenario) : null;
         int[] stepMismatch = verifySteps ? new int[1] : null;
         long propagationStarted = System.nanoTime();
@@ -235,6 +237,7 @@ public final class GraphSimulation {
             if (converge) {
                 long started = System.nanoTime();
                 MPI.COMM_WORLD.Allreduce(changedHere, 0, changedAnywhere, 0, 1, MPI.INT, MPI.MAX);
+                convergenceCalls++;
                 convergenceNanos += System.nanoTime() - started;
                 converged = changedAnywhere[0] == 0;
             }
@@ -249,7 +252,9 @@ public final class GraphSimulation {
             }
         }
         long[] localMetrics = {System.nanoTime() - propagationStarted, exchange.computationNanos(),
-                exchange.exchangeNanos(), convergenceNanos, exchange.postingNanos(), exchange.waitingNanos()};
+                exchange.exchangeNanos(), convergenceNanos, exchange.postingNanos(), exchange.waitingNanos(),
+                0, 0, 0, 0, 0, convergenceCalls};
+        exchange.recordOperations(localMetrics, 6);
         long[] metrics = new long[localMetrics.length * ranks];
         MPI.COMM_WORLD.Gather(localMetrics, 0, localMetrics.length, MPI.LONG, metrics, 0, localMetrics.length,
                 MPI.LONG, 0);
@@ -269,9 +274,12 @@ public final class GraphSimulation {
                 int neighbours = graph.partition(owner).boundaries().size();
                 long payloads = (strategy == Exchange.COLLECTIVE ? 1L : neighbours) * (simulatedSteps - startingStep);
                 long bytes = payloads * (strategy == Exchange.COLLECTIVE ? 3 : 2) * Integer.BYTES;
+                var calls = new MpjGraphResult.Operations((int) metrics[index + 6], (int) metrics[index + 7],
+                        (int) metrics[index + 8], (int) metrics[index + 9], (int) metrics[index + 10],
+                        (int) metrics[index + 11]);
                 rankMetrics.add(new MpjGraphResult.Rank(owner, collection.partitionSize(owner), neighbours, metrics[index],
                         metrics[index + 1], metrics[index + 2], metrics[index + 3], payloads, bytes,
-                        metrics[index + 4], metrics[index + 5]));
+                        metrics[index + 4], metrics[index + 5], Optional.of(calls)));
                 maximumNanos = Math.max(maximumNanos, metrics[index]);
             }
             var result = new MpjGraphResult(computers, steps, scenario, strategy, converge, simulatedSteps,
