@@ -135,9 +135,11 @@ public final class GraphTopologyChecks {
         try {
             java.nio.file.Files.delete(file);
             topology.exportTopology(file);
-            check(GraphTopology.importTopology(file, 10, 10, 4096).edges().equals(topology.edges()),
-                    "Topology file round trip changed the graph");
             byte[] valid = java.nio.file.Files.readAllBytes(file);
+            var imported = GraphTopology.importTopology(file, topology.nodes().size(), topology.edges().size(),
+                    valid.length);
+            check(imported.nodes().equals(topology.nodes()) && imported.edges().equals(topology.edges()),
+                    "Topology file round trip changed the graph at exact import limits");
             try {
                 GraphTopology.importTopology(file, 2, 10, 4096);
                 throw new AssertionError("Topology import ignored node limit");

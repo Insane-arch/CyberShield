@@ -263,7 +263,7 @@ public final class GraphTopology {
             throw new IOException("Graph file has an invalid header or is missing its node count.");
         }
         int nodeCount = parseCount(rows[1], maximumNodes, "node");
-        if (nodeCount < 1 || rows.length < nodeCount + 3 || rows.length > (long) maximumNodes + maximumEdges + 3) {
+        if (nodeCount < 1 || rows.length < nodeCount + 3) {
             throw new IOException("Graph file row count does not match its limits.");
         }
         var nodes = new java.util.ArrayList<Node>(nodeCount);
