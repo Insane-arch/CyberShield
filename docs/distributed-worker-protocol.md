@@ -63,3 +63,10 @@ absolute and idle limits, serial admission, session-budget shutdown,
 and malformed framed replies. A worker built at `236374b` accepted
 legacy mode and closed an explicitly framed connection. The current
 worker returns a structured rejection for unsupported framed versions.
+## Durable independent tasks
+
+Start a worker with Java system property `cybershield.durableResultsDirectory` pointing to an existing worker-owned directory. Select `FRAMED_DURABLE_V1` in the coordinator's `DistributedBatch.Options`. Use `DistributedBatch.runDurable` with the same execution UUID and ordered workload when retrying across coordinator invocations. A default coordinator invocation generates a fresh UUID. Retries address the same task slot even when a different TCP session assigns it a different session ID.
+
+The worker forces a complete record to disk and publishes it atomically before writing the response. A valid completed record can be returned on replay. The worker rejects a reused execution slot with a conflicting workload. A crash before publication can leave the task eligible for recomputation. Records apply only to workers that can access the same completed result directory. Retain the directory until its executions no longer need deduplication.
+
+The `cybershield.durableResultsLimit` property defaults to 10,000 records. The worker preserves completed records when the cap is reached and refuses new publications. It removes abandoned staging files during publication. In the local worker restart regression, two coordinator runs reused the recorded result and avoided two simulation calls. Legacy and framed V1 traffic can still use this worker.

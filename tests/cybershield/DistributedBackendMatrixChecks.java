@@ -57,7 +57,7 @@ public final class DistributedBackendMatrixChecks {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Process worker = WorkerHealthIntegrationChecks.startWorker(java, simulation, health, 2, "127.0.0.1");
         try {
-            for (WorkerProtocol protocol : WorkerProtocol.values()) {
+            for (WorkerProtocol protocol : List.of(WorkerProtocol.LEGACY, WorkerProtocol.FRAMED_V1)) {
                 WorkerHealthIntegrationChecks.awaitHealth(health, WorkerHealth.State.READY);
                 var options = new DistributedBatch.Options(1000, 2000, 0, tasks.size(), protocol);
                 var request = new DistributedBatch.Request(tasks, List.of(simulation), options);

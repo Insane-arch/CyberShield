@@ -111,6 +111,11 @@ final class WorkerExchange {
 
         TimedResponse execute(int id, DistributedBatch.Task task, BiConsumer<Integer, WriteStage> observer)
                 throws IOException {
+            return execute(id, task, observer, null);
+        }
+
+        TimedResponse execute(int id, DistributedBatch.Task task, BiConsumer<Integer, WriteStage> observer,
+                DurableTaskIdentity identity) throws IOException {
             if (observer != null) {
                 observer.accept(id, WriteStage.STARTED);
             }
@@ -118,7 +123,12 @@ final class WorkerExchange {
             if (id == 1 && protocol == WorkerProtocol.LEGACY) {
                 output.writeInt(taskCount);
             }
-            protocol.writeTask(output, new WorkerTaskMessage(id, task));
+            var message = new WorkerTaskMessage(id, task);
+            if (protocol == WorkerProtocol.FRAMED_DURABLE_V1) {
+                WorkerProtocol.writeDurableTask(output, new WorkerProtocol.DurableTask(message, identity));
+            } else {
+                protocol.writeTask(output, message);
+            }
             output.flush();
 
             long reading = System.nanoTime();

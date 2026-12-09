@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
@@ -238,6 +239,15 @@ public final class DistributedBatch {
         return run(batch, scheduling, null, onResult, null);
     }
 
+    /** Reuses the same durable slots across retries of one ordered workload. */
+    public static Report runDurable(Request batch, Scheduling scheduling, UUID executionId, Consumer<Result> onResult)
+            throws InterruptedException {
+        if (batch.options().protocol() != WorkerProtocol.FRAMED_DURABLE_V1) {
+            throw new IllegalArgumentException("Durable runs require FRAMED_DURABLE_V1.");
+        }
+        return run(batch, scheduling, null, onResult, null, Objects.requireNonNull(executionId, "executionId"));
+    }
+
     static Report runObserved(Request batch, Scheduling scheduling, Consumer<Result> onResult,
             BatchDiagnostics diagnostics) throws InterruptedException {
         return run(batch, scheduling, null, onResult, diagnostics);
@@ -274,6 +284,12 @@ public final class DistributedBatch {
 
     private static Report run(Request batch, Scheduling scheduling, int[] weightedCounts,
             Consumer<Result> onResult, BatchDiagnostics diagnostics) throws InterruptedException {
+        UUID executionId = batch.options().protocol() == WorkerProtocol.FRAMED_DURABLE_V1 ? UUID.randomUUID() : null;
+        return run(batch, scheduling, weightedCounts, onResult, diagnostics, executionId);
+    }
+
+    private static Report run(Request batch, Scheduling scheduling, int[] weightedCounts,
+            Consumer<Result> onResult, BatchDiagnostics diagnostics, UUID executionId) throws InterruptedException {
         List<Task> workload = batch.tasks();
         List<InetSocketAddress> workers = batch.endpoints();
         Options options = batch.options();
@@ -360,7 +376,7 @@ public final class DistributedBatch {
                         requestObserver = null;
                     }
                     Future<SessionOutcome> future = completions.submit(() -> exchange(socket,
-                            workers.get(worker), workload, request.tasks(), options, requestObserver));
+                            workers.get(worker), workload, request.tasks(), options, requestObserver, executionId));
                     active.put(future, request);
                 }
                 if (active.isEmpty()) {
@@ -463,7 +479,8 @@ public final class DistributedBatch {
     }
 
     private static SessionOutcome exchange(Socket socket, InetSocketAddress endpoint, List<Task> workload,
-            List<Integer> selected, Options options, BiConsumer<Integer, WorkerExchange.WriteStage> requestObserver) {
+            List<Integer> selected, Options options, BiConsumer<Integer, WorkerExchange.WriteStage> requestObserver,
+            UUID executionId) {
         List<Outcome> outcomes = new ArrayList<>(selected.size());
         long sessionStarted = System.nanoTime();
         long started = sessionStarted;
@@ -472,9 +489,11 @@ public final class DistributedBatch {
             WorkerExchange.Session session = WorkerExchange.open(socket, endpoint, selected.size(),
                     options.connectTimeoutMs(), options.readTimeoutMs(), options.protocol());
             for (int index = 0; index < selected.size(); index++) {
-                Task task = workload.get(selected.get(index));
+                int slot = selected.get(index) + 1;
+                Task task = workload.get(slot - 1);
                 try {
-                    WorkerExchange.TimedResponse response = session.execute(index + 1, task, requestObserver);
+                    var identity = executionId == null ? null : DurableTaskIdentity.forTask(executionId, slot, task);
+                    WorkerExchange.TimedResponse response = session.execute(index + 1, task, requestObserver, identity);
                     int count = response.count();
                     if (count != task.expectedTotal()) {
                         outcomes.add(new Outcome(Status.INVALID_RESPONSE, null,
