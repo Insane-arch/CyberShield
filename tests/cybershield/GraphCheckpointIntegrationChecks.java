@@ -40,12 +40,29 @@ public final class GraphCheckpointIntegrationChecks {
             Files.write(file, corrupt);
             verifyRefusal(repartitioned, resume, "checksum mismatch");
             check(Arrays.equals(corrupt, Files.readAllBytes(file)), "A failed restart modified its input");
+            Files.delete(file);
+            verifyConvergedRestart(environment, directory);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(directory.resolve(GraphCheckpoint.FILE_NAME + ".lock"));
             Files.delete(directory);
         }
         System.out.println("PASS: Separate MPJ restart, repartition, equivalence, corruption and incompatible workload.");
+    }
+
+    private static void verifyConvergedRestart(MpjBatchExecution.Environment environment, Path directory)
+            throws Exception {
+        var configuration = new MpjGraphExecution.Configuration(environment, 5, 3, 10, 0,
+                MpjGraphResult.Exchange.NONBLOCKING, true, true, Duration.ofSeconds(30));
+        var stopped = MpjGraphExecution.saveAndStop(configuration,
+                new MpjGraphExecution.Checkpoints(directory, 10, null), line -> {});
+        check(stopped.snapshot().completedSteps() == 3 && stopped.snapshot().converged(),
+                "The convergence boundary was not saved before stopping");
+        var resumed = MpjGraphExecution.run(configuration,
+                new MpjGraphExecution.Checkpoints(directory, 2, directory), line -> {});
+        check(resumed.result().startingStep() == 3 && resumed.result().executedSteps() == 0
+                && resumed.result().compromised() == 3 && resumed.verifiedSnapshots() == 1,
+                "A converged checkpoint should verify and finish without repeating steps");
     }
 
     private static void verifyRefusal(MpjGraphExecution.Configuration configuration,

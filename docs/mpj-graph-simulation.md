@@ -75,3 +75,8 @@ adapter confirms the snapshot count before returning it in
 `Run.verifiedSnapshots()`. Existing constructors keep the final-state
 verification behavior. The independently measured overhead is in the
 [graph performance guide](mpi-graph-performance.md).
+
+The graph launcher and Java adapter also support save-and-stop, periodic
+snapshots, and restart in a new MPJ process. A resumed result gives the
+absolute completed step and reports the starting step separately. See
+[graph checkpoint commands and supported configurations](distributed-checkpoints.md#restarting-a-partitioned-mpi-graph).
