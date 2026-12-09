@@ -35,6 +35,12 @@ public final class GraphPartitionChecks {
         check(Arrays.equals(greedy.owners(), GraphPartition.greedyEdgeCut(greedyGraph, 4).owners())
                 && countCuts(greedy) <= countCuts(contiguousGrid),
                 "Greedy assignment is nondeterministic or increases cuts on the regular grid");
+        var cutGraph = GraphTopology.ring(8);
+        var cutPartition = new GraphPartition(cutGraph, 3, new int[] {0, 0, 0, 1, 1, 1, 2, 2});
+        check(cutPartition.crossPartitionEdges().size() == 3
+                && cutPartition.neighboringRanks(0).equals(java.util.List.of(1, 2))
+                && cutPartition.boundaryVertices(0).equals(java.util.List.of(0, 2)),
+                "Cross-rank edge, neighbor or local boundary discovery is incorrect");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");

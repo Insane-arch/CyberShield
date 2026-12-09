@@ -139,4 +139,39 @@ public final class GraphPartition {
         if (rank < 0 || rank >= ranks) throw new IllegalArgumentException("Rank is outside the communicator.");
         return java.util.stream.IntStream.range(0, owners.length).filter(vertex -> owners[vertex] == rank).boxed().toList();
     }
+
+    public List<Integer> neighboringRanks(int rank) {
+        if (rank < 0 || rank >= ranks) throw new IllegalArgumentException("Rank is outside the communicator.");
+        var result = new java.util.TreeSet<Integer>();
+        for (var edge : topology.edges()) {
+            int first = topology.indexOf(edge.sourceNodeId());
+            int second = topology.indexOf(edge.targetNodeId());
+            int firstOwner = owners[first];
+            int secondOwner = owners[second];
+            if (firstOwner == rank && secondOwner != rank) result.add(secondOwner);
+            if (secondOwner == rank && firstOwner != rank) result.add(firstOwner);
+        }
+        return List.copyOf(result);
+    }
+
+    public List<Integer> boundaryVertices(int rank) {
+        if (rank < 0 || rank >= ranks) throw new IllegalArgumentException("Rank is outside the communicator.");
+        return vertices(rank).stream().filter(vertex -> {
+            for (int index = 0; index < topology.degree(vertex); index++) {
+                if (owners[topology.neighbourAt(vertex, index)] != rank) return true;
+            }
+            return false;
+        }).toList();
+    }
+
+    public List<Integer> crossPartitionEdges() {
+        var edges = new java.util.ArrayList<Integer>();
+        for (int index = 0; index < topology.edges().size(); index++) {
+            var edge = topology.edges().get(index);
+            if (owners[topology.indexOf(edge.sourceNodeId())] != owners[topology.indexOf(edge.targetNodeId())]) {
+                edges.add(index);
+            }
+        }
+        return List.copyOf(edges);
+    }
 }
