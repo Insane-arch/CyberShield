@@ -1,5 +1,6 @@
 package cybershield;
 
+import cybershield.BatchDiagnostics.Type;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.net.InetAddress;
@@ -154,6 +155,7 @@ public final class WorkerBatchChecks {
                     == (remaining == 2 ? 1 : 0), "Retry event mismatch");
             check(events.stream().anyMatch(event -> event.type() == BatchDiagnostics.Type.TASK_REASSIGNED
                     && event.taskId() == 2 && event.worker() == 2) == (remaining == 2), "Reassignment event mismatch");
+            verifyLifecycleOrder(events, reply, remaining == 2);
             var results = report.results();
             check(results.get(0).status() == DistributedBatch.Status.COMPLETED
                     && results.get(0).attempts() == 1 && results.get(0).endpoint().equals(first.endpoint()),
@@ -187,6 +189,36 @@ public final class WorkerBatchChecks {
             first.verify();
             second.verify();
         }
+    }
+
+    private static void verifyLifecycleOrder(List<BatchDiagnostics.Event> events, Reply reply, boolean retried) {
+        long previousNanos = 0;
+        for (int index = 0; index < events.size(); index++) {
+            var event = events.get(index);
+            check(event.sequence() == index + 1 && event.elapsedNanos() >= previousNanos,
+                    "Cross-thread diagnostics are out of sequence");
+            previousNanos = event.elapsedNanos();
+        }
+        var attempted = events.stream().filter(event -> event.taskId() == 2 && event.attempt() > 0).toList();
+        var expected = new ArrayList<>(List.of(Type.TASK_SELECTED, Type.TASK_WRITE_STARTED, Type.TASK_DISPATCHED));
+        if (reply == Reply.LOST_SECOND) {
+            expected.add(Type.TASK_ATTEMPT_UNCERTAIN);
+        }
+        if (retried) {
+            expected.addAll(List.of(Type.RETRY_QUEUED, Type.TASK_SELECTED, Type.TASK_REASSIGNED,
+                    Type.TASK_WRITE_STARTED, Type.TASK_DISPATCHED));
+        }
+        expected.add(Type.TASK_FINISHED);
+        check(attempted.stream().map(BatchDiagnostics.Event::type).toList().equals(expected),
+                "Wrong event order for the attempted request: " + attempted);
+        check(attempted.stream().allMatch(event -> event.attempt() == event.worker()),
+                "The first and second worker should own attempts 1 and 2 respectively for task 2");
+
+        var returned = events.stream().filter(event -> event.taskId() == 3 && event.worker() == 1).toList();
+        check(returned.stream().map(BatchDiagnostics.Event::type).toList()
+                .equals(List.of(Type.TASK_SELECTED, Type.TASK_UNSENT_RETURNED))
+                && returned.stream().allMatch(event -> event.attempt() == 1),
+                "The unsent task must retain its uncharged first attempt");
     }
 
     private static void verifyCancellation() throws Exception {
