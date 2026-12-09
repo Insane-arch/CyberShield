@@ -5,9 +5,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 
 /** Immutable undirected topology with validated identities and compressed sparse adjacency. */
 public final class GraphTopology {
+    private static final String FILE_HEADER = "CYBERSHIELD_GRAPH_V1";
+    private static final int MAX_FILE_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_NODES = 100_000;
     public record Node(String id) {
         public Node {
             validateIdentity(id, "Node");
@@ -29,8 +38,15 @@ public final class GraphTopology {
     private final int[] neighbours;
 
     public GraphTopology(List<Node> nodes, List<Edge> edges) {
+        this(nodes, edges, MAX_NODES, MAX_FILE_BYTES);
+    }
+
+    private GraphTopology(List<Node> nodes, List<Edge> edges, int maximumNodes, int maximumEdges) {
         if (nodes == null || edges == null) {
             throw new IllegalArgumentException("Graph node and edge lists are required.");
+        }
+        if (nodes.size() > maximumNodes || edges.size() > maximumEdges) {
+            throw new IllegalArgumentException("Graph topology exceeds its configured size bounds.");
         }
         this.nodes = List.copyOf(nodes);
         this.edges = List.copyOf(edges);
@@ -209,6 +225,120 @@ public final class GraphTopology {
             }
         }
         return new GraphTopology(nodes, edges);
+    }
+
+    public static GraphTopology importTopology(Path file, int maximumNodes, int maximumEdges, int maximumBytes)
+            throws IOException {
+        return read(file, maximumNodes, maximumEdges, maximumBytes);
+    }
+
+    public void exportTopology(Path file) throws IOException {
+        write(file);
+    }
+
+    private static GraphTopology read(Path file, int maximumNodes, int maximumEdges, int maximumBytes)
+            throws IOException {
+        if (maximumNodes < 1 || maximumNodes > MAX_NODES || maximumEdges < 0 || maximumEdges > MAX_FILE_BYTES
+                || maximumBytes < 1 || maximumBytes > MAX_FILE_BYTES) {
+            throw new IllegalArgumentException("Graph import bounds are outside the supported limits.");
+        }
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > maximumBytes) {
+            throw new IOException("Graph file is missing, non-regular or larger than its byte limit.");
+        }
+        byte[] bytes;
+        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            bytes = input.readNBytes(maximumBytes + 1);
+        }
+        if (bytes.length > maximumBytes) {
+            throw new IOException("Graph file grew beyond its byte limit while reading.");
+        }
+        String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        } catch (java.nio.charset.CharacterCodingException invalid) {
+            throw new IOException("Graph file is not valid UTF-8.", invalid);
+        }
+        String[] rows = text.split("\n", -1);
+        if (rows.length < 2 || !rows[0].equals(FILE_HEADER)) {
+            throw new IOException("Graph file has an invalid header or is missing its node count.");
+        }
+        int nodeCount = parseCount(rows[1], maximumNodes, "node");
+        if (nodeCount < 1 || rows.length < nodeCount + 3 || rows.length > (long) maximumNodes + maximumEdges + 3) {
+            throw new IOException("Graph file row count does not match its limits.");
+        }
+        var nodes = new java.util.ArrayList<Node>(nodeCount);
+        for (int index = 0; index < nodeCount; index++) {
+            String[] row = fields(rows[index + 2], 2, "node");
+            nodes.add(new Node(decode(row[1])));
+        }
+        int edgeCount = parseCount(rows[nodeCount + 2], maximumEdges, "edge");
+        if ((rows.length != nodeCount + edgeCount + 3 && rows.length != nodeCount + edgeCount + 4)
+                || (rows.length == nodeCount + edgeCount + 4 && !rows[rows.length - 1].isEmpty())) {
+            throw new IOException("Graph file edge count or trailing data is invalid.");
+        }
+        var edges = new java.util.ArrayList<Edge>(edgeCount);
+        for (int index = 0; index < edgeCount; index++) {
+            String[] row = fields(rows[nodeCount + index + 3], 4, "edge");
+            edges.add(new Edge(decode(row[1]), decode(row[2]), decode(row[3])));
+        }
+        try {
+            return new GraphTopology(nodes, edges, maximumNodes, maximumEdges);
+        } catch (IllegalArgumentException | ArithmeticException invalid) {
+            throw new IOException("Graph file contains invalid identities, edges or adjacency sizes.", invalid);
+        }
+    }
+
+    private void write(Path file) throws IOException {
+        var output = new StringBuilder(FILE_HEADER).append('\n').append(nodes.size()).append('\n');
+        for (Node node : nodes) {
+            output.append("N\t").append(encode(node.id())).append('\n');
+        }
+        output.append(edges.size()).append('\n');
+        for (Edge edge : edges) {
+            output.append("E\t").append(encode(edge.id())).append('\t')
+                    .append(encode(edge.sourceNodeId())).append('\t').append(encode(edge.targetNodeId())).append('\n');
+        }
+        byte[] bytes = output.toString().getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_FILE_BYTES) {
+            throw new IOException("Graph export exceeds its byte limit.");
+        }
+        Files.write(file, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    }
+
+    private static String[] fields(String row, int count, String kind) throws IOException {
+        String[] result = row.split("\t", -1);
+        if (result.length != count || !result[0].equals(kind.equals("node") ? "N" : "E")) {
+            throw new IOException("Graph file has a malformed " + kind + " record.");
+        }
+        return result;
+    }
+
+    private static int parseCount(String row, int maximum, String kind) throws IOException {
+        if (!row.matches("0|[1-9][0-9]{0,6}")) {
+            throw new IOException("Graph file has an invalid " + kind + " count.");
+        }
+        int value = Integer.parseInt(row);
+        if (value > maximum) {
+            throw new IOException("Graph file " + kind + " count exceeds its limit.");
+        }
+        return value;
+    }
+
+    private static String encode(String value) {
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String decode(String value) throws IOException {
+        try {
+            byte[] bytes = java.util.Base64.getUrlDecoder().decode(value);
+            String decoded = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            if (!encode(decoded).equals(value)) {
+                throw new IOException("Graph identity encoding is noncanonical.");
+            }
+            return decoded;
+        } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException invalid) {
+            throw new IOException("Graph identity is not valid base64url UTF-8.", invalid);
+        }
     }
 
     public List<Node> nodes() {

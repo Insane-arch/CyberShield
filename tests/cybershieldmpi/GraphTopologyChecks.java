@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class GraphTopologyChecks {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         var nodes = new ArrayList<>(List.of(new GraphTopology.Node("alpha"), new GraphTopology.Node("beta"),
                 new GraphTopology.Node("isolated")));
         var edges = new ArrayList<>(List.of(new GraphTopology.Edge("ab", "alpha", "beta"),
@@ -82,7 +82,41 @@ public final class GraphTopologyChecks {
                 && clustered.edges().equals(GraphTopology.clustered(4, 12, 0.25, 5, 991L).edges()),
                 "Cluster generation lost requested inter-cluster edges or repeatability");
         rejects(() -> GraphTopology.clustered(2, 3, 0.5, 2, 1));
+        verifyFileRoundTrip(topology);
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
+    }
+
+    private static void verifyFileRoundTrip(GraphTopology topology) throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("cybershield-graph-", ".tsv");
+        try {
+            java.nio.file.Files.delete(file);
+            topology.exportTopology(file);
+            check(GraphTopology.importTopology(file, 10, 10, 4096).edges().equals(topology.edges()),
+                    "Topology file round trip changed the graph");
+            byte[] valid = java.nio.file.Files.readAllBytes(file);
+            try {
+                GraphTopology.importTopology(file, 2, 10, 4096);
+                throw new AssertionError("Topology import ignored node limit");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("node count"), "Wrong node limit diagnostic");
+            }
+            java.nio.file.Files.writeString(file, "CYBERSHIELD_GRAPH_V1\n1\nN\tdQ\n1\nE\tZQ\tdQ\teA\n");
+            try {
+                GraphTopology.importTopology(file, 10, 10, 4096);
+                throw new AssertionError("Topology import accepted a missing endpoint");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("invalid identities"), "Wrong malformed graph diagnostic");
+            }
+            java.nio.file.Files.write(file, valid);
+            try {
+                GraphTopology.importTopology(file, 10, 10, 8);
+                throw new AssertionError("Topology import ignored byte limit");
+            } catch (java.io.IOException expected) {
+                check(expected.getMessage().contains("byte limit"), "Wrong graph byte limit diagnostic");
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
     }
 
     private static void rejects(Runnable invalid) {
