@@ -35,10 +35,16 @@ public final class MpjBatchExecution {
     }
 
     public record Configuration(Environment environment, int ranks, int computers, int steps, int tasks,
-            boolean roundRobin, Duration timeout) {
+            boolean roundRobin, Duration timeout, MpjOutputLimits outputLimits) {
+        public Configuration(Environment environment, int ranks, int computers, int steps, int tasks,
+                boolean roundRobin, Duration timeout) {
+            this(environment, ranks, computers, steps, tasks, roundRobin, timeout, MpjOutputLimits.DEFAULT);
+        }
+
         public Configuration {
             Objects.requireNonNull(environment, "environment");
             Objects.requireNonNull(timeout, "timeout");
+            Objects.requireNonNull(outputLimits, "outputLimits");
             MpjProcess.validateLimits(ranks, timeout);
             DistributedBatch.chainWorkload(computers, steps, tasks);
         }
@@ -63,7 +69,7 @@ public final class MpjBatchExecution {
             arguments.add("--round-robin");
         }
         var launched = MpjProcess.run(configuration.environment(), configuration.ranks(), configuration.timeout(),
-                "BatchSimulation", arguments, onOutput);
+                "BatchSimulation", arguments, configuration.outputLimits(), onOutput);
         return new Run(parse(configuration, launched.output()), launched.processElapsed(), launched.output());
     }
 

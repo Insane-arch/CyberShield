@@ -15,6 +15,13 @@ public final class MpjOutputChecks {
         check(retained.equals(List.of("last", "é")), "The byte-limited window retained the wrong lines");
         check(observed.equals(List.of("old", "x".repeat(256), "last", "é")),
                 "The line reader did not bound a long line or preserve UTF-8 and line edges");
+        var required = new ByteArrayInputStream(("CS_GRAPH_RANK_V1 sample\n"
+                + MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "1\nignored\n"
+                + MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2\nCaused by: fixture\n")
+                .getBytes(StandardCharsets.UTF_8));
+        check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {})
+                .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
+                        "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
     }
 

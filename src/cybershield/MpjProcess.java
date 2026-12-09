@@ -30,12 +30,6 @@ final class MpjProcess {
     }
 
     static Run run(MpjBatchExecution.Environment environment, int ranks, Duration timeout,
-            String program, List<String> programArguments, Consumer<String> onOutput)
-            throws IOException, InterruptedException {
-        return run(environment, ranks, timeout, program, programArguments, MpjOutputLimits.DEFAULT, onOutput);
-    }
-
-    static Run run(MpjBatchExecution.Environment environment, int ranks, Duration timeout,
             String program, List<String> programArguments, MpjOutputLimits limits, Consumer<String> onOutput)
             throws IOException, InterruptedException {
         Path core = environment.classes();
@@ -77,8 +71,12 @@ final class MpjProcess {
     }
 
     static boolean rankFailed(List<String> output) {
-        return output.stream().anyMatch(line -> line.contains("InvocationTargetException")
-                || line.startsWith("Caused by:") || line.startsWith("Exception in thread"));
+        return output.stream().anyMatch(MpjProcess::rankFailureLine);
+    }
+
+    static boolean rankFailureLine(String line) {
+        return line.contains("InvocationTargetException") || line.startsWith("Caused by:")
+                || line.startsWith("Exception in thread");
     }
 
     private static long remaining(Duration timeout, long started) {

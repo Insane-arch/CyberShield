@@ -14,16 +14,24 @@ import java.util.function.Consumer;
 /** Launches a single verified partitioned graph without a compile-time MPJ dependency. */
 public final class MpjGraphExecution {
     public record Configuration(MpjBatchExecution.Environment environment, int ranks, int computers, int steps,
-            int scenario, MpjGraphResult.Exchange exchange, boolean converge, boolean verifySteps, Duration timeout) {
+            int scenario, MpjGraphResult.Exchange exchange, boolean converge, boolean verifySteps, Duration timeout,
+            MpjOutputLimits outputLimits) {
         public Configuration(MpjBatchExecution.Environment environment, int ranks, int computers, int steps,
                 int scenario, MpjGraphResult.Exchange exchange, boolean converge, Duration timeout) {
             this(environment, ranks, computers, steps, scenario, exchange, converge, false, timeout);
+        }
+
+        public Configuration(MpjBatchExecution.Environment environment, int ranks, int computers, int steps,
+                int scenario, MpjGraphResult.Exchange exchange, boolean converge, boolean verifySteps, Duration timeout) {
+            this(environment, ranks, computers, steps, scenario, exchange, converge, verifySteps, timeout,
+                    MpjOutputLimits.DEFAULT);
         }
 
         public Configuration {
             Objects.requireNonNull(environment, "environment");
             Objects.requireNonNull(exchange, "exchange");
             Objects.requireNonNull(timeout, "timeout");
+            Objects.requireNonNull(outputLimits, "outputLimits");
             MpjProcess.validateLimits(ranks, timeout);
             new DistributedBatch.Task(computers, steps, scenario);
         }
@@ -154,7 +162,7 @@ public final class MpjGraphExecution {
             arguments.add("--stop-after-checkpoint");
         }
         var process = MpjProcess.run(environment, configuration.ranks(), configuration.timeout(), "GraphSimulation",
-                arguments, onOutput);
+                arguments, configuration.outputLimits(), onOutput);
         if (MpjProcess.rankFailed(process.output())) {
             throw new IOException("Unverified MPJ graph: an MPJ rank reported an execution error.");
         }

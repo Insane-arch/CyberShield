@@ -78,6 +78,11 @@ public record MpjBatchResult(int ranks, int computers, int steps, boolean roundR
         return new MpjBatchResult(ranks, computers, steps, roundRobin, aggregate, tasks);
     }
 
+    static boolean requiredOutput(String line) {
+        return line.startsWith(HEADER + ",") || line.startsWith(ROW + ",")
+                || (line.startsWith("All ") && line.endsWith(" batch results match local and expected totals."));
+    }
+
     private static int[] numbers(String[] fields, int length) {
         if (fields.length != length || !VERSION.equals(fields[1])) {
             throw new IllegalArgumentException("Unsupported MPI result format.");
