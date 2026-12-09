@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Local MPJ process lifecycle shared by the batch and graph adapters. */
@@ -48,7 +49,9 @@ final class MpjProcess {
             Consumer<String> onOutput) throws IOException, InterruptedException {
         long started = System.nanoTime();
         Process process = builder.start();
-        var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, onOutput));
+        var observerFailure = new AtomicReference<Throwable>();
+        var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits,
+                line -> notifyObserver(onOutput, observerFailure, line)));
         var reader = new Thread(output, "CyberShield-MPJ-output");
         reader.setDaemon(true);
         try {
@@ -59,7 +62,14 @@ final class MpjProcess {
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
             var captured = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
             if (process.exitValue() != 0) {
-                throw new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
+                var failure = new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
+                if (observerFailure.get() != null) {
+                    failure.addSuppressed(observerFailure.get());
+                }
+                throw failure;
+            }
+            if (observerFailure.get() != null) {
+                throw new IOException("MPJ output observer failed.", observerFailure.get());
             }
             return new Run(elapsed, captured.lines(), captured.stats());
         } catch (TimeoutException failure) {
@@ -72,6 +82,16 @@ final class MpjProcess {
                 process.destroyForcibly();
             }
             output.cancel(true);
+        }
+    }
+
+    private static void notifyObserver(Consumer<String> observer, AtomicReference<Throwable> failure, String line) {
+        if (failure.get() == null) {
+            try {
+                observer.accept(line);
+            } catch (RuntimeException | Error rejected) {
+                failure.set(rejected);
+            }
         }
     }
 

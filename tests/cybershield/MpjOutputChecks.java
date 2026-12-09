@@ -1,11 +1,13 @@
 package cybershield;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MpjOutputChecks {
     public static void main(String[] args) throws Exception {
@@ -26,7 +28,24 @@ public final class MpjOutputChecks {
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
         verifySubprocess();
+        verifyObserverFailure();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifyObserverFailure() throws Exception {
+        var calls = new AtomicInteger();
+        var original = new IllegalStateException("fixture observer failure");
+        try {
+            MpjProcess.execute(fixtureProcess(), Duration.ofSeconds(10), "observer-failure",
+                    MpjOutputLimits.DEFAULT, line -> {
+                        calls.incrementAndGet();
+                        throw original;
+                    });
+            throw new AssertionError("Observer exception was lost");
+        } catch (IOException failure) {
+            check(failure.getCause() == original && calls.get() == 1,
+                    "Launcher did not drain the process after the first observer failure");
+        }
     }
 
     private static void verifySubprocess() throws Exception {
