@@ -14,10 +14,13 @@ public final class GraphCommunicationPlan {
     }
 
     private final List<List<Peer>> peers;
+    private final int crossPartitionEdgeCount;
+    private final long totalSendVertexReferences;
 
     public GraphCommunicationPlan(GraphPartition partition) {
         if (partition == null) throw new IllegalArgumentException("A graph partition is required.");
         var mutable = new java.util.ArrayList<Map<Integer, int[][]>>();
+        int crossEdges = 0;
         for (int rank = 0; rank < partition.ranks(); rank++) mutable.add(new TreeMap<>());
         for (int edgeIndex = 0; edgeIndex < partition.topology().edges().size(); edgeIndex++) {
             var edge = partition.topology().edges().get(edgeIndex);
@@ -26,6 +29,7 @@ public final class GraphCommunicationPlan {
             int firstRank = partition.ownerOf(first);
             int secondRank = partition.ownerOf(second);
             if (firstRank == secondRank) continue;
+            crossEdges++;
             mutable.get(firstRank).computeIfAbsent(secondRank, ignored -> new int[][] {new int[0], new int[0]});
             mutable.get(secondRank).computeIfAbsent(firstRank, ignored -> new int[][] {new int[0], new int[0]});
             mutable.get(firstRank).get(secondRank)[0] = append(mutable.get(firstRank).get(secondRank)[0], first);
@@ -40,6 +44,9 @@ public final class GraphCommunicationPlan {
                     java.util.Arrays.stream(entry.getValue()[1]).boxed().toList())).toList());
         }
         peers = List.copyOf(built);
+        crossPartitionEdgeCount = crossEdges;
+        totalSendVertexReferences = peers.stream().flatMap(List::stream)
+                .mapToLong(peer -> peer.sendVertices().size()).sum();
     }
 
     private static int[] append(int[] values, int value) {
@@ -51,4 +58,8 @@ public final class GraphCommunicationPlan {
     public List<Peer> peers(int rank) {
         return peers.get(java.util.Objects.checkIndex(rank, peers.size()));
     }
+
+    public int crossPartitionEdgeCount() { return crossPartitionEdgeCount; }
+
+    public long totalSendVertexReferences() { return totalSendVertexReferences; }
 }

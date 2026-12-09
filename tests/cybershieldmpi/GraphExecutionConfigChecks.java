@@ -22,7 +22,9 @@ public final class GraphExecutionConfigChecks {
         check(plan.peers(0).stream().map(GraphCommunicationPlan.Peer::rank).toList().equals(java.util.List.of(1, 2))
                 && plan.peers(0).stream().mapToInt(peer -> peer.sendVertices().size()).sum() > 0
                 && plan.peers(0).stream().allMatch(peer -> peer.sendVertices().stream()
-                        .allMatch(vertex -> partition.ownerOf(vertex) == 0)),
+                        .allMatch(vertex -> partition.ownerOf(vertex) == 0))
+                && plan.crossPartitionEdgeCount() == partition.crossPartitionEdges().size()
+                && plan.totalSendVertexReferences() == plan.crossPartitionEdgeCount() * 2L,
                 "Arbitrary graph communication plan omitted a cross-partition boundary");
         System.out.println("PASS: bounded graph configuration encoding and rank payload validation");
     }
