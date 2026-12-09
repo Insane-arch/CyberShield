@@ -76,20 +76,20 @@ public final class MpjGraphExecutionChecks {
         check(run.rankEvents().stream().filter(event -> event.rank() == 4).map(MpjRankEvent::phase).toList()
                 .equals(List.of(MpjRankEvent.Phase.STARTED, MpjRankEvent.Phase.COMPLETED)),
                 "Idle rank did not publish its full lifecycle");
-        check(rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 1 PROGRESS"))
-                && rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V2 1 STARTED 0"))
-                && rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 01 STARTED 0")),
+        check(rejectsInvalidArgument(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 1 PROGRESS"))
+                && rejectsInvalidArgument(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V2 1 STARTED 0"))
+                && rejectsInvalidArgument(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 01 STARTED 0")),
                 "Malformed rank event was accepted");
-        check(rejectedRankEvent(() -> MpjRankEvent.verifyCompleted(run.rankEvents().subList(0, 9), 5, 0, 2, false)),
+        check(rejectsInvalidArgument(() -> MpjRankEvent.verifyCompleted(run.rankEvents().subList(0, 9), 5, 0, 2, false)),
                 "Incomplete rank event stream was accepted");
         var start = new MpjRankEvent(0, MpjRankEvent.Phase.STARTED, 0);
         var progress = new MpjRankEvent(0, MpjRankEvent.Phase.PROGRESS, 100);
         var end = new MpjRankEvent(0, MpjRankEvent.Phase.COMPLETED, 200);
-        check(rejectedRankEvent(() -> MpjRankEvent.verifyCompleted(List.of(start, progress, progress, end),
+        check(rejectsInvalidArgument(() -> MpjRankEvent.verifyCompleted(List.of(start, progress, progress, end),
                 1, 0, 200, false)), "Duplicate rank progress was accepted");
     }
 
-    private static boolean rejectedRankEvent(Runnable test) {
+    private static boolean rejectsInvalidArgument(Runnable test) {
         try {
             test.run();
             return false;
@@ -158,6 +158,10 @@ public final class MpjGraphExecutionChecks {
                 && Math.abs(GraphBenchmark.karpFlatt(4, 2).orElseThrow() - 1.0 / 3) < 1e-12,
                 "Incorrect Karp-Flatt ratio or zero/one boundary");
         var benchmark = new GraphBenchmark.Report(new GraphBenchmark.Configuration(config, 0, 1), List.of(run));
+        check(rejectsInvalidArgument(() -> new GraphBenchmark.Report(new GraphBenchmark.Configuration(config, 0, 2), List.of(run, run))), "Benchmark accepted duplicate execution IDs");
+        var mismatched = new MpjGraphExecution.Configuration(config.environment(), config.ranks(), config.computers(),
+                config.steps(), config.scenario(), MpjGraphResult.Exchange.BLOCKING, config.converge(), config.timeout());
+        check(rejectsInvalidArgument(() -> new GraphBenchmark.Report(new GraphBenchmark.Configuration(mismatched, 0, 1), List.of(run))), "Benchmark accepted mismatched exchange strategy");
         check(benchmark.summarize().propagation().meanNanos() == run.result().maxRankPropagationNanos(),
                 "Incorrect single-trial summary");
         Path directory = Files.createTempDirectory("cybershield-graph-export-");

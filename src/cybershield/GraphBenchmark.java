@@ -5,10 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,9 +31,24 @@ public final class GraphBenchmark {
 
     public record Report(Configuration configuration, List<MpjGraphExecution.Run> trials) {
         public Report {
+            Objects.requireNonNull(configuration, "configuration");
             trials = List.copyOf(trials);
             if (trials.size() != configuration.trials()) {
                 throw new IllegalArgumentException("Expected one verified result per measured trial.");
+            }
+            var expected = configuration.execution();
+            var ids = new HashSet<UUID>();
+            for (var trial : trials) {
+                var result = trial.result();
+                if (trial.executionId() == null || !ids.add(trial.executionId()) || trial.processElapsed() == null
+                        || trial.processElapsed().isNegative()
+                        || result == null || result.startingStep() != 0 || result.computers() != expected.computers()
+                        || result.requestedSteps() != expected.steps() || result.scenario() != expected.scenario()
+                        || result.exchange() != expected.exchange() || result.ranks().size() != expected.ranks()
+                        || result.converge() != expected.converge()
+                        || trial.verifiedSnapshots() != (expected.verifySteps() ? result.simulatedSteps() + 1 : 0)) {
+                    throw new IllegalArgumentException("Trial identity, workload, or verification differs from the benchmark configuration.");
+                }
             }
         }
 
