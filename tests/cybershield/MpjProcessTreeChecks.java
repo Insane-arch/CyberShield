@@ -24,8 +24,10 @@ public final class MpjProcessTreeChecks {
             MpjProcess.execute(fixtureProcess("stay"), Duration.ofMillis(1800), "owned-process-tree",
                     MpjOutputLimits.DEFAULT, line -> recordPid(recorded, line));
             throw new AssertionError("Stalled parent did not time out");
-        } catch (IOException expected) {
-            check(expected.getMessage().contains("process timeout"), "Wrong timeout diagnostic: " + expected);
+        } catch (MpjExecutionException expected) {
+            check(expected.reason() == MpjExecutionException.Reason.PROCESS_TIMEOUT
+                    && expected.program().equals("owned-process-tree") && expected.exitCode().isEmpty(),
+                    "Wrong timeout diagnostic: " + expected);
         }
         verifyExited(recorded);
     }

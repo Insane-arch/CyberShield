@@ -30,7 +30,20 @@ public final class MpjOutputChecks {
         verifySubprocess();
         verifyObserverFailure();
         verifySlowObserver();
+        verifyLaunchDiagnostics();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifyLaunchDiagnostics() throws Exception {
+        try {
+            MpjProcess.execute(fixtureProcess("exit-failure"), Duration.ofSeconds(5), "exit-fixture",
+                    MpjOutputLimits.DEFAULT, line -> {});
+            throw new AssertionError("An unsuccessful launcher reported success");
+        } catch (MpjExecutionException failure) {
+            check(failure.reason() == MpjExecutionException.Reason.EXIT_FAILURE
+                    && failure.program().equals("exit-fixture") && failure.exitCode().orElseThrow() == 7
+                    && failure.output().contains("Fixture exited with an error"), "Incomplete exit diagnostics");
+        }
     }
 
     private static void verifySlowObserver() throws Exception {
@@ -62,8 +75,9 @@ public final class MpjOutputChecks {
                         throw original;
                     });
             throw new AssertionError("Observer exception was lost");
-        } catch (IOException failure) {
-            check(failure.getCause() == original && calls.get() == 1,
+        } catch (MpjExecutionException failure) {
+            check(failure.reason() == MpjExecutionException.Reason.OBSERVER_FAILURE
+                    && failure.getCause() == original && calls.get() == 1,
                     "Launcher did not drain the process after the first observer failure");
         }
     }
@@ -84,10 +98,11 @@ public final class MpjOutputChecks {
                 "Subprocess output dropped unexpected lines or bytes");
     }
 
-    static ProcessBuilder fixtureProcess() {
+    static ProcessBuilder fixtureProcess(String... mode) {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        return new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), OutputFixture.class.getName())
-                .redirectErrorStream(true);
+        var command = new ArrayList<>(List.of(java, "-cp", System.getProperty("java.class.path"), OutputFixture.class.getName()));
+        command.addAll(List.of(mode));
+        return new ProcessBuilder(command).redirectErrorStream(true);
     }
 
     private static String noise(int index) {
@@ -96,6 +111,10 @@ public final class MpjOutputChecks {
 
     public static final class OutputFixture {
         public static void main(String[] args) {
+            if (args.length == 1 && "exit-failure".equals(args[0])) {
+                System.out.println("Fixture exited with an error");
+                System.exit(7);
+            }
             var rank = new MpjGraphResult.Rank(0, 3, 0, 0, 0, 0, 0, 0, 0);
             var result = new MpjGraphResult(3, 0, 0, MpjGraphResult.Exchange.BLOCKING, false, 0, 1, 0, 0,
                     List.of(rank));

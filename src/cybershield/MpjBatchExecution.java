@@ -74,15 +74,17 @@ public final class MpjBatchExecution {
         }
         var launched = MpjProcess.run(configuration.environment(), configuration.ranks(), configuration.timeout(),
                 "BatchSimulation", arguments, configuration.outputLimits(), onOutput);
-        return new Run(parse(configuration, launched.output()), launched.processElapsed(), launched.output(),
+        return new Run(parse(configuration, launched), launched.processElapsed(), launched.output(),
                 launched.outputStats());
     }
 
-    private static MpjBatchResult parse(Configuration configuration, List<String> output) throws IOException {
+    private static MpjBatchResult parse(Configuration configuration, MpjProcess.Run launch) throws IOException {
+        List<String> output = launch.output();
+        if (MpjProcess.rankFailed(output)) {
+            throw new MpjExecutionException(MpjExecutionException.Reason.RANK_FAILURE, "BatchSimulation", 0,
+                    "Unverified MPJ result: an MPJ rank reported an execution error.", null, output, launch.outputStats());
+        }
         try {
-            if (MpjProcess.rankFailed(output)) {
-                throw new IllegalArgumentException("An MPJ rank reported an execution error.");
-            }
             MpjBatchResult result = MpjBatchResult.parse(output);
             String marker = "All " + configuration.tasks() + " batch results match local and expected totals.";
             if (!output.contains(marker) || result.ranks() != configuration.ranks()
@@ -92,7 +94,8 @@ public final class MpjBatchExecution {
             }
             return result;
         } catch (IllegalArgumentException failure) {
-            throw new IOException("Unverified MPJ result: " + failure.getMessage(), failure);
+            throw new MpjExecutionException(MpjExecutionException.Reason.INVALID_RESULT, "BatchSimulation", 0,
+                    "Unverified MPJ result: " + failure.getMessage(), failure, output, launch.outputStats());
         }
     }
 }

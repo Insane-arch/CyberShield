@@ -1,5 +1,6 @@
 package cybershield;
 
+import cybershield.MpjExecutionException.Reason;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -47,7 +48,12 @@ final class MpjProcess {
     static Run execute(ProcessBuilder builder, Duration timeout, String program, MpjOutputLimits limits,
             Consumer<String> onOutput) throws IOException, InterruptedException {
         long started = System.nanoTime();
-        Process process = builder.start();
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException failure) {
+            throw new MpjExecutionException(Reason.START_FAILED, program, "Could not start MPJ " + program + ".", failure);
+        }
         var tree = new MpjProcessTree(process);
         var observer = new MpjOutputObserver(onOutput);
         var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, observer));
@@ -56,28 +62,32 @@ final class MpjProcess {
         try {
             reader.start();
             if (!tree.awaitExit(remaining(timeout, started))) {
-                throw new IOException("MPJ " + program + " exceeded its process timeout.");
+                throw new MpjExecutionException(Reason.PROCESS_TIMEOUT, program,
+                        "MPJ " + program + " exceeded its process timeout.", null);
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
             tree.stopRemainingChildren();
             var captured = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
             observer.finish(remaining(timeout, started));
             Throwable observerFailure = observer.failure();
+            var outputStats = observer.stats(captured.stats());
             if (process.exitValue() != 0) {
-                var failure = new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
+                var failure = new MpjExecutionException(Reason.EXIT_FAILURE, program, process.exitValue(),
+                        "MPJ launcher exited with code " + process.exitValue() + ".", null, captured.lines(), outputStats);
                 if (observerFailure != null) {
                     failure.addSuppressed(observerFailure);
                 }
                 throw failure;
             }
             if (observerFailure != null) {
-                throw new IOException("MPJ output observer failed.", observerFailure);
+                throw new MpjExecutionException(Reason.OBSERVER_FAILURE, program, process.exitValue(),
+                        "MPJ output observer failed.", observerFailure, captured.lines(), outputStats);
             }
-            return new Run(elapsed, captured.lines(), observer.stats(captured.stats()));
+            return new Run(elapsed, captured.lines(), outputStats);
         } catch (TimeoutException failure) {
-            throw new IOException("Timed out reading MPJ output.", failure);
+            throw new MpjExecutionException(Reason.OUTPUT_TIMEOUT, program, "Timed out reading MPJ output.", failure);
         } catch (ExecutionException failure) {
-            throw new IOException("Could not read MPJ output.", failure.getCause());
+            throw new MpjExecutionException(Reason.OUTPUT_FAILURE, program, "Could not read MPJ output.", failure.getCause());
         } finally {
             observer.close();
             tree.close();

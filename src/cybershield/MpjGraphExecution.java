@@ -116,7 +116,8 @@ public final class MpjGraphExecution {
             int snapshots = verifySnapshotReport(configuration, result, process.output());
             return new Run(execution, result, process.processElapsed(), process.output(), snapshots, process.outputStats());
         } catch (IllegalArgumentException failure) {
-            throw new IOException("Unverified MPJ graph: " + failure.getMessage(), failure);
+            throw new MpjExecutionException(MpjExecutionException.Reason.INVALID_RESULT, "GraphSimulation", 0,
+                    "Unverified MPJ graph: " + failure.getMessage(), failure, process.output(), process.outputStats());
         }
     }
 
@@ -174,7 +175,9 @@ public final class MpjGraphExecution {
         var process = MpjProcess.run(environment, configuration.ranks(), configuration.timeout(), "GraphSimulation",
                 arguments, configuration.outputLimits(), onOutput);
         if (MpjProcess.rankFailed(process.output())) {
-            throw new IOException("Unverified MPJ graph: an MPJ rank reported an execution error.");
+            throw new MpjExecutionException(MpjExecutionException.Reason.RANK_FAILURE, "GraphSimulation", 0,
+                    "Unverified MPJ graph: an MPJ rank reported an execution error.", null,
+                    process.output(), process.outputStats());
         }
         return process;
     }
