@@ -83,7 +83,51 @@ public final class GraphTopologyChecks {
                 "Cluster generation lost requested inter-cluster edges or repeatability");
         rejects(() -> GraphTopology.clustered(2, 3, 0.5, 2, 1));
         verifyFileRoundTrip(topology);
-        System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
+        verifyGenerators();
+        System.out.println("PASS: arbitrary topology identities, sparse adjacency, generators, import/export and bounds");
+    }
+
+    private static void verifyGenerators() {
+        var connected = List.of(GraphTopology.ring(31), GraphTopology.star(31), GraphTopology.grid(5, 6),
+                GraphTopology.tree(2, 4, 31));
+        for (GraphTopology topology : connected) {
+            var second = new java.util.ArrayDeque<Integer>();
+            var visited = new java.util.HashSet<Integer>();
+            second.add(0);
+            while (!second.isEmpty()) {
+                int node = second.removeFirst();
+                if (visited.add(node)) {
+                    for (int edge = 0; edge < topology.degree(node); edge++) {
+                        second.addLast(topology.neighbourAt(node, edge));
+                    }
+                }
+            }
+            check(visited.size() == topology.nodes().size(), "Generated topology is unexpectedly disconnected");
+        }
+        var topologies = List.of(GraphTopology.ring(31), GraphTopology.star(31), GraphTopology.grid(5, 6),
+                GraphTopology.tree(2, 4, 31), GraphTopology.random(31, 0.2, 44),
+                GraphTopology.clustered(3, 10, 0.3, 3, 44));
+        for (GraphTopology topology : topologies) {
+            var first = new java.util.HashSet<String>();
+            var second = new java.util.HashSet<String>();
+            for (int index = 0; index < topology.edges().size(); index++) {
+                var edge = topology.edges().get(index);
+                first.add(edge.id() + "\t" + edge.sourceNodeId() + "\t" + edge.targetNodeId());
+            }
+            GraphTopology regenerated = switch (topology.nodes().size()) {
+                case 31 -> topology.edges().size() == 31 ? GraphTopology.ring(31)
+                        : topology.edges().size() == 30 && topology.degree(0) == 30 ? GraphTopology.star(31)
+                        : topology.edges().size() == 30 ? GraphTopology.tree(2, 4, 31)
+                        : GraphTopology.random(31, 0.2, 44);
+                case 30 -> topology.edges().size() == 40 ? GraphTopology.clustered(3, 10, 0.3, 3, 44)
+                        : GraphTopology.grid(5, 6);
+                default -> GraphTopology.clustered(3, 10, 0.3, 3, 44);
+            };
+            for (var edge : regenerated.edges()) {
+                second.add(edge.id() + "\t" + edge.sourceNodeId() + "\t" + edge.targetNodeId());
+            }
+            check(first.equals(second), "Generated topology was not deterministic for " + topology.nodes().size() + " nodes and " + topology.edges().size() + " edges");
+        }
     }
 
     private static void verifyFileRoundTrip(GraphTopology topology) throws Exception {
