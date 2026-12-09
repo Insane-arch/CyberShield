@@ -126,16 +126,20 @@ foreach ($mode in @("collective", "blocking", "nonblocking")) {
         -LauncherArguments "-Program GraphSimulation -Ranks 2 -ProgramArguments @(8,7,2,'$mode','--verify-steps')" `
         -ShouldSucceed $true -ExpectedOutput @("Verified graph snapshots: 8", "Partition sizes: [4, 4]",
             "Compromised computers: 4", "GRAPH PASS")
+    Assert-MpjRun -Name "Verify zero-step initial state with $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,0,0,'$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 0", "Verified graph snapshots: 1",
+            "Compromised computers: 1", "GRAPH PASS")
+    Assert-MpjRun -Name "Verify immediate convergence after isolation with $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,20,1,'$mode','--verify-steps','--converge')" `
+        -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 1", "Verified graph snapshots: 2",
+            "Compromised computers: 1", "GRAPH PASS")
+    Assert-MpjRun -Name "Verify propagation through all twelve ranks with $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 12 -ProgramArguments @(19,18,0,'$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 18", "Verified graph snapshots: 19",
+            "Compromised computers: 19", "GRAPH PASS")
 }
 
-Assert-MpjRun -Name "Verify zero-step initial state" `
-    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,0,0,'--verify-steps')" `
-    -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 0", "Verified graph snapshots: 1",
-        "Compromised computers: 1", "GRAPH PASS")
-Assert-MpjRun -Name "Verify immediate convergence after isolation" `
-    -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,20,1,'nonblocking','--verify-steps','--converge')" `
-    -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 1", "Verified graph snapshots: 2",
-        "Compromised computers: 1", "GRAPH PASS")
 Assert-MpjRun -Name "Verify convergence at the protected rank boundary" `
     -LauncherArguments "-Program GraphSimulation -Ranks 2 -ProgramArguments @(8,20,2,'blocking','--converge','--verify-steps')" `
     -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 4", "Verified graph snapshots: 5",
