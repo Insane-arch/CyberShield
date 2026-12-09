@@ -19,7 +19,7 @@ import mpi.MPI;
 public final class GraphSimulation {
     private static final String CHECKPOINT_NAME = "graph.csgc";
 
-    private record Launch(int[] settings, Path checkpoint) {
+    private record Launch(int[] settings, Path checkpoint, Path resume) {
     }
 
     @FunctionalInterface
@@ -39,13 +39,15 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[9];
+            int[] settings = new int[10];
             Path checkpoint = null;
+            Path resume = null;
             if (rank == 0) {
                 try {
                     var launch = launch(args, ranks);
                     settings = launch.settings();
                     checkpoint = launch.checkpoint();
+                    resume = launch.resume();
                 } catch (IllegalArgumentException failure) {
                     System.err.println("Graph configuration error: " + failure.getMessage());
                 }
@@ -54,7 +56,7 @@ public final class GraphSimulation {
             if (settings[0] == 0) {
                 return;
             }
-            run(rank, ranks, settings, checkpoint, hook);
+            run(rank, ranks, settings, checkpoint, resume, hook);
         } finally {
             MPI.Finalize();
         }
@@ -64,7 +66,7 @@ public final class GraphSimulation {
         if (args.length != 0 && args.length < 3) {
             throw new IllegalArgumentException(
                     "Use computers steps scenario [exchange] [--converge] [--verify-steps]"
-                            + " [--checkpoint directory interval] [--stop-after-checkpoint].");
+                            + " [--checkpoint directory interval] [--stop-after-checkpoint] [--resume directory].");
         }
         int computers = args.length == 0 ? 100 : Integer.parseInt(args[0]);
         int steps = args.length == 0 ? 99 : Integer.parseInt(args[1]);
@@ -78,6 +80,7 @@ public final class GraphSimulation {
         }
         var flags = new HashSet<String>();
         Path checkpoint = null;
+        Path resume = null;
         int interval = 0;
         for (int index = firstOption; index < args.length; index++) {
             String option = args[index];
@@ -86,6 +89,12 @@ public final class GraphSimulation {
             }
             switch (option) {
                 case "--converge", "--verify-steps", "--stop-after-checkpoint" -> { }
+                case "--resume" -> {
+                    if (index + 1 >= args.length) {
+                        throw new IllegalArgumentException("Supply the directory containing the graph checkpoint.");
+                    }
+                    resume = Path.of(args[++index]).toAbsolutePath().normalize().resolve(CHECKPOINT_NAME);
+                }
                 case "--checkpoint" -> {
                     if (index + 2 >= args.length) {
                         throw new IllegalArgumentException("Supply a checkpoint directory and step interval.");
@@ -107,10 +116,11 @@ public final class GraphSimulation {
         }
         return new Launch(new int[] {1, computers, steps, scenario, strategy.ordinal(),
                 flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0,
-                interval, stop ? 1 : 0}, checkpoint);
+                interval, stop ? 1 : 0, resume == null ? 0 : 1}, checkpoint, resume);
     }
 
-    private static void run(int rank, int ranks, int[] settings, Path checkpoint, SnapshotHook hook) throws Exception {
+    private static void run(int rank, int ranks, int[] settings, Path checkpoint, Path resume, SnapshotHook hook)
+            throws Exception {
         int computers = settings[1];
         int steps = settings[2];
         int scenario = settings[3];
@@ -127,20 +137,30 @@ public final class GraphSimulation {
         var collection = new GraphStateCollection(graph, computers, ranks);
         int[] changedHere = new int[1];
         int[] changedAnywhere = new int[1];
-        int simulatedSteps = 0;
+        int startingStep = 0;
         boolean converged = false;
+        if (settings[9] == 1) {
+            var restoration = collection.restore(rank, resume, workload, state);
+            startingStep = restoration.completedSteps();
+            converged = converge && restoration.converged();
+            if (rank == 0) {
+                System.out.println("GRAPH CHECKPOINT RESTORED at step " + startingStep);
+            }
+        }
+        int simulatedSteps = startingStep;
         long convergenceNanos = 0;
         var reference = verifySteps && rank == 0 ? new SequentialStepReference(computers, scenario) : null;
         int[] stepMismatch = verifySteps ? new int[1] : null;
         long propagationStarted = System.nanoTime();
         if (verifySteps) {
-            verifyStep(0, rank, graph, state, collection, reference, stepMismatch, hook);
+            verifyStep(startingStep, rank, graph, state, collection, reference, stepMismatch, hook);
         }
-        if (interval > 0 && steps == 0
-                && publishCheckpoint(rank, state, collection, workload, 0, false, checkpoint, stopAfterCheckpoint)) {
+        if (interval > 0 && (startingStep == steps || converged)
+                && publishCheckpoint(rank, state, collection, workload, startingStep, converged,
+                        checkpoint, stopAfterCheckpoint)) {
             return;
         }
-        for (int step = 0; step < steps; step++) {
+        for (int step = startingStep; step < steps && !converged; step++) {
             changedHere[0] = exchange.step(step, state) ? 1 : 0;
             simulatedSteps++;
             if (verifySteps) {
@@ -180,21 +200,21 @@ public final class GraphSimulation {
             for (int owner = 0; owner < ranks; owner++) {
                 int index = owner * localMetrics.length;
                 int neighbours = graph.partition(owner).boundaries().size();
-                long payloads = (strategy == Exchange.COLLECTIVE ? 1L : neighbours) * simulatedSteps;
+                long payloads = (strategy == Exchange.COLLECTIVE ? 1L : neighbours) * (simulatedSteps - startingStep);
                 long bytes = payloads * (strategy == Exchange.COLLECTIVE ? 3 : 2) * Integer.BYTES;
                 rankMetrics.add(new MpjGraphResult.Rank(owner, collection.partitionSize(owner), neighbours, metrics[index],
                         metrics[index + 1], metrics[index + 2], metrics[index + 3], payloads, bytes));
                 maximumNanos = Math.max(maximumNanos, metrics[index]);
             }
             var result = new MpjGraphResult(computers, steps, scenario, strategy, converge, simulatedSteps,
-                    total[0], sequentialNanos, maximumNanos, rankMetrics);
+                    total[0], sequentialNanos, maximumNanos, rankMetrics, startingStep);
             System.out.printf("Graph ranks: %d, computers: %d, steps: %d, scenario: %d%n",
                     ranks, computers, steps, scenario);
             System.out.println("Partition sizes: " + Arrays.toString(collection.partitionSizes()));
             System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
             System.out.println("Simulated steps: " + simulatedSteps);
             if (verifySteps) {
-                System.out.println(MpjGraphResult.STEP_VERIFICATION_PREFIX + (simulatedSteps + 1));
+                System.out.println(MpjGraphResult.STEP_VERIFICATION_PREFIX + (result.executedSteps() + 1));
             }
             System.out.println("Max rank propagation ns: " + result.maxRankPropagationNanos());
             System.out.println("Compromised computers: " + total[0]);
