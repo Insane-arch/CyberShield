@@ -125,3 +125,9 @@ experiment establishes a timing comparison for these orderings.
 The CSV column `application_payload_bytes` sums logical integer payloads at the MPI API boundary. It includes each rank's contribution to `Allgather` once per step, or each boundary message sent in point-to-point modes. The `runtime_transport_bytes` column is blank on MPJ multicore because this adapter has no measured transport byte counter. MPI call counts do not include internal collective messages, headers, copies, or runtime traffic.
 
 Per-rank computation fraction divides time inside the graph computation by that rank's propagation time. Overall computation occupancy divides summed computation time by rank count times maximum rank propagation time. Empty timing denominators leave the associated fields blank. Active partition fraction counts nonempty partitions and divides by rank count. These fractions describe application phases and data distribution. They do not sample operating-system CPU use.
+
+### Controlled boundary cost
+
+`BoundaryCostExperiment` held the four-rank communicator, 96-node chain, 30 steps, and non-blocking exchange fixed. It assigned ownership to one, two, or four ranks, yielding zero, one, or three boundary edges. Each arrangement had one discarded warmup and three measured launches. Every launch checked the full final state and the number of boundary calls.
+
+The mean maximum rank exchange time was 0 ms with no boundary, 217.025 ms with one, and 511.176 ms with three. The maximum rank time includes posting, waiting, and synchronization effects of local MPJ execution. Changing owner count also changes the amount of computation assigned to each owner rank. The measurements cover this chain and local runtime and give no per-edge network latency estimate. [Raw trials](results/mpi-boundary-cost-2026-12-09.csv)
