@@ -6,7 +6,7 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER }
+    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -39,6 +39,9 @@ public final class MpiMicrobenchmark {
     private static void run(Configuration configuration) throws Exception {
         int rank = MPI.COMM_WORLD.Rank();
         int ranks = MPI.COMM_WORLD.Size();
+        if (ranks < 1 || ranks > 12) {
+            throw new IllegalArgumentException("Use 1 to 12 local ranks.");
+        }
         if ((configuration.operation() == Operation.PING_PONG || configuration.operation() == Operation.BANDWIDTH)
                 && ranks != 2) {
             throw new IllegalArgumentException("Point-to-point experiments require two ranks.");
@@ -80,6 +83,8 @@ public final class MpiMicrobenchmark {
                         receive, 0, receive.length, MPI.INT, 0);
                 case GATHER -> MPI.COMM_WORLD.Gather(send, 0, send.length, MPI.INT,
                         collective, 0, receive.length, MPI.INT, 0);
+                case REDUCE -> MPI.COMM_WORLD.Reduce(send, 0, receive, 0, receive.length, MPI.INT, MPI.SUM, 0);
+                case ALLREDUCE -> MPI.COMM_WORLD.Allreduce(send, 0, receive, 0, receive.length, MPI.INT, MPI.SUM);
             }
             elapsed[0] = System.nanoTime() - started;
             if (gather) {
@@ -87,6 +92,10 @@ public final class MpiMicrobenchmark {
                     for (int source = 0; source < ranks; source++) {
                         verify(collective, source * send.length, send.length, source, iteration);
                     }
+                }
+            } else if (configuration.operation() == Operation.REDUCE || configuration.operation() == Operation.ALLREDUCE) {
+                if (rank == 0 || configuration.operation() == Operation.ALLREDUCE) {
+                    verifyReduction(receive, ranks, iteration);
                 }
             } else if (configuration.operation() != Operation.BANDWIDTH || rank == 1) {
                 verify(receive, 0, receive.length, configuration.operation() == Operation.COPY || scatter ? rank : 0,
@@ -102,6 +111,15 @@ public final class MpiMicrobenchmark {
             System.out.printf("MPI MICROBENCH PASS: operation=%s ranks=%d words=%d warmups=%d trials=%d%n",
                     configuration.operation(), ranks, configuration.words(), configuration.warmups(),
                     configuration.trials());
+        }
+    }
+
+    private static void verifyReduction(int[] received, int ranks, int iteration) {
+        int rankContribution = 65_537 * ranks * (ranks - 1) / 2;
+        for (int index = 0; index < received.length; index++) {
+            if (received[index] != ranks * pattern(0, iteration, index) + rankContribution) {
+                throw new AssertionError("MPI reduction mismatch at word " + index);
+            }
         }
     }
 
