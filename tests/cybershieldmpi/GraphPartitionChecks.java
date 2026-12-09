@@ -59,6 +59,7 @@ public final class GraphPartitionChecks {
         } catch (java.io.IOException error) {
             throw new AssertionError("Comparison CSV could not be written", error);
         }
+        verifyGeneratedInvariants();
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
@@ -70,6 +71,39 @@ public final class GraphPartitionChecks {
         rejects(() -> partition.ownerOf(12));
         rejects(() -> partition.vertices(4));
         System.out.println("PASS: immutable graph owner assignment and range validation");
+    }
+
+    private static void verifyGeneratedInvariants() {
+        var topologies = java.util.List.of(GraphTopology.ring(37), GraphTopology.star(37),
+                GraphTopology.grid(6, 7), GraphTopology.tree(2, 5, 63),
+                GraphTopology.random(37, 0.18, 1234), GraphTopology.clustered(4, 12, 0.2, 4, 1234));
+        for (var topology : topologies) {
+            for (int ranks = 1; ranks <= 9; ranks++) {
+                for (var strategy : GraphPartition.Strategy.values()) {
+                    var partition = strategy(topology, ranks, strategy);
+                    var seen = new java.util.HashSet<Integer>();
+                    for (int rank = 0; rank < ranks; rank++) {
+                        for (int vertex : partition.vertices(rank)) {
+                            check(seen.add(vertex) && partition.ownerOf(vertex) == rank,
+                                    "Generated partition duplicates or misassigns a vertex");
+                        }
+                    }
+                    check(seen.size() == topology.nodes().size()
+                            && partition.crossPartitionEdges().size() == partition.quality().crossPartitionEdges(),
+                            "Generated partition omitted vertices or misreported edges");
+                }
+            }
+        }
+    }
+
+    private static GraphPartition strategy(GraphTopology topology, int ranks, GraphPartition.Strategy strategy) {
+        return switch (strategy) {
+            case CONTIGUOUS -> GraphPartition.contiguous(topology, ranks);
+            case ROUND_ROBIN -> GraphPartition.roundRobin(topology, ranks);
+            case BREADTH_FIRST -> GraphPartition.breadthFirst(topology, ranks);
+            case DEGREE_AWARE -> GraphPartition.degreeAware(topology, ranks);
+            case GREEDY_EDGE_CUT -> GraphPartition.greedyEdgeCut(topology, ranks);
+        };
     }
 
     private static int countCuts(GraphPartition partition) {
