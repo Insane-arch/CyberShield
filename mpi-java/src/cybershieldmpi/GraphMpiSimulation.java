@@ -13,16 +13,17 @@ public final class GraphMpiSimulation {
     private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
             List<Integer> seeds, List<Integer> protectedNodes, List<Integer> isolatedNodes,
             java.util.Map<Integer, List<Integer>> isolationSchedule,
-            java.util.Map<Integer, List<Integer>> protectionSchedule) {
+            java.util.Map<Integer, List<Integer>> protectionSchedule, Long scenarioSeed) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 11) {
+            if (args.length < 4 || args.length > 12) {
                 throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
             var flags = new java.util.HashMap<String, String>();
             for (int index = 4; index < args.length; index++) {
                 String[] flag = args[index].split("=", 2);
                 boolean switchFlag = flag[0].equals("--verify-steps") || flag[0].equals("--profile");
-                if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at", "--protect-at")
+                if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at", "--protect-at",
+                        "--scenario-seed")
                         .contains(flag[0]))
                         || (switchFlag != (flag.length == 1))
                         || flags.putIfAbsent(flag[0], switchFlag ? "" : flag[1]) != null) {
@@ -66,13 +67,22 @@ public final class GraphMpiSimulation {
             if (topology.nodes().size() > 1000) {
                 throw new IllegalArgumentException("Topology exceeds 1000 vertices.");
             }
+            int count = topology.nodes().size();
+            Long scenarioSeed = flags.containsKey("--scenario-seed") ? Long.valueOf(flags.get("--scenario-seed")) : null;
+            if (scenarioSeed != null && (flags.containsKey("--seeds") || flags.containsKey("--protect")
+                    || flags.containsKey("--isolate"))) {
+                throw new IllegalArgumentException("Choose a scenario seed or explicit initial vertex sets.");
+            }
+            GraphScenario scenario = scenarioSeed == null
+                    ? new GraphScenario(vertices(flags.getOrDefault("--seeds", "0"), count),
+                            vertices(flags.getOrDefault("--isolate", ""), count),
+                            vertices(flags.getOrDefault("--protect", ""), count))
+                    : GraphScenario.generate(count, scenarioSeed);
             return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)),
                     flags.containsKey("--verify-steps"), flags.containsKey("--profile"),
-                    vertices(flags.getOrDefault("--seeds", "0"), topology.nodes().size()),
-                    vertices(flags.getOrDefault("--protect", ""), topology.nodes().size()),
-                    vertices(flags.getOrDefault("--isolate", ""), topology.nodes().size()),
-                    schedule(flags.getOrDefault("--isolate-at", ""), steps, topology.nodes().size()),
-                    schedule(flags.getOrDefault("--protect-at", ""), steps, topology.nodes().size()));
+                    scenario.seeds(), scenario.protectedNodes(), scenario.isolated(),
+                    schedule(flags.getOrDefault("--isolate-at", ""), steps, count),
+                    schedule(flags.getOrDefault("--protect-at", ""), steps, count), scenarioSeed);
         }
     }
 
@@ -199,6 +209,10 @@ public final class GraphMpiSimulation {
         }
         verify(global, reference, options.steps());
         if (rank == 0) {
+            if (options.scenarioSeed() != null) {
+                System.out.printf("ARBITRARY GRAPH SCENARIO: seed=%d seeds=%s isolated=%s protected=%s%n",
+                        options.scenarioSeed(), options.seeds(), options.isolatedNodes(), options.protectedNodes());
+            }
             System.out.printf("ARBITRARY GRAPH PASS: vertices=%d steps=%d exchange=%s compromised=%d ranks=%d%n",
                     global.length, options.steps(), options.exchange(), GraphStateAggregation.compromisedCount(global),
                     ranks);
