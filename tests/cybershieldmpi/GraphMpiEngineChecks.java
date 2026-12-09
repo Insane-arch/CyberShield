@@ -21,6 +21,24 @@ public final class GraphMpiEngineChecks {
             reference = gathered;
         }
         check(GraphMpiEngine.changedCount(seed, reference) == 12, "Collective changed-node count is wrong");
+        int[][] localStates = new int[5][];
+        for (int rank = 0; rank < 5; rank++) {
+            var rankVertices = partition.vertices(rank);
+            localStates[rank] = new int[rankVertices.size()];
+            for (int index = 0; index < rankVertices.size(); index++) {
+                localStates[rank][index] = reference[rankVertices.get(index)];
+            }
+        }
+        int[] gathered = GraphStateAggregation.gather(partition, localStates);
+        check(java.util.Arrays.equals(gathered, reference)
+                && GraphStateAggregation.compromisedCount(gathered) == 13,
+                "Global state gather or compromised reduction failed");
+        try {
+            GraphStateAggregation.gather(partition, java.util.Arrays.copyOf(localStates, 4));
+            throw new AssertionError("Incomplete rank gather was accepted");
+        } catch (IllegalArgumentException expectedFailure) {
+            check(expectedFailure.getMessage().contains("count"), "Wrong rank gather diagnostic");
+        }
         System.out.println("PASS: five-rank collective kernel matches the sequential ring reference each step");
     }
     private static void check(boolean condition, String message) {
