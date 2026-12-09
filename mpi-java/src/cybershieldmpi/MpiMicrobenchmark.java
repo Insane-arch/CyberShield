@@ -6,7 +6,7 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG }
+    private enum Operation { COPY, PING_PONG, BANDWIDTH }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -39,8 +39,9 @@ public final class MpiMicrobenchmark {
     private static void run(Configuration configuration) throws Exception {
         int rank = MPI.COMM_WORLD.Rank();
         int ranks = MPI.COMM_WORLD.Size();
-        if (configuration.operation() == Operation.PING_PONG && ranks != 2) {
-            throw new IllegalArgumentException("Point-to-point round trips require two ranks.");
+        if ((configuration.operation() == Operation.PING_PONG || configuration.operation() == Operation.BANDWIDTH)
+                && ranks != 2) {
+            throw new IllegalArgumentException("Point-to-point experiments require two ranks.");
         }
         int[] send = new int[configuration.words()];
         int[] receive = new int[configuration.words()];
@@ -57,9 +58,12 @@ public final class MpiMicrobenchmark {
             switch (configuration.operation()) {
                 case COPY -> System.arraycopy(send, 0, receive, 0, send.length);
                 case PING_PONG -> pingPong(send, receive, rank);
+                case BANDWIDTH -> transfer(send, receive, rank);
             }
             elapsed[0] = System.nanoTime() - started;
-            verify(receive, configuration.operation() == Operation.COPY ? rank : 0, iteration);
+            if (configuration.operation() != Operation.BANDWIDTH || rank == 1) {
+                verify(receive, configuration.operation() == Operation.COPY ? rank : 0, iteration);
+            }
             MPI.COMM_WORLD.Reduce(elapsed, 0, maximum, 0, 1, MPI.LONG, MPI.MAX, 0);
             if (rank == 0 && iteration >= configuration.warmups()) {
                 System.out.printf(Locale.ROOT, "MPI_MICRO_TRIAL,%s,%d,%d,%d,%d%n", configuration.operation(),
@@ -80,6 +84,14 @@ public final class MpiMicrobenchmark {
         } else {
             MPI.COMM_WORLD.Recv(receive, 0, receive.length, MPI.INT, 0, OUTBOUND_TAG);
             MPI.COMM_WORLD.Send(receive, 0, receive.length, MPI.INT, 0, RETURN_TAG);
+        }
+    }
+
+    private static void transfer(int[] send, int[] receive, int rank) throws mpi.MPIException {
+        if (rank == 0) {
+            MPI.COMM_WORLD.Send(send, 0, send.length, MPI.INT, 1, OUTBOUND_TAG);
+        } else {
+            MPI.COMM_WORLD.Recv(receive, 0, receive.length, MPI.INT, 0, OUTBOUND_TAG);
         }
     }
 
