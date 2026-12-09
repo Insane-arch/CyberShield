@@ -77,3 +77,24 @@ case took about 53 times the sequential step time. Its Karp–Flatt value
 of 70.10 reflects the strong overhead in this workload. Values above one
 should be read as evidence of slowdown in this model. The implementation
 omits Karp–Flatt for one rank, zero time ratios and non-finite inputs.
+
+## Cost of verifying intermediate graph states
+
+On the same local Windows and MPJ Express 0.44 environment, three ranks
+ran a 49-computer chain for 24 steps with no defence and non-blocking
+exchange. Both modes verified the final 25 compromised computers.
+Step verification also compared all 25 snapshots from step 0 through
+step 24. Each mode used one discarded warmup and four measured fresh JVM
+launches. The order alternated between pairs.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 3 -ProgramArguments @(49,24,0,'nonblocking')
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 3 -ProgramArguments @(49,24,0,'nonblocking','--verify-steps')
+```
+
+Mean maximum-rank propagation rose from 143.693 ms to 269.829 ms with
+step verification. Mean command wall time rose from 733.555 ms to 866.302
+ms. The propagation interval includes snapshots, MPI collection and
+verification when enabled. The command duration also includes launching
+the JVM and capturing output. The 126.136 ms propagation difference is
+specific to this run and workload. [Raw measurements](results/mpi-step-verification-2026-12-09.csv)
