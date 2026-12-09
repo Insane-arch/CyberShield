@@ -51,6 +51,12 @@ public final class MpjGraphExecutionChecks {
         }
         verifyBenchmark(config, run);
         verifyCheckpointAdapter(config);
+        var essentialsOnly = new MpjGraphExecution.Configuration(environment, 3, 8, 7, 2,
+                MpjGraphResult.Exchange.BLOCKING, false, true, Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
+        var compact = MpjGraphExecution.run(essentialsOnly, line -> {});
+        check(compact.result().compromised() == 4 && compact.verifiedSnapshots() == 8
+                && compact.outputStats().droppedLines() > 0 && compact.output().stream().allMatch(MpjGraphResult::requiredOutput),
+                "Low retention evicted a required graph result");
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
     }
 

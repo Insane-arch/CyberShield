@@ -41,6 +41,11 @@ final class MpjProcess {
         arguments.addAll(programArguments);
         var builder = new ProcessBuilder(arguments).directory(core.toFile()).redirectErrorStream(true);
         builder.environment().put("MPJ_HOME", environment.mpjHome().toString());
+        return execute(builder, timeout, program, limits, onOutput);
+    }
+
+    static Run execute(ProcessBuilder builder, Duration timeout, String program, MpjOutputLimits limits,
+            Consumer<String> onOutput) throws IOException, InterruptedException {
         long started = System.nanoTime();
         Process process = builder.start();
         var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, onOutput));

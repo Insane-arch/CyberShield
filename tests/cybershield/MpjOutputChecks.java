@@ -2,6 +2,8 @@ package cybershield;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +25,50 @@ public final class MpjOutputChecks {
         check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {}).lines()
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
+        verifySubprocess();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifySubprocess() throws Exception {
+        var run = MpjProcess.execute(fixtureProcess(), Duration.ofSeconds(10), "output-fixture",
+                new MpjOutputLimits(3, 64, 256), line -> {});
+        check(MpjGraphResult.parse(run.output()).compromised() == 1,
+                "High process output evicted the verified graph records");
+        check(run.output().size() == 4 && run.output().contains(noise(2047)),
+                "Retained more than the latest bounded diagnostic line");
+        long expectedBytes = 97_000;
+        for (int index = 0; index < 2047; index++) {
+            expectedBytes += noise(index).length();
+        }
+        check(run.outputStats().equals(new MpjOutputStats(2048, expectedBytes, 1)),
+                "Subprocess output dropped unexpected lines or bytes");
+    }
+
+    static ProcessBuilder fixtureProcess() {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        return new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), OutputFixture.class.getName())
+                .redirectErrorStream(true);
+    }
+
+    private static String noise(int index) {
+        return "noise-" + index + "-" + "x".repeat(30);
+    }
+
+    public static final class OutputFixture {
+        public static void main(String[] args) {
+            var rank = new MpjGraphResult.Rank(0, 3, 0, 0, 0, 0, 0, 0, 0);
+            var result = new MpjGraphResult(3, 0, 0, MpjGraphResult.Exchange.BLOCKING, false, 0, 1, 0, 0,
+                    List.of(rank));
+            System.out.println(result.protocolLine());
+            System.out.println("x".repeat(97_000));
+            for (int index = 0; index < 2048; index++) {
+                System.out.println(noise(index));
+                if (index == 1024) {
+                    System.out.println(rank.protocolLine());
+                }
+            }
+            System.out.println(MpjGraphResult.VERIFIED);
+        }
     }
 
     private static void check(boolean condition, String message) {

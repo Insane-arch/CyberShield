@@ -39,6 +39,12 @@ public final class MpjBatchExecutionChecks {
         } catch (IOException expectedFailure) {
             check(expectedFailure.getMessage().contains("timeout"), "Wrong process timeout diagnostic");
         }
+        var essentialsOnly = new MpjBatchExecution.Configuration(environment, 3, 8, 7, 2, false,
+                Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
+        var compact = MpjBatchExecution.run(essentialsOnly, line -> {});
+        check(compact.result().compromisedTotal() == 9 && compact.outputStats().droppedLines() > 0
+                && compact.output().stream().allMatch(MpjBatchResult::requiredOutput),
+                "Low retention evicted a required batch result");
         System.out.println("PASS: Configurable MPJ execution, structured results, progress and process deadline");
     }
 }
