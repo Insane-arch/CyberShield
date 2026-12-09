@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import mpi.MPI;
 
 /** Executes one synthetic chain simulation across MPI ranks. */
@@ -23,17 +24,43 @@ public final class GraphSimulation {
     }
 
     private static final class RankEvents {
+        private static final int PROGRESS_STEPS = 100;
+        private static final long PROGRESS_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
         private final int rank;
         private final boolean enabled;
         private int step;
+        private int lastProgressStep;
+        private long lastProgressNanos;
 
         RankEvents(int rank, boolean enabled) {
             this.rank = rank;
             this.enabled = enabled;
+            if (enabled) {
+                resetProgress();
+            }
         }
 
         void atStep(int completedSteps) {
             step = completedSteps;
+        }
+
+        void resetProgress() {
+            if (enabled) {
+                lastProgressStep = step;
+                lastProgressNanos = System.nanoTime();
+            }
+        }
+
+        void progress() {
+            if (!enabled || step - lastProgressStep < PROGRESS_STEPS) {
+                return;
+            }
+            long now = System.nanoTime();
+            if (now - lastProgressNanos >= PROGRESS_NANOS) {
+                emit(Phase.PROGRESS);
+                lastProgressStep = step;
+                lastProgressNanos = now;
+            }
         }
 
         void emit(Phase phase) {
@@ -174,6 +201,7 @@ public final class GraphSimulation {
             startingStep = restoration.completedSteps();
             events.atStep(startingStep);
             events.emit(Phase.RESTORED);
+            events.resetProgress();
             converged = converge && restoration.converged();
             if (rank == 0) {
                 System.out.println(MpjGraphResult.CHECKPOINT_RESTORED_PREFIX + startingStep);
@@ -205,6 +233,7 @@ public final class GraphSimulation {
                 convergenceNanos += System.nanoTime() - started;
                 converged = changedAnywhere[0] == 0;
             }
+            events.progress();
             if (interval > 0 && (simulatedSteps % interval == 0 || simulatedSteps == steps || converged)
                     && publishCheckpoint(rank, state, collection, workload, simulatedSteps, converged,
                             checkpoint, stopAfterCheckpoint)) {
