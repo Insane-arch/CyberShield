@@ -112,3 +112,18 @@ foreach ($mode in @("blocking", "nonblocking")) {
         -ShouldSucceed $true -ExpectedOutput @("Boundary exchange: $mode", "Partition sizes: [1, 1, 1, 0, 0]",
             "Compromised computers: 3", "GRAPH PASS")
 }
+
+foreach ($mode in @("collective", "blocking", "nonblocking")) {
+    Assert-MpjRun -Name "Verify each step across an uneven partition with $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 3 -ProgramArguments @(11,4,0,'$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("Verified graph snapshots: 5", "Partition sizes: [4, 4, 3]",
+            "Compromised computers: 5", "GRAPH PASS")
+    Assert-MpjRun -Name "Verify each step with idle ranks using $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 5 -ProgramArguments @(3,2,0,'$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("Verified graph snapshots: 3", "Partition sizes: [1, 1, 1, 0, 0]",
+            "Compromised computers: 3", "GRAPH PASS")
+    Assert-MpjRun -Name "Verify protection at a partition boundary with $mode" `
+        -LauncherArguments "-Program GraphSimulation -Ranks 2 -ProgramArguments @(8,7,2,'$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("Verified graph snapshots: 8", "Partition sizes: [4, 4]",
+            "Compromised computers: 4", "GRAPH PASS")
+}
