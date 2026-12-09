@@ -174,4 +174,28 @@ public final class GraphPartition {
         }
         return List.copyOf(edges);
     }
+
+    public Quality quality() {
+        int minimum = Integer.MAX_VALUE;
+        int maximum = 0;
+        int[] loads = new int[ranks];
+        for (int owner : owners) {
+            loads[owner]++;
+        }
+        for (int load : loads) {
+            minimum = Math.min(minimum, load);
+            maximum = Math.max(maximum, load);
+        }
+        var degrees = new int[ranks];
+        for (int vertex = 0; vertex < owners.length; vertex++) {
+            degrees[owners[vertex]] += topology.degree(vertex);
+        }
+        int minimumDegree = Arrays.stream(degrees).min().orElse(0);
+        int maximumDegree = Arrays.stream(degrees).max().orElse(0);
+        return new Quality(minimum, maximum, minimumDegree, maximumDegree, crossPartitionEdges().size());
+    }
+
+    public record Quality(int minimumVertices, int maximumVertices, int minimumDegreeLoad, int maximumDegreeLoad,
+            int crossPartitionEdges) {
+    }
 }

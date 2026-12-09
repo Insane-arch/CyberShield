@@ -41,6 +41,10 @@ public final class GraphPartitionChecks {
                 && cutPartition.neighboringRanks(0).equals(java.util.List.of(1, 2))
                 && cutPartition.boundaryVertices(0).equals(java.util.List.of(0, 2)),
                 "Cross-rank edge, neighbor or local boundary discovery is incorrect");
+        check(cutPartition.quality().minimumVertices() == 2 && cutPartition.quality().maximumVertices() == 3
+                && cutPartition.quality().minimumDegreeLoad() == 4 && cutPartition.quality().maximumDegreeLoad() == 6
+                && cutPartition.quality().crossPartitionEdges() == 3,
+                "Partition quality metrics disagree with vertex and edge enumeration");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
