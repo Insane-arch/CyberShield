@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -33,12 +34,47 @@ public final class CheckpointRecoveryProcessChecks {
             check(runClient("read", directory, lastPort).contains("PASS restored 5 and ran 0"),
                     "Completed checkpoint could not be read without a worker");
             verifyExclusiveOwnership(directory, lastPort);
+            verifyInterruptedWrite(directory, lastPort);
         } finally {
             Files.deleteIfExists(directory.resolve("tasks.cscp"));
             Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
             Files.delete(directory);
         }
         System.out.println("PASS: Separate client JVMs persisted, resumed and reread one TCP checkpoint.");
+    }
+
+    private static void verifyInterruptedWrite(Path directory, int port) throws Exception {
+        Path checkpoint = directory.resolve("tasks.cscp");
+        byte[] durable = Files.readAllBytes(checkpoint);
+        try {
+            CheckpointPublisher.publish(checkpoint, ByteBuffer.wrap(durable), true, (file, data) -> {
+                file.write(data.slice(0, data.remaining() / 2));
+                throw new java.nio.channels.ClosedByInterruptException();
+            });
+            throw new AssertionError("Published an interrupted checkpoint write");
+        } catch (java.nio.channels.ClosedByInterruptException expected) {
+            check(Arrays.equals(durable, Files.readAllBytes(checkpoint)), "Interrupted write changed durable bytes");
+        }
+        try {
+            CheckpointPublisher.publish(checkpoint, ByteBuffer.wrap(durable), true,
+                    (file, data) -> file.write(data.slice(0, 1)));
+            throw new AssertionError("Published an incomplete staging file");
+        } catch (IOException failure) {
+            check(failure.getMessage().contains("Incomplete checkpoint staging file"), "Wrong partial-write diagnostic");
+        }
+        try (var children = Files.list(directory)) {
+            check(children.noneMatch(file -> file.getFileName().toString().endsWith(".tmp")),
+                    "A handled interrupted write leaked its staging file");
+        }
+        Path orphan = Files.createTempFile(directory, "tasks-", ".tmp");
+        try {
+            Files.write(orphan, Arrays.copyOf(durable, durable.length / 2));
+            check(runClient("read", directory, port).contains("PASS restored 5 and ran 0"),
+                    "Restart did not preserve the committed checkpoint beside an abandoned staging file");
+            check(Files.isRegularFile(orphan), "Restart modified an abandoned staging file");
+        } finally {
+            Files.delete(orphan);
+        }
     }
 
     public static final class Client {

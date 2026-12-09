@@ -7,7 +7,6 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -178,33 +177,16 @@ public final class CheckpointedBatch {
     }
 
     private static void save(Path checkpoint, byte[] fingerprint, int[] totals, boolean replace) throws IOException {
-        var payload = ByteBuffer.allocate(HEADER_BYTES + totals.length * Integer.BYTES);
+        int payloadBytes = HEADER_BYTES + totals.length * Integer.BYTES;
+        var payload = ByteBuffer.allocate(payloadBytes + DIGEST_BYTES);
         payload.putInt(MAGIC).putInt(VERSION).putInt(totals.length).put(fingerprint);
         for (int total : totals) {
             payload.putInt(total);
         }
-        byte[] digest = sha256().digest(payload.array());
-        Path temporary = Files.createTempFile(checkpoint.getParent(), "tasks-", ".tmp");
-        try {
-            try (var out = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
-                payload.flip();
-                var checksum = ByteBuffer.wrap(digest);
-                while (payload.hasRemaining()) {
-                    out.write(payload);
-                }
-                while (checksum.hasRemaining()) {
-                    out.write(checksum);
-                }
-                out.force(true);
-            }
-            if (replace) {
-                Files.move(temporary, checkpoint, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Files.move(temporary, checkpoint);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        var digest = sha256();
+        digest.update(payload.array(), 0, payloadBytes);
+        payload.put(digest.digest()).flip();
+        CheckpointPublisher.publish(checkpoint, payload, replace);
     }
 
     private static byte[] fingerprint(List<DistributedBatch.Task> tasks) {
