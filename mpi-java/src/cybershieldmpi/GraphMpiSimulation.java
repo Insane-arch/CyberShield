@@ -10,14 +10,20 @@ import mpi.MPIException;
 public final class GraphMpiSimulation {
     public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING, COMPACT, DELTA }
 
-    private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile) {
+    private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
+            List<Integer> seeds) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 6) {
-                throw new IllegalArgumentException("Use topology dimensions steps exchange [--verify-steps] [--profile].");
+            if (args.length < 4 || args.length > 7) {
+                throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
-            var flags = java.util.Set.of(Arrays.copyOfRange(args, 4, args.length));
-            if (!java.util.Set.of("--verify-steps", "--profile").containsAll(flags)) {
-                throw new IllegalArgumentException("Unknown arbitrary graph option.");
+            var flags = new java.util.HashMap<String, String>();
+            for (int index = 4; index < args.length; index++) {
+                String[] flag = args[index].split("=", 2);
+                boolean switchFlag = flag[0].equals("--verify-steps") || flag[0].equals("--profile");
+                if ((!switchFlag && !flag[0].equals("--seeds")) || (switchFlag != (flag.length == 1))
+                        || flags.putIfAbsent(flag[0], switchFlag ? "" : flag[1]) != null) {
+                    throw new IllegalArgumentException("Unknown, incomplete, or repeated graph option " + flag[0]);
+                }
             }
             String[] dimensions = args[1].split("x", -1);
             int size = Integer.parseInt(dimensions[0]);
@@ -57,8 +63,23 @@ public final class GraphMpiSimulation {
                 throw new IllegalArgumentException("Topology exceeds 1000 vertices.");
             }
             return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)),
-                    flags.contains("--verify-steps"), flags.contains("--profile"));
+                    flags.containsKey("--verify-steps"), flags.containsKey("--profile"),
+                    vertices(flags.getOrDefault("--seeds", "0"), topology.nodes().size()));
         }
+    }
+
+    private static List<Integer> vertices(String value, int size) {
+        if (value.isEmpty()) {
+            return List.of();
+        }
+        var vertices = new java.util.LinkedHashSet<Integer>();
+        for (String item : value.split(",", -1)) {
+            int index = Integer.parseInt(item);
+            if (index < 0 || index >= size || !vertices.add(index)) {
+                throw new IllegalArgumentException("Vertex indexes must be unique and within the topology.");
+            }
+        }
+        return List.copyOf(vertices);
     }
 
     private GraphMpiSimulation() {}
@@ -78,15 +99,19 @@ public final class GraphMpiSimulation {
         var topology = options.topology();
         var partition = GraphPartition.roundRobin(topology, ranks);
         int[] initial = new int[partition.vertexCount()];
-        initial[0] = 1;
+        for (int seed : options.seeds()) {
+            initial[seed] = 1;
+        }
         var config = new GraphExecutionConfig(topology, partition, initial, new int[0], new int[0]);
         int[] local = new int[initial.length];
-        local[0] = partition.ownerOf(0) == rank ? 1 : 0;
+        for (int seed : options.seeds()) {
+            local[seed] = partition.ownerOf(seed) == rank ? 1 : 0;
+        }
         int[] global = new int[local.length];
         var profile = options.profile() ? new GraphOperationProfile() : null;
         var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
                 options.exchange() == Exchange.COMPACT, profile);
-        var reference = new GraphReference(topology, List.of(0), List.of(), List.of());
+        var reference = new GraphReference(topology, options.seeds(), List.of(), List.of());
         MPI.COMM_WORLD.Barrier();
         long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
