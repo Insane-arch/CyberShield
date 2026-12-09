@@ -6,6 +6,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ public final class WorkerSessionDeadlineChecks {
         verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
         verifyInvalidSession(loopback);
         verifyVersionRejection(loopback);
+        verifySerialAdmission(loopback);
         try (var worker = start(loopback, 4000, 1000, 2, "-Dcybershield.connectionBacklog=3")) {
             verifyHealthySession(worker);
             Thread.sleep(1200);
@@ -76,6 +78,46 @@ public final class WorkerSessionDeadlineChecks {
                     && input.read() == -1, "Worker did not explicitly reject an unsupported framed version");
             check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
                     "Worker counted a rejected negotiation as successful");
+        }
+    }
+
+    private static void verifySerialAdmission(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 5000, 5000, 2, "-Dcybershield.connectionBacklog=1");
+                var first = new Socket(); var queued = new Socket()) {
+            first.connect(worker.simulation(), 1000);
+            first.setSoTimeout(3000);
+            var firstOutput = new DataOutputStream(first.getOutputStream());
+            firstOutput.writeInt(1);
+            firstOutput.flush();
+            WorkerHealthIntegrationChecks.awaitHealth(worker.health(), WorkerHealth.State.BUSY);
+
+            queued.connect(worker.simulation(), 1000);
+            queued.setSoTimeout(250);
+            var queuedOutput = new DataOutputStream(queued.getOutputStream());
+            queuedOutput.writeInt(1);
+            var task = new WorkerTaskMessage(1, new DistributedBatch.Task(8, 7, 0));
+            task.writeTo(queuedOutput);
+            queuedOutput.flush();
+            var queuedInput = new DataInputStream(queued.getInputStream());
+            try {
+                queuedInput.read();
+                throw new AssertionError("A queued simulation session responded before the active one finished");
+            } catch (SocketTimeoutException expected) {
+                // The current session still owns the only admitted simulation slot.
+            }
+
+            task.writeTo(firstOutput);
+            firstOutput.flush();
+            check(WorkerResponse.readFrom(new DataInputStream(first.getInputStream()), 1, 8).compromisedCount() == 8,
+                    "The active session did not finish correctly");
+            queued.setSoTimeout(3000);
+            check(WorkerResponse.readFrom(queuedInput, 1, 8).compromisedCount() == 8,
+                    "Queued session did not run after the active slot was released");
+            String output = worker.await(0);
+            check(output.indexOf("CS_WORKER_SESSION_V1 1 COMPLETED 1") < output.indexOf("CS_WORKER_SESSION_V1 2 ACCEPTED 0")
+                    && output.contains("CS_WORKER_ADMISSION_CLOSED_V1 accepted=2 reason=SESSION_LIMIT"),
+                    "Admission events do not describe serial handling and shutdown");
+            WorkerHealthIntegrationChecks.awaitHealth(worker.health(), WorkerHealth.State.UNREACHABLE);
         }
     }
 
