@@ -1,0 +1,9 @@
+# MPJ runtime measurements
+
+## Installed runtime inspection
+
+The December 9, 2026 verification used MPJ Express 0.44 in multicore mode. The installed `mpj.jar` has SHA-256 `026679d0a0b6ef90763d66403056b9fb49f3d0ac2b486111ef31081052d84b78`. The installed `smpdev.jar` has SHA-256 `0275600da2534920290e2cd06c082da46a4ea1fbd47010d123e6f72ef34a48bd`.
+
+Public signatures inspected with `javap -public` expose `MPI.Wtime` and `MPI.Wtick`, request completion via `Request.Test`, `Wait` and `Waitall`, and application element counts via `Status.Get_count` and `Get_elements`. The inspected `MPI`, `Comm`, `Intracomm`, `Request`, `Status` and multicore `SMPDevice` APIs expose no cumulative counters for transport bytes or collective-internal messages. Device send and receive overhead accessors report buffer overhead constants, as shown by their bytecode.
+
+The application can time its own calls and record logical elements. Internal traffic and progress between request calls require runtime evidence beyond these APIs. Runtime limitations apply to the inspected installation and local device.
