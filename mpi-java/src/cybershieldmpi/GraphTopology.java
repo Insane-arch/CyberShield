@@ -1,10 +1,12 @@
 package cybershieldmpi;
 
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Immutable arbitrary graph structure with validated, stable string identities. */
+/** Immutable undirected topology with validated identities and compressed sparse adjacency. */
 public final class GraphTopology {
     public record Node(String id) {
         public Node {
@@ -22,6 +24,9 @@ public final class GraphTopology {
 
     private final List<Node> nodes;
     private final List<Edge> edges;
+    private final Map<String, Integer> indices;
+    private final int[] offsets;
+    private final int[] neighbours;
 
     public GraphTopology(List<Node> nodes, List<Edge> edges) {
         if (nodes == null || edges == null) {
@@ -29,19 +34,38 @@ public final class GraphTopology {
         }
         this.nodes = List.copyOf(nodes);
         this.edges = List.copyOf(edges);
-        Set<String> nodeIds = new HashSet<>();
-        for (Node node : this.nodes) {
-            if (!nodeIds.add(node.id())) {
+        var nodeIds = new HashMap<String, Integer>();
+        for (int index = 0; index < this.nodes.size(); index++) {
+            Node node = this.nodes.get(index);
+            if (nodeIds.putIfAbsent(node.id(), index) != null) {
                 throw new IllegalArgumentException("Duplicate node identity: " + node.id());
             }
         }
+        indices = Map.copyOf(nodeIds);
+        offsets = new int[this.nodes.size() + 1];
         Set<String> edgeIds = new HashSet<>();
         for (Edge edge : this.edges) {
             if (!edgeIds.add(edge.id())) {
                 throw new IllegalArgumentException("Duplicate edge identity: " + edge.id());
             }
-            if (!nodeIds.contains(edge.sourceNodeId()) || !nodeIds.contains(edge.targetNodeId())) {
-                throw new IllegalArgumentException("Edge endpoints must identify nodes in this topology.");
+            int first = indexOf(edge.sourceNodeId());
+            int second = indexOf(edge.targetNodeId());
+            offsets[first + 1]++;
+            if (first != second) {
+                offsets[second + 1]++;
+            }
+        }
+        for (int index = 1; index < offsets.length; index++) {
+            offsets[index] = Math.addExact(offsets[index - 1], offsets[index]);
+        }
+        neighbours = new int[offsets[this.nodes.size()]];
+        int[] next = offsets.clone();
+        for (Edge edge : this.edges) {
+            int first = indexOf(edge.sourceNodeId());
+            int second = indexOf(edge.targetNodeId());
+            neighbours[next[first]++] = second;
+            if (first != second) {
+                neighbours[next[second]++] = first;
             }
         }
     }
@@ -52,6 +76,24 @@ public final class GraphTopology {
 
     public List<Edge> edges() {
         return edges;
+    }
+
+    public int indexOf(String identity) {
+        Integer index = indices.get(identity);
+        if (index == null) {
+            throw new IllegalArgumentException("Unknown node identity: " + identity);
+        }
+        return index;
+    }
+
+    /** Parallel edges are separate incidences. A self-loop contributes one incidence. */
+    public int degree(int node) {
+        java.util.Objects.checkIndex(node, nodes.size());
+        return offsets[node + 1] - offsets[node];
+    }
+
+    public int neighbourAt(int node, int incidence) {
+        return neighbours[offsets[node] + java.util.Objects.checkIndex(incidence, degree(node))];
     }
 
     private static void validateIdentity(String identity, String kind) {
