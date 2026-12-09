@@ -29,6 +29,12 @@ public final class GraphPartitionChecks {
                 && Arrays.stream(degreeAware.owners()).distinct().count() == 4
                 && Arrays.equals(degreeAware.owners(), GraphPartition.degreeAware(GraphTopology.star(20), 4).owners()),
                 "Degree-aware strategy did not place the hub first or balance reproducibly");
+        var greedyGraph = GraphTopology.grid(8, 8);
+        var contiguousGrid = GraphPartition.contiguous(greedyGraph, 4);
+        var greedy = GraphPartition.greedyEdgeCut(greedyGraph, 4);
+        check(Arrays.equals(greedy.owners(), GraphPartition.greedyEdgeCut(greedyGraph, 4).owners())
+                && countCuts(greedy) <= countCuts(contiguousGrid),
+                "Greedy assignment is nondeterministic or increases cuts on the regular grid");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
@@ -40,6 +46,15 @@ public final class GraphPartitionChecks {
         rejects(() -> partition.ownerOf(12));
         rejects(() -> partition.vertices(4));
         System.out.println("PASS: immutable graph owner assignment and range validation");
+    }
+
+    private static int countCuts(GraphPartition partition) {
+        int cuts = 0;
+        for (var edge : partition.topology().edges()) {
+            if (partition.ownerOf(partition.topology().indexOf(edge.sourceNodeId()))
+                    != partition.ownerOf(partition.topology().indexOf(edge.targetNodeId()))) cuts++;
+        }
+        return cuts;
     }
 
     private static void rejects(Runnable action) {

@@ -94,6 +94,35 @@ public final class GraphPartition {
         return new GraphPartition(topology, ranks, owners);
     }
 
+    public static GraphPartition greedyEdgeCut(GraphTopology topology, int ranks) {
+        validate(topology, ranks);
+        int size = topology.nodes().size();
+        int[] owners = new int[size];
+        Arrays.fill(owners, -1);
+        int[] loads = new int[ranks];
+        var order = java.util.stream.IntStream.range(0, size).boxed()
+                .sorted(java.util.Comparator.<Integer>comparingInt(topology::degree).reversed()
+                        .thenComparingInt(Integer::intValue)).toList();
+        for (int vertex : order) {
+            int chosen = 0;
+            int chosenCuts = Integer.MAX_VALUE;
+            for (int rank = 0; rank < ranks; rank++) {
+                int cuts = 0;
+                for (int incidence = 0; incidence < topology.degree(vertex); incidence++) {
+                    int neighbour = topology.neighbourAt(vertex, incidence);
+                    if (owners[neighbour] >= 0 && owners[neighbour] != rank) cuts++;
+                }
+                if (cuts < chosenCuts || cuts == chosenCuts && loads[rank] < loads[chosen]) {
+                    chosen = rank;
+                    chosenCuts = cuts;
+                }
+            }
+            owners[vertex] = chosen;
+            loads[chosen]++;
+        }
+        return new GraphPartition(topology, ranks, owners);
+    }
+
     private static void validate(GraphTopology topology, int ranks) {
         if (topology == null || topology.nodes().isEmpty() || ranks < 1 || ranks > 1024) {
             throw new IllegalArgumentException("Partitioning requires a nonempty topology and 1 to 1024 ranks.");
