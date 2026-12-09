@@ -138,7 +138,7 @@ public final class GraphSimulation {
             System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
             System.out.println("Simulated steps: " + simulatedSteps);
             if (verifySteps) {
-                System.out.println("Verified graph snapshots: " + (simulatedSteps + 1));
+                System.out.println(MpjGraphResult.STEP_VERIFICATION_PREFIX + (simulatedSteps + 1));
             }
             System.out.println("Max rank propagation ns: " + result.maxRankPropagationNanos());
             System.out.println("Compromised computers: " + total[0]);

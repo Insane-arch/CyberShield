@@ -12,6 +12,7 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
     private static final String GRAPH = "CS_GRAPH_V1";
     private static final String RANK = "CS_GRAPH_RANK_V1";
     static final String VERIFIED = "GRAPH PASS: Distributed state matches the sequential chain.";
+    public static final String STEP_VERIFICATION_PREFIX = "Verified graph snapshots: ";
 
     public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING }
 

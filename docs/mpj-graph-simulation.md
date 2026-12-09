@@ -35,6 +35,14 @@ Add `--converge` after the exchange mode to stop at the first step with no
 changes on any rank. The rank-wide decision uses an all-reduce. The final
 state is still compared against the full requested sequential run.
 
+Add `--verify-steps` to compare the complete graph at the initial state
+and after each executed step. Rank zero gathers the partitions and checks
+each computer against an independent sequential simulation. When a state
+differs, the diagnostic identifies the step, global computer ID, owning
+rank, expected state and observed state. All ranks receive the failure
+decision. The mode works with `--converge` and adds one snapshot check
+for each executed step plus the initial state check.
+
 ```powershell
 & ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 5 -ProgramArguments @('11','30','0','nonblocking','--converge')
 ```
@@ -60,3 +68,10 @@ The graph adapter verifies the structured result and reports launch output
 through a callback on its reader thread. The synchronous return contains a
 run UUID, elapsed launch time and per-rank metrics. Independent MPJ tasks
 continue to use the existing `MpjBatchExecution` entry point.
+
+Use the `MpjGraphExecution.Configuration` constructor with
+`verifySteps = true` to enable intermediate checks through Java. The
+adapter confirms the snapshot count before returning it in
+`Run.verifiedSnapshots()`. Existing constructors keep the final-state
+verification behavior. The independently measured overhead is in the
+[graph performance guide](mpi-graph-performance.md).

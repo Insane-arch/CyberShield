@@ -17,13 +17,15 @@ public final class MpjGraphExecutionChecks {
     public static void main(String[] args) throws Exception {
         var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
         var config = new MpjGraphExecution.Configuration(environment, 5, 3, 10, 0,
-                MpjGraphResult.Exchange.NONBLOCKING, true, Duration.ofSeconds(30));
+                MpjGraphResult.Exchange.NONBLOCKING, true, true, Duration.ofSeconds(30));
         var streamed = new ArrayList<String>();
         var run = MpjGraphExecution.run(config, streamed::add);
         check(streamed.equals(run.output()) && run.processElapsed().toNanos() > 0, "Graph output or timing lost");
         var result = run.result();
         check(result.compromised() == 3 && result.simulatedSteps() == 3 && result.boundaryEdges() == 2,
                 "Incorrect graph result or convergence");
+        check(run.verifiedSnapshots() == 4 && run.output().contains("Verified graph snapshots: 4"),
+                "The adapter did not verify the requested snapshot count");
         check(result.ranks().stream().map(MpjGraphResult.Rank::computers).toList().equals(List.of(1, 1, 1, 0, 0)),
                 "Incorrect rank partitions");
         check(result.ranks().stream().mapToLong(MpjGraphResult.Rank::sentPayloads).sum() == 12

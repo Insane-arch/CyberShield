@@ -13,7 +13,12 @@ import java.util.function.Consumer;
 /** Launches a single verified partitioned graph without a compile-time MPJ dependency. */
 public final class MpjGraphExecution {
     public record Configuration(MpjBatchExecution.Environment environment, int ranks, int computers, int steps,
-            int scenario, MpjGraphResult.Exchange exchange, boolean converge, Duration timeout) {
+            int scenario, MpjGraphResult.Exchange exchange, boolean converge, boolean verifySteps, Duration timeout) {
+        public Configuration(MpjBatchExecution.Environment environment, int ranks, int computers, int steps,
+                int scenario, MpjGraphResult.Exchange exchange, boolean converge, Duration timeout) {
+            this(environment, ranks, computers, steps, scenario, exchange, converge, false, timeout);
+        }
+
         public Configuration {
             Objects.requireNonNull(environment, "environment");
             Objects.requireNonNull(exchange, "exchange");
@@ -23,7 +28,12 @@ public final class MpjGraphExecution {
         }
     }
 
-    public record Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output) {
+    public record Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output,
+            int verifiedSnapshots) {
+        public Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output) {
+            this(executionId, result, processElapsed, output, 0);
+        }
+
         public Run {
             output = List.copyOf(output);
         }
@@ -46,6 +56,9 @@ public final class MpjGraphExecution {
         if (configuration.converge()) {
             arguments.add("--converge");
         }
+        if (configuration.verifySteps()) {
+            arguments.add("--verify-steps");
+        }
         UUID execution = UUID.randomUUID();
         var process = MpjProcess.run(environment, configuration.ranks(), configuration.timeout(), "GraphSimulation",
                 arguments, onOutput);
@@ -59,9 +72,23 @@ public final class MpjGraphExecution {
                     || result.exchange() != configuration.exchange() || result.converge() != configuration.converge()) {
                 throw new IllegalArgumentException("Graph output disagrees with the requested configuration.");
             }
-            return new Run(execution, result, process.processElapsed(), process.output());
+            int snapshots = verifySnapshotReport(configuration, result, process.output());
+            return new Run(execution, result, process.processElapsed(), process.output(), snapshots);
         } catch (IllegalArgumentException failure) {
             throw new IOException("Unverified MPJ graph: " + failure.getMessage(), failure);
         }
+    }
+
+    private static int verifySnapshotReport(Configuration configuration, MpjGraphResult result, List<String> output) {
+        String prefix = MpjGraphResult.STEP_VERIFICATION_PREFIX;
+        List<String> rows = output.stream().filter(line -> line.startsWith(prefix)).toList();
+        if (!configuration.verifySteps() && rows.isEmpty()) {
+            return 0;
+        }
+        int expected = result.simulatedSteps() + 1;
+        if (!configuration.verifySteps() || !rows.equals(List.of(prefix + expected))) {
+            throw new IllegalArgumentException("Graph output disagrees with the requested step verification.");
+        }
+        return expected;
     }
 }
