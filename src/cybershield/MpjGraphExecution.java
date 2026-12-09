@@ -146,8 +146,11 @@ public final class MpjGraphExecution {
             }
             int snapshots = verifySnapshotReport(configuration, result, process.output());
             List<MpjRankEvent> events = process.output().stream().filter(MpjRankEvent::isEvent).map(MpjRankEvent::parse).toList();
-            if (rankProgress == events.isEmpty()) {
-                throw new IllegalArgumentException("Graph output disagrees with requested rank progress.");
+            if (rankProgress) {
+                MpjRankEvent.verifyCompleted(events, result.ranks().size(), result.startingStep(), result.simulatedSteps(),
+                        checkpoints.resumeDirectory() != null);
+            } else if (!events.isEmpty()) {
+                throw new IllegalArgumentException("Graph output includes unrequested rank progress.");
             }
             return new Run(execution, result, process.processElapsed(), process.output(), snapshots, process.outputStats(),
                     events);

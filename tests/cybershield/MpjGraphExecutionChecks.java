@@ -52,6 +52,7 @@ public final class MpjGraphExecutionChecks {
         verifyBenchmark(config, run);
         verifyCheckpointAdapter(config);
         verifyRankProgress(environment);
+        verifyRankEventValidation(environment);
         var essentialsOnly = new MpjGraphExecution.Configuration(environment, 3, 8, 7, 2,
                 MpjGraphResult.Exchange.BLOCKING, false, true, Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
         var compact = MpjGraphExecution.run(essentialsOnly, line -> {});
@@ -59,6 +60,36 @@ public final class MpjGraphExecutionChecks {
                 && compact.outputStats().droppedLines() > 0 && compact.output().stream().allMatch(MpjGraphResult::requiredOutput),
                 "Low retention evicted a required graph result");
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyRankEventValidation(MpjBatchExecution.Environment environment) throws Exception {
+        var configuration = new MpjGraphExecution.Configuration(environment, 5, 3, 2, 0,
+                MpjGraphResult.Exchange.NONBLOCKING, false, Duration.ofSeconds(30));
+        var run = MpjGraphExecution.runWithRankProgress(configuration, new MpjGraphExecution.Checkpoints(null, 0, null),
+                line -> {}, event -> {});
+        check(run.rankEvents().stream().filter(event -> event.rank() == 4).map(MpjRankEvent::phase).toList()
+                .equals(List.of(MpjRankEvent.Phase.STARTED, MpjRankEvent.Phase.COMPLETED)),
+                "Idle rank did not publish its full lifecycle");
+        check(rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 1 PROGRESS"))
+                && rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V2 1 STARTED 0"))
+                && rejectedRankEvent(() -> MpjRankEvent.parse("CS_GRAPH_EVENT_V1 01 STARTED 0")),
+                "Malformed rank event was accepted");
+        check(rejectedRankEvent(() -> MpjRankEvent.verifyCompleted(run.rankEvents().subList(0, 9), 5, 0, 2, false)),
+                "Incomplete rank event stream was accepted");
+        var start = new MpjRankEvent(0, MpjRankEvent.Phase.STARTED, 0);
+        var progress = new MpjRankEvent(0, MpjRankEvent.Phase.PROGRESS, 100);
+        var end = new MpjRankEvent(0, MpjRankEvent.Phase.COMPLETED, 200);
+        check(rejectedRankEvent(() -> MpjRankEvent.verifyCompleted(List.of(start, progress, progress, end),
+                1, 0, 200, false)), "Duplicate rank progress was accepted");
+    }
+
+    private static boolean rejectedRankEvent(Runnable test) {
+        try {
+            test.run();
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
+        }
     }
 
     private static void verifyRankProgress(MpjBatchExecution.Environment environment) throws Exception {

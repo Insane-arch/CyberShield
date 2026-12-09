@@ -31,6 +31,11 @@ public final class GraphStepFaultChecks {
         if (!intermediate.contains(expected) || intermediate.contains("GRAPH PASS:")) {
             throw new AssertionError("Intermediate verification missed the injected mismatch.\n" + intermediate);
         }
+        for (int rank = 0; rank < 3; rank++) {
+            if (!intermediate.contains("CS_GRAPH_EVENT_V1 " + rank + " FAILED 4")) {
+                throw new AssertionError("Missing rank failure after the injected mismatch.\n" + intermediate);
+            }
+        }
         System.out.println("PASS: Step verification rejected a transient mismatch despite a valid final chain.");
     }
 
@@ -43,6 +48,7 @@ public final class GraphStepFaultChecks {
                 "-dev", "multicore", "-cp", classpath, Fixture.class.getName(), "11", "10", "0", "blocking"));
         if (verifySteps) {
             command.add("--verify-steps");
+            command.add("--rank-events");
         }
         Path log = Files.createTempFile(classes.getParent(), "graph-step-fault-", ".log");
         Process process = new ProcessBuilder(command).directory(classes.getParent().toFile())

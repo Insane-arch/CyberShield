@@ -79,11 +79,16 @@ public final class DistributedBackendMatrixChecks {
         var graph = new MpjGraphExecution.Configuration(environment, 4, 1000, 1000, 0,
                 MpjGraphResult.Exchange.COLLECTIVE, false, DEADLINE);
         var launched = new CountDownLatch(1);
+        var completed = new CountDownLatch(1);
         var execution = new FutureTask<>(() -> {
             try {
-                MpjGraphExecution.run(graph, line -> {
-                    if (line.contains("MPJ Express")) {
+                MpjGraphExecution.runWithRankProgress(graph, new MpjGraphExecution.Checkpoints(null, 0, null),
+                        line -> {}, event -> {
+                    if (event.phase() == MpjRankEvent.Phase.STARTED) {
                         launched.countDown();
+                    }
+                    if (event.phase() == MpjRankEvent.Phase.COMPLETED) {
+                        completed.countDown();
                     }
                 });
                 return false;
@@ -99,6 +104,7 @@ public final class DistributedBackendMatrixChecks {
             var child = ProcessHandle.current().children().findFirst().orElseThrow();
             caller.interrupt();
             check(execution.get(5, TimeUnit.SECONDS), "Graph call did not return an interruption");
+            check(completed.getCount() == 1, "Cancelled graph reported a completed rank");
             child.onExit().get(5, TimeUnit.SECONDS);
             check(!child.isAlive(), "Cancelled graph process remained alive");
         } finally {

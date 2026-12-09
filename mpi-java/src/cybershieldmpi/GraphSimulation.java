@@ -24,7 +24,6 @@ public final class GraphSimulation {
     }
 
     private static final class RankEvents {
-        private static final int PROGRESS_STEPS = 100;
         private static final long PROGRESS_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
         private final int rank;
         private final boolean enabled;
@@ -52,7 +51,7 @@ public final class GraphSimulation {
         }
 
         void progress() {
-            if (!enabled || step - lastProgressStep < PROGRESS_STEPS) {
+            if (!enabled || step - lastProgressStep < MpjRankEvent.PROGRESS_STEP_GAP) {
                 return;
             }
             long now = System.nanoTime();
