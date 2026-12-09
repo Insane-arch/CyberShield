@@ -13,6 +13,7 @@ param(
         "CollectiveSimulation",
         "BatchSimulation",
         "GraphSimulation",
+        "GraphMpiSimulation",
         "BatchSpeedupBenchmark"
     )]
     [string]$Program = "RankDemo",
@@ -120,7 +121,10 @@ try {
             }
             $ProgramArguments += $batchOptions
         }
-    } elseif ($Program -eq "GraphSimulation") {
+    } elseif ($Program -in @("GraphSimulation", "GraphMpiSimulation")) {
+        if ($Program -eq "GraphMpiSimulation" -and $ProgramArguments.Count -notin @(4, 5)) {
+            throw "GraphMpiSimulation requires topology, dimensions, steps, exchange and optional --verify-steps."
+        }
         if ($ProgramArguments.Count -in @(1, 2)) {
             throw "Use computers steps scenario [exchange] [--converge] [--verify-steps] [--checkpoint directory interval] [--stop-after-checkpoint] [--resume directory]."
         }
@@ -212,6 +216,9 @@ try {
         MultiRankSimulation { "All 3 MPJ worker results match local and expected totals." }
         CollectiveSimulation { "All 3 gathered results match local and expected totals." }
         BatchSimulation { "All $batchTaskCount batch results match local and expected totals." }
+        GraphMpiSimulation {
+            "ARBITRARY GRAPH PASS:*"
+        }
         GraphSimulation {
             if ($ProgramArguments -ccontains "--stop-after-checkpoint") {
                 "GRAPH STOPPED AFTER CHECKPOINT at step *"

@@ -1,0 +1,119 @@
+package cybershieldmpi;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import mpi.MPI;
+import mpi.MPIException;
+
+/** Runs a synthetic arbitrary graph in the local MPI communicator. */
+public final class GraphMpiSimulation {
+    public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING, COMPACT, DELTA }
+
+    private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps) {
+        static Options parse(String[] args) {
+            if (args.length < 4 || args.length > 5 || (args.length == 5 && !args[4].equals("--verify-steps"))) {
+                throw new IllegalArgumentException("Use topology dimensions steps exchange [--verify-steps].");
+            }
+            String[] dimensions = args[1].split("x", -1);
+            int size = Integer.parseInt(dimensions[0]);
+            int steps = Integer.parseInt(args[2]);
+            if (steps < 0 || steps > 1000 || size < 1 || size > 1000) {
+                throw new IllegalArgumentException("Use 1 to 1000 vertices and 0 to 1000 steps.");
+            }
+            GraphTopology topology;
+            if (args[0].equals("grid")) {
+                if (dimensions.length != 2) {
+                    throw new IllegalArgumentException("Grid dimensions must be rowsxcolumns.");
+                }
+                int columns = Integer.parseInt(dimensions[1]);
+                if (columns < 1 || (long) size * columns > 1000) {
+                    throw new IllegalArgumentException("Grid must contain 1 to 1000 vertices.");
+                }
+                topology = GraphTopology.grid(size, columns);
+            } else {
+                if (dimensions.length != 1) {
+                    throw new IllegalArgumentException("This topology expects one size.");
+                }
+                topology = switch (args[0]) {
+                    case "ring" -> GraphTopology.ring(size);
+                    case "star" -> GraphTopology.star(size);
+                    case "tree" -> GraphTopology.tree(2, size, 1000);
+                    case "random" -> GraphTopology.random(size, 0.1, 73);
+                    case "clustered" -> {
+                        if (size > 250) {
+                            throw new IllegalArgumentException("Cluster size exceeds 250 vertices.");
+                        }
+                        yield GraphTopology.clustered(4, size, 0.6, 4, 73);
+                    }
+                    default -> throw new IllegalArgumentException("Unsupported topology " + args[0]);
+                };
+            }
+            if (topology.nodes().size() > 1000) {
+                throw new IllegalArgumentException("Topology exceeds 1000 vertices.");
+            }
+            return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)), args.length == 5);
+        }
+    }
+
+    private GraphMpiSimulation() {}
+
+    public static void main(String[] args) throws Exception {
+        args = MPI.Init(args);
+        try {
+            run(Options.parse(args));
+        } finally {
+            MPI.Finalize();
+        }
+    }
+
+    private static void run(Options options) throws MPIException {
+        int rank = MPI.COMM_WORLD.Rank();
+        int ranks = MPI.COMM_WORLD.Size();
+        var topology = options.topology();
+        var partition = GraphPartition.roundRobin(topology, ranks);
+        int[] initial = new int[partition.vertexCount()];
+        initial[0] = 1;
+        var config = new GraphExecutionConfig(topology, partition, initial, new int[0], new int[0]);
+        int[] local = new int[initial.length];
+        local[0] = partition.ownerOf(0) == rank ? 1 : 0;
+        int[] global = new int[local.length];
+        var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
+                options.exchange() == Exchange.COMPACT);
+        var reference = new GraphReference(topology, List.of(0), List.of(), List.of());
+        for (int step = 1; step <= options.steps(); step++) {
+            switch (options.exchange()) {
+                case COLLECTIVE -> collect(local, global);
+                case BLOCKING -> exchange.blocking(step, local);
+                case NONBLOCKING, COMPACT -> exchange.nonblocking(step, local);
+                case DELTA -> exchange.changedOnly(step, local);
+            }
+            local = GraphMpiEngine.advance(config, rank, options.exchange() == Exchange.COLLECTIVE ? global : local);
+            if (options.verifySteps()) {
+                collect(local, global);
+                reference.runStep();
+                verify(global, reference, step);
+            }
+        }
+        collect(local, global);
+        if (!options.verifySteps()) {
+            reference.run(options.steps(), false);
+        }
+        verify(global, reference, options.steps());
+        if (rank == 0) {
+            System.out.printf("ARBITRARY GRAPH PASS: vertices=%d steps=%d exchange=%s compromised=%d ranks=%d%n",
+                    global.length, options.steps(), options.exchange(), GraphStateAggregation.compromisedCount(global),
+                    ranks);
+        }
+    }
+
+    private static void collect(int[] local, int[] global) throws MPIException {
+        MPI.COMM_WORLD.Allreduce(local, 0, global, 0, local.length, MPI.INT, MPI.MAX);
+    }
+
+    private static void verify(int[] global, GraphReference reference, int step) {
+        if (!Arrays.equals(global, reference.state())) {
+            throw new IllegalStateException("Arbitrary graph state differs from reference at step " + step + ".");
+        }
+    }
+}
