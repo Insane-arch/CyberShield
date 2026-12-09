@@ -40,6 +40,13 @@ public final class GraphTopologyChecks {
         check(GraphTopology.ring(17).edges().equals(ring.edges()), "Ring edge IDs or order were not deterministic");
         rejects(() -> GraphTopology.ring(2));
         rejects(() -> GraphTopology.ring(100_001));
+        var star = GraphTopology.star(23);
+        check(star.nodes().size() == 23 && star.edges().size() == 22 && star.degree(0) == 22
+                && java.util.stream.IntStream.range(1, 23).allMatch(index -> star.degree(index) == 1),
+                "Star topology has incorrect hub or leaf connectivity");
+        check(GraphTopology.star(23).edges().equals(star.edges()), "Star edges were not deterministic");
+        rejects(() -> GraphTopology.star(2));
+        rejects(() -> GraphTopology.star(100_001));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 

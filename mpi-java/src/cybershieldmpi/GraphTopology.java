@@ -83,6 +83,21 @@ public final class GraphTopology {
         return new GraphTopology(nodes, edges);
     }
 
+    public static GraphTopology star(int size) {
+        if (size < 3 || size > 100_000) {
+            throw new IllegalArgumentException("Star size must be between 3 and 100000 nodes.");
+        }
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>(size - 1);
+        nodes.add(new Node("hub"));
+        for (int index = 1; index < size; index++) {
+            String leaf = "n" + index;
+            nodes.add(new Node(leaf));
+            edges.add(new Edge("e" + index, "hub", leaf));
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }
