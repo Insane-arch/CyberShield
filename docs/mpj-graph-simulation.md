@@ -80,3 +80,12 @@ The graph launcher and Java adapter also support save-and-stop, periodic
 snapshots, and restart in a new MPJ process. A resumed result gives the
 absolute completed step and reports the starting step separately. See
 [graph checkpoint commands and supported configurations](distributed-checkpoints.md#restarting-a-partitioned-mpi-graph).
+## Arbitrary graph containment
+
+`./scripts/run-mpj.ps1 -Program GraphMpiSimulation -Ranks 4 -ProgramArguments @('grid','12x12','12','DELTA','--isolate-at=2:1,2:12','--verify-steps','--containment')`
+
+The arbitrary graph command accepts a topology, its size or dimensions, step count, and one of `COLLECTIVE`, `BLOCKING`, `NONBLOCKING`, `COMPACT` or `DELTA`. For the binary tree topology the dimension is depth. For the clustered topology it is the number of vertices per cluster. The default compromised vertex is index zero.
+
+Use `--seeds=`, `--protect=`, or `--isolate=` followed by comma-separated zero-based vertex indexes. Use `--isolate-at=` or `--protect-at=` followed by comma-separated `step:vertex` pairs. Scheduled defenses take effect before that one-based step propagates and remain in effect. An isolated vertex keeps its existing state and neither acquires nor transmits a compromise. A protected vertex rejects new compromises. `--scenario-seed=` generates reproducible disjoint initial sets in place of explicit initial selections. Scheduled options can accompany a seed. `--step-stats` reports the state after each completed step.
+
+The four-rank 12 by 12 grid experiment verified all 12 steps of each scenario twice. The undefended grid reached 89 compromised vertices. Isolating the two first-wave vertices before step two reduced that total to 3. Protecting the fourth column reduced it to 35. Relative to the 88 new compromises in the matched undefended case, the reductions were 97.73% and 61.36%. [Raw trials](results/arbitrary-mpi-containment-2026-12-09.csv)
