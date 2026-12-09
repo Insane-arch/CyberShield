@@ -29,6 +29,16 @@ public final class DurableTaskResultsChecks {
                 throw new AssertionError("Durable retry recomputed or altered a completed result.");
             }
             byte[] contents = Files.readAllBytes(storage.path(identity));
+            var competing = new DistributedBatch.Task(19, 11, 0);
+            var conflictingId = DurableTaskIdentity.forTask(identity.executionId(), identity.slot(), competing);
+            try {
+                storage.resolve(conflictingId, competing, simulate);
+                throw new AssertionError("Conflicting durable slot was accepted.");
+            } catch (DurableTaskResults.SlotConflict expected) {
+                if (calls.get() != 1 || !Arrays.equals(contents, Files.readAllBytes(storage.path(identity)))) {
+                    throw new AssertionError("Durable conflict ran the simulation or replaced saved data.");
+                }
+            }
             if (!DurableTaskResults.decode(contents).equals(complete)) {
                 throw new AssertionError("Durable storage changed the result.");
             }

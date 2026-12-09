@@ -32,6 +32,14 @@ final class DurableTaskResults {
     record Resolution(int compromised, boolean reused) {
     }
 
+    static final class SlotConflict extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        SlotConflict() {
+            super("The durable task slot already stores another workload.");
+        }
+    }
+
     @FunctionalInterface
     interface Simulation {
         int run() throws IOException;
@@ -80,7 +88,7 @@ final class DurableTaskResults {
         var existing = findSlot(identity);
         if (existing.isPresent()) {
             if (!existing.get().identity().equals(identity)) {
-                throw new IOException("The durable slot already stores another workload.");
+                throw new SlotConflict();
             }
             return new Resolution(existing.get().compromised(), true);
         }
