@@ -142,6 +142,33 @@ public final class WorkerProtocolChecks {
         testInvalidMessages();
         System.out.println("PASS: Malformed and incomplete messages are rejected");
         testFramedProtocol();
+        testDurableProtocol();
         System.out.println("PASS: Version negotiation, legacy compatibility and bounded framed messages");
+    }
+
+    private static void testDurableProtocol() throws Exception {
+        var protocol = WorkerProtocol.FRAMED_DURABLE_V1;
+        int capabilities = WorkerProtocol.FIXED_LENGTH_FRAMES | WorkerProtocol.DURABLE_TASK_IDENTITIES;
+        checkRejection(1, capabilities, 1, WorkerProtocol.Problem.UNSUPPORTED_CAPABILITIES);
+        var hello = new ByteArrayOutputStream();
+        protocol.negotiate(integers(WorkerProtocol.MAGIC, 0, 1, capabilities), new DataOutputStream(hello), 1);
+        var greeting = WorkerProtocol.accept(new DataInputStream(new ByteArrayInputStream(hello.toByteArray())),
+                new DataOutputStream(new ByteArrayOutputStream()), true);
+        check(greeting.protocol() == protocol, "Durable negotiation changed the capability.");
+        var message = new WorkerTaskMessage(1, new DistributedBatch.Task(10, 3, 0));
+        var identity = DurableTaskIdentity.forTask(new java.util.UUID(73, 81), 7, message.task());
+        var durable = new WorkerProtocol.DurableTask(message, identity);
+        var frame = new ByteArrayOutputStream();
+        WorkerProtocol.writeDurableTask(new DataOutputStream(frame), durable);
+        byte[] bytes = frame.toByteArray();
+        check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1).equals(durable),
+                "Durable task frame did not preserve identity.");
+        bytes[bytes.length - 1] ^= 1;
+        try {
+            WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1);
+            throw new AssertionError("Mismatched workload fingerprint accepted.");
+        } catch (WorkerProtocol.Violation expected) {
+            check(expected.problem == WorkerProtocol.Problem.INVALID_TASK, "Wrong durable validation failure.");
+        }
     }
 }

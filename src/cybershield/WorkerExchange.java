@@ -88,7 +88,7 @@ final class WorkerExchange {
         connection.setSoTimeout(readTimeoutMs);
         var output = new DataOutputStream(connection.getOutputStream());
         var input = new DataInputStream(connection.getInputStream());
-        if (protocol == WorkerProtocol.FRAMED_V1) {
+        if (protocol != WorkerProtocol.LEGACY) {
             try {
                 protocol.negotiate(input, output, taskCount);
             } catch (SocketTimeoutException failure) {
