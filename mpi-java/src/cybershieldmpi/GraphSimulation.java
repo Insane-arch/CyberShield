@@ -1,6 +1,7 @@
 package cybershieldmpi;
 
 import cybershield.DistributedBatch;
+import cybershield.GraphCheckpoint;
 import cybershield.MpjGraphResult;
 import cybershield.MpjGraphResult.Exchange;
 import cybershield.NetworkFactory;
@@ -84,6 +85,7 @@ public final class GraphSimulation {
         int[] changedHere = new int[1];
         int[] changedAnywhere = new int[1];
         int simulatedSteps = 0;
+        boolean converged = false;
         long convergenceNanos = 0;
         var reference = verifySteps && rank == 0 ? new SequentialStepReference(computers, scenario) : null;
         int[] stepMismatch = verifySteps ? new int[1] : null;
@@ -102,6 +104,7 @@ public final class GraphSimulation {
                 MPI.COMM_WORLD.Allreduce(changedHere, 0, changedAnywhere, 0, 1, MPI.INT, MPI.MAX);
                 convergenceNanos += System.nanoTime() - started;
                 if (changedAnywhere[0] == 0) {
+                    converged = true;
                     break;
                 }
             }
@@ -116,8 +119,10 @@ public final class GraphSimulation {
         int[] count = {Arrays.stream(local).sum()};
         int[] total = new int[1];
         MPI.COMM_WORLD.Reduce(count, 0, total, 0, 1, MPI.INT, MPI.SUM, 0);
-        int[] global = collection.collect(local);
+        var snapshot = collection.checkpoint(local, rank, new GraphCheckpoint.Workload(computers, steps, scenario),
+                simulatedSteps, converged);
         if (rank == 0) {
+            int[] global = snapshot.state().stream().mapToInt(Integer::intValue).toArray();
             long sequentialNanos = verify(graph, global, total[0], steps, scenario);
             var rankMetrics = new ArrayList<MpjGraphResult.Rank>(ranks);
             long maximumNanos = 0;
