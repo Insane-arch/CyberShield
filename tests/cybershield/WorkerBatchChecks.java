@@ -17,7 +17,10 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 public final class WorkerBatchChecks {
-    private enum Reply { HEALTHY, LOST_SECOND, WRONG_SECOND, WAIT_FOR_CANCELLATION }
+    private enum Reply {
+        HEALTHY, LOST_SECOND, WRONG_SECOND, WAIT_FOR_CANCELLATION,
+        WRONG_RESULT_FRAME_TYPE, WRONG_RESULT_FRAME_LENGTH, TRUNCATED_RESULT_FRAME
+    }
 
     private static final class Worker implements AutoCloseable {
         final ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
@@ -53,6 +56,12 @@ public final class WorkerBatchChecks {
                                 check(firstRequest.await(3, TimeUnit.SECONDS), "The lower-ID worker did not receive its task");
                             }
                             int total = message.task().sequentialTotal();
+                            if (writeMalformedResult(reply, output, id)) {
+                                if (reply != Reply.TRUNCATED_RESULT_FRAME) {
+                                    check(input.read() == -1, "Sent another task after malformed frame");
+                                }
+                                break;
+                            }
                             if (id == 2 && reply == Reply.LOST_SECOND) {
                                 break;
                             }
@@ -85,6 +94,26 @@ public final class WorkerBatchChecks {
         public void close() throws java.io.IOException {
             server.close();
         }
+    }
+
+    private static boolean writeMalformedResult(Reply reply, DataOutputStream output, int taskId) throws Exception {
+        switch (reply) {
+            case WRONG_RESULT_FRAME_TYPE -> output.writeInt(1);
+            case WRONG_RESULT_FRAME_LENGTH -> {
+                output.writeInt(2);
+                output.writeInt(4);
+            }
+            case TRUNCATED_RESULT_FRAME -> {
+                output.writeInt(2);
+                output.writeInt(8);
+                output.writeInt(taskId);
+            }
+            default -> {
+                return false;
+            }
+        }
+        output.flush();
+        return true;
     }
 
     private static void check(boolean condition, String message) {
@@ -383,6 +412,20 @@ public final class WorkerBatchChecks {
         }
     }
 
+    private static void verifyMalformedFramedReply(Reply reply, DistributedBatch.FailureKind kind) throws Exception {
+        var framed = WorkerProtocol.FRAMED_V1;
+        try (var worker = new Worker(reply, framed, null, 2)) {
+            var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(8, 7, 2), List.of(worker.endpoint()),
+                    new DistributedBatch.Options(1000, 2000, 0, 2, framed));
+            var report = DistributedBatch.run(request, result -> {});
+            worker.verify();
+            check(report.attempts().size() == 1 && report.results().getFirst().failureKind() == kind
+                    && report.attempts().getFirst().possiblyExecuted() == kind.retryable()
+                    && report.results().getLast().status() == DistributedBatch.Status.NO_WORKER,
+                    "Malformed frame produced the wrong outcome or attempted a second task: " + reply);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         for (int size : new int[] {0, 101}) {
             try {
@@ -399,6 +442,9 @@ public final class WorkerBatchChecks {
         verifyCheckpointRestart();
         verifySparseCheckpoint();
         verifyFramedAmbiguousCheckpoint();
+        verifyMalformedFramedReply(Reply.WRONG_RESULT_FRAME_TYPE, DistributedBatch.FailureKind.PROTOCOL);
+        verifyMalformedFramedReply(Reply.WRONG_RESULT_FRAME_LENGTH, DistributedBatch.FailureKind.PROTOCOL);
+        verifyMalformedFramedReply(Reply.TRUNCATED_RESULT_FRAME, DistributedBatch.FailureKind.CONNECTION_CLOSED);
         System.out.println("PASS: Multi-task prefixes, lost replies, retry limits and invalid response handling");
     }
 }
