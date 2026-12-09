@@ -2,6 +2,7 @@ package cybershield;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,7 +41,38 @@ public final class GraphCheckpointChecks {
                 workload, "state at computer 2");
         rejects(GraphCheckpoint.encode(new GraphCheckpoint.Snapshot(workload, 1, true, snapshot.state())),
                 workload, "convergence at a step with changes");
-        System.out.println("PASS: Graph checkpoint format, immutable state and payload digest.");
+        verifyPublication(snapshot);
+        System.out.println("PASS: Graph checkpoint format, validation and atomic publication.");
+    }
+
+    private static void verifyPublication(GraphCheckpoint.Snapshot snapshot) throws Exception {
+        var directory = Files.createTempDirectory("cybershield-graph-checkpoint-");
+        var checkpoint = directory.resolve("graph.csgc");
+        try {
+            Files.writeString(checkpoint, "unrelated contents");
+            try {
+                GraphCheckpoint.write(checkpoint, snapshot);
+                throw new AssertionError("Replaced an unrelated file.");
+            } catch (IOException expected) {
+                check(Files.readString(checkpoint).equals("unrelated contents"), "Unrelated file changed");
+            }
+            Files.delete(checkpoint);
+            GraphCheckpoint.write(checkpoint, snapshot);
+            check(GraphCheckpoint.read(checkpoint, snapshot.workload()).equals(snapshot), "Cannot read published state");
+            var newer = new GraphCheckpoint.Snapshot(snapshot.workload(), 2, false, List.of(1, 1, 1, 0, 0));
+            GraphCheckpoint.write(checkpoint, newer);
+            try {
+                GraphCheckpoint.write(checkpoint, snapshot);
+                throw new AssertionError("Replaced a newer checkpoint with older state.");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("newer"), "Wrong checkpoint replacement diagnostic");
+            }
+            check(GraphCheckpoint.read(checkpoint, newer.workload()).equals(newer), "Newer snapshot changed");
+        } finally {
+            Files.deleteIfExists(checkpoint);
+            Files.deleteIfExists(directory.resolve("graph.csgc.lock"));
+            Files.delete(directory);
+        }
     }
 
     private static void rejects(byte[] bytes, GraphCheckpoint.Workload workload, String diagnostic) throws Exception {

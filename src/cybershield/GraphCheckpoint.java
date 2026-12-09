@@ -2,6 +2,13 @@ package cybershield;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -96,6 +103,54 @@ public final class GraphCheckpoint {
 
     private static int expectedCompromised(Workload workload, int step) {
         return new DistributedBatch.Task(workload.computers(), step, workload.scenario()).expectedTotal();
+    }
+
+    public static Snapshot read(Path file, Workload expected) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Expected a regular graph checkpoint file.");
+        }
+        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            return decode(input.readNBytes(HEADER_BYTES + expected.computers() + DIGEST_BYTES + 1), expected);
+        }
+    }
+
+    /** Atomically publishes a validated snapshot inside an existing checkpoint directory. */
+    public static void write(Path file, Snapshot snapshot) throws IOException {
+        byte[] encoded = encode(snapshot);
+        decode(encoded, snapshot.workload());
+        Path target = file.toAbsolutePath().normalize();
+        Path parent = target.getParent();
+        if (parent == null || !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("The configured graph checkpoint directory must already exist.");
+        }
+        Path lockFile = target.resolveSibling(target.getFileName() + ".lock");
+        try (var channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS); var lock = channel.tryLock()) {
+            if (lock == null) {
+                throw new IOException("The graph checkpoint is being written by another process.");
+            }
+            if (!Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) {
+                Snapshot previous = read(target, snapshot.workload());
+                if (previous.completedSteps() > snapshot.completedSteps()) {
+                    throw new IOException("Refusing to replace a newer graph checkpoint.");
+                }
+            }
+            Path temporary = Files.createTempFile(parent, ".graph-checkpoint-", ".tmp");
+            try {
+                try (var output = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                    ByteBuffer buffer = ByteBuffer.wrap(encoded);
+                    while (buffer.hasRemaining()) {
+                        output.write(buffer);
+                    }
+                    output.force(true);
+                }
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (OverlappingFileLockException failure) {
+            throw new IOException("The graph checkpoint is being written by another process.", failure);
+        }
     }
 
     private static MessageDigest sha256() {
