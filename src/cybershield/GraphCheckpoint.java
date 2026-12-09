@@ -1,8 +1,11 @@
 package cybershield;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -49,6 +52,50 @@ public final class GraphCheckpoint {
         digest.update(result.array(), 0, payloadBytes);
         result.put(digest.digest());
         return result.array();
+    }
+
+    /** Verifies the encoded snapshot against the workload selected for the next MPI job. */
+    public static Snapshot decode(byte[] encoded, Workload expected) throws IOException {
+        int payloadBytes = HEADER_BYTES + expected.computers();
+        if (encoded.length != payloadBytes + DIGEST_BYTES) {
+            throw new IOException("Graph checkpoint length does not match the requested workload.");
+        }
+        var digest = sha256();
+        digest.update(encoded, 0, payloadBytes);
+        if (!MessageDigest.isEqual(digest.digest(), Arrays.copyOfRange(encoded, payloadBytes, encoded.length))) {
+            throw new IOException("Graph checkpoint checksum mismatch.");
+        }
+        var payload = ByteBuffer.wrap(encoded, 0, payloadBytes);
+        if (payload.getInt() != MAGIC || payload.getInt() != VERSION) {
+            throw new IOException("Unsupported graph checkpoint format.");
+        }
+        if (payload.getInt() != expected.computers() || payload.getInt() != expected.stepLimit()
+                || payload.getInt() != expected.scenario()) {
+            throw new IOException("Graph checkpoint workload does not match computers, step limit and scenario.");
+        }
+        int step = payload.getInt();
+        int convergence = payload.getInt();
+        if (step < 0 || step > expected.stepLimit() || (convergence != 0 && convergence != 1)
+                || (step == 0 && convergence == 1)) {
+            throw new IOException("Invalid graph checkpoint step or convergence marker.");
+        }
+        int compromised = expectedCompromised(expected, step);
+        if (convergence == 1 && compromised != expectedCompromised(expected, step - 1)) {
+            throw new IOException("Graph checkpoint reports convergence at a step with changes.");
+        }
+        var values = new ArrayList<Integer>(expected.computers());
+        for (int index = 0; index < expected.computers(); index++) {
+            int state = payload.get();
+            if (state != (index < compromised ? 1 : 0)) {
+                throw new IOException("Invalid graph checkpoint state at computer " + (index + 1) + ".");
+            }
+            values.add(state);
+        }
+        return new Snapshot(expected, step, convergence == 1, values);
+    }
+
+    private static int expectedCompromised(Workload workload, int step) {
+        return new DistributedBatch.Task(workload.computers(), step, workload.scenario()).expectedTotal();
     }
 
     private static MessageDigest sha256() {
