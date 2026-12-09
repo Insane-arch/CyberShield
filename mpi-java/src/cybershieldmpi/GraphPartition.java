@@ -1,5 +1,6 @@
 package cybershieldmpi;
 
+import java.util.Arrays;
 import java.util.List;
 
 /** Immutable single-owner assignment for every topology vertex. */
@@ -44,6 +45,41 @@ public final class GraphPartition {
             owners[vertex] = vertex % ranks;
         }
         return new GraphPartition(topology, ranks, owners);
+    }
+
+    public static GraphPartition breadthFirst(GraphTopology topology, int ranks) {
+        validate(topology, ranks);
+        int size = topology.nodes().size();
+        int[] owners = new int[size];
+        boolean[] visited = new boolean[size];
+        var order = new java.util.ArrayList<Integer>(size);
+        for (int root = 0; root < size; root++) {
+            if (visited[root]) continue;
+            var queue = new java.util.ArrayDeque<Integer>();
+            visited[root] = true;
+            queue.add(root);
+            while (!queue.isEmpty()) {
+                int vertex = queue.removeFirst();
+                order.add(vertex);
+                for (int incidence = 0; incidence < topology.degree(vertex); incidence++) {
+                    int neighbour = topology.neighbourAt(vertex, incidence);
+                    if (!visited[neighbour]) {
+                        visited[neighbour] = true;
+                        queue.addLast(neighbour);
+                    }
+                }
+            }
+        }
+        for (int position = 0; position < order.size(); position++) {
+            owners[order.get(position)] = (int) ((long) position * ranks / size);
+        }
+        return new GraphPartition(topology, ranks, owners);
+    }
+
+    private static void validate(GraphTopology topology, int ranks) {
+        if (topology == null || topology.nodes().isEmpty() || ranks < 1 || ranks > 1024) {
+            throw new IllegalArgumentException("Partitioning requires a nonempty topology and 1 to 1024 ranks.");
+        }
     }
 
     public int ranks() { return ranks; }

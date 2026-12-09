@@ -16,6 +16,14 @@ public final class GraphPartitionChecks {
         check(Arrays.equals(roundRobin.owners(), new int[] {0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1})
                 && Arrays.equals(GraphPartition.roundRobin(graph, 5).owners(), roundRobin.owners()),
                 "Round-robin partition is incorrect or nondeterministic");
+        var breadthFirst = GraphPartition.breadthFirst(GraphTopology.ring(12), 3);
+        check(Arrays.equals(breadthFirst.owners(), GraphPartition.breadthFirst(GraphTopology.ring(12), 3).owners())
+                && breadthFirst.vertices(0).size() == 4 && breadthFirst.vertices(1).size() == 4
+                && breadthFirst.vertices(2).size() == 4,
+                "Breadth-first partition did not traverse components reproducibly or balance counts");
+        var disconnected = GraphPartition.breadthFirst(GraphTopology.random(12, 0, 1), 3);
+        check(Arrays.stream(disconnected.owners()).allMatch(owner -> owner >= 0 && owner < 3),
+                "Breadth-first partition omitted isolated components");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
