@@ -64,4 +64,8 @@ final class PartitionState {
     int[] snapshot() {
         return current.clone();
     }
+
+    void restore(int[] verifiedGlobalState) {
+        System.arraycopy(verifiedGlobalState, partition.firstComputer() - 1, current, 0, current.length);
+    }
 }
