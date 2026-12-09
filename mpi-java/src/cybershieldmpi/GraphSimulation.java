@@ -61,6 +61,7 @@ public final class GraphSimulation {
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
         var exchange = new BoundaryExchange(strategy, partition, ranks);
+        var collection = new GraphStateCollection(graph, computers, ranks);
         int[] changedHere = new int[1];
         int[] changedAnywhere = new int[1];
         int simulatedSteps = 0;
@@ -88,15 +89,7 @@ public final class GraphSimulation {
         int[] count = {Arrays.stream(local).sum()};
         int[] total = new int[1];
         MPI.COMM_WORLD.Reduce(count, 0, total, 0, 1, MPI.INT, MPI.SUM, 0);
-        int[] counts = new int[ranks];
-        int[] offsets = new int[ranks];
-        for (int owner = 0; owner < ranks; owner++) {
-            var block = graph.partition(owner);
-            counts[owner] = block.size();
-            offsets[owner] = block.firstComputer() - 1;
-        }
-        int[] global = new int[computers];
-        MPI.COMM_WORLD.Gatherv(local, 0, local.length, MPI.INT, global, 0, counts, offsets, MPI.INT, 0);
+        int[] global = collection.collect(local);
         if (rank == 0) {
             long sequentialNanos = verify(global, total[0], steps, scenario);
             var rankMetrics = new ArrayList<MpjGraphResult.Rank>(ranks);
@@ -106,7 +99,7 @@ public final class GraphSimulation {
                 int neighbours = graph.partition(owner).boundaries().size();
                 long payloads = (strategy == Exchange.COLLECTIVE ? 1L : neighbours) * simulatedSteps;
                 long bytes = payloads * (strategy == Exchange.COLLECTIVE ? 3 : 2) * Integer.BYTES;
-                rankMetrics.add(new MpjGraphResult.Rank(owner, counts[owner], neighbours, metrics[index],
+                rankMetrics.add(new MpjGraphResult.Rank(owner, collection.partitionSize(owner), neighbours, metrics[index],
                         metrics[index + 1], metrics[index + 2], metrics[index + 3], payloads, bytes));
                 maximumNanos = Math.max(maximumNanos, metrics[index]);
             }
@@ -114,7 +107,7 @@ public final class GraphSimulation {
                     total[0], sequentialNanos, maximumNanos, rankMetrics);
             System.out.printf("Graph ranks: %d, computers: %d, steps: %d, scenario: %d%n",
                     ranks, computers, steps, scenario);
-            System.out.println("Partition sizes: " + Arrays.toString(counts));
+            System.out.println("Partition sizes: " + Arrays.toString(collection.partitionSizes()));
             System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
             System.out.println("Simulated steps: " + simulatedSteps);
             System.out.println("Max rank propagation ns: " + result.maxRankPropagationNanos());
