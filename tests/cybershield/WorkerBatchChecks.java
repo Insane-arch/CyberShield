@@ -6,6 +6,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -222,11 +223,23 @@ public final class WorkerBatchChecks {
             assertCheckpointRejected(next, resume, "integrity");
             byte[] unknownVersion = valid.clone();
             unknownVersion[7] = 2;
-            int digestOffset = valid.length - 32;
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Arrays.copyOf(unknownVersion, digestOffset));
-            System.arraycopy(digest, 0, unknownVersion, digestOffset, digest.length);
+            signCheckpoint(unknownVersion);
             Files.write(resume.checkpointFile(), unknownVersion);
             assertCheckpointRejected(next, resume, "schema");
+            Files.write(resume.checkpointFile(), Arrays.copyOf(valid, valid.length - 1));
+            assertCheckpointRejected(next, resume, "size");
+            Files.write(resume.checkpointFile(), Arrays.copyOf(valid, valid.length + 1));
+            assertCheckpointRejected(next, resume, "size");
+            byte[] wrongCount = valid.clone();
+            ByteBuffer.wrap(wrongCount).putInt(2 * Integer.BYTES, -3);
+            signCheckpoint(wrongCount);
+            Files.write(resume.checkpointFile(), wrongCount);
+            assertCheckpointRejected(next, resume, "task count -3");
+            byte[] invalidTotal = valid.clone();
+            ByteBuffer.wrap(invalidTotal).putInt(3 * Integer.BYTES + 32 + Integer.BYTES, -2);
+            signCheckpoint(invalidTotal);
+            Files.write(resume.checkpointFile(), invalidTotal);
+            assertCheckpointRejected(next, resume, "Invalid saved result for task 2");
             Files.write(resume.checkpointFile(), valid);
 
             var callbacks = new ArrayList<Integer>();
@@ -246,6 +259,12 @@ public final class WorkerBatchChecks {
             Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
             Files.delete(directory);
         }
+    }
+
+    private static void signCheckpoint(byte[] bytes) throws Exception {
+        int digestOffset = bytes.length - 32;
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Arrays.copyOf(bytes, digestOffset));
+        System.arraycopy(digest, 0, bytes, digestOffset, digest.length);
     }
 
     private static void assertCheckpointRejected(DistributedBatch.Request request,

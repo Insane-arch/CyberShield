@@ -24,7 +24,6 @@ public final class CheckpointedBatch {
     private static final int DIGEST_BYTES = 32;
     private static final int MAX_TASKS = 100_000;
     private static final int HEADER_BYTES = 3 * Integer.BYTES + DIGEST_BYTES;
-    private static final int MAX_FILE_BYTES = HEADER_BYTES + MAX_TASKS * Integer.BYTES + DIGEST_BYTES;
     private static final int PENDING = -1;
 
     public record Configuration(Path projectDirectory, int completedTasksPerSave, boolean resume) {
@@ -101,7 +100,14 @@ public final class CheckpointedBatch {
         if (!pending.isEmpty()) {
             try {
                 DistributedBatch.run(new DistributedBatch.Request(pending, request.endpoints(), request.options()), result -> {
-                    int index = originalIndexes.get(result.taskId() - 1);
+                    int pendingIndex = result.taskId() - 1;
+                    if (pendingIndex < 0 || pendingIndex >= originalIndexes.size()) {
+                        throw new IllegalStateException("Scheduler returned invalid pending task ID " + result.taskId() + ".");
+                    }
+                    int index = originalIndexes.get(pendingIndex);
+                    if (results[index] != null) {
+                        throw new IllegalStateException("Scheduler completed checkpoint task " + (index + 1) + " twice.");
+                    }
                     if (result.status() == DistributedBatch.Status.COMPLETED) {
                         totals[index] = result.compromisedCount();
                         if (++dirty[0] == configuration.completedTasksPerSave()) {
@@ -130,15 +136,16 @@ public final class CheckpointedBatch {
 
     private static int[] load(Path checkpoint, List<DistributedBatch.Task> tasks, byte[] fingerprint)
             throws IOException {
+        int payloadBytes = HEADER_BYTES + tasks.size() * Integer.BYTES;
+        int fileBytes = payloadBytes + DIGEST_BYTES;
         byte[] encoded;
         if (!Files.isRegularFile(checkpoint, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Resume requires an existing checkpoint file.");
         }
         try (var input = Files.newInputStream(checkpoint, LinkOption.NOFOLLOW_LINKS)) {
-            encoded = input.readNBytes(MAX_FILE_BYTES + 1);
+            encoded = input.readNBytes(fileBytes + 1);
         }
-        int payloadBytes = HEADER_BYTES + tasks.size() * Integer.BYTES;
-        if (encoded.length != payloadBytes + DIGEST_BYTES) {
+        if (encoded.length != fileBytes) {
             throw new IOException("Checkpoint size does not match the workload.");
         }
         var digest = sha256();
@@ -147,8 +154,12 @@ public final class CheckpointedBatch {
             throw new IOException("Checkpoint integrity check failed.");
         }
         var payload = ByteBuffer.wrap(encoded, 0, payloadBytes);
-        if (payload.getInt() != MAGIC || payload.getInt() != VERSION || payload.getInt() != tasks.size()) {
-            throw new IOException("Unsupported checkpoint schema or task count.");
+        if (payload.getInt() != MAGIC || payload.getInt() != VERSION) {
+            throw new IOException("Unsupported checkpoint schema.");
+        }
+        int declaredCount = payload.getInt();
+        if (declaredCount != tasks.size()) {
+            throw new IOException("Checkpoint task count " + declaredCount + " does not match " + tasks.size() + ".");
         }
         byte[] savedFingerprint = new byte[DIGEST_BYTES];
         payload.get(savedFingerprint);
