@@ -134,3 +134,14 @@ The mean maximum rank exchange time was 0 ms with no boundary, 217.025 ms with o
 ### Modeled and measured speedup
 
 The benchmark reports observed speedup as mean sequential time divided by mean maximum rank propagation time. Amdahl's model uses `1 / (s + (1-s)/p)` for rank count `p` and the assumed serial fraction `s`. Set `-Dcybershield.amdahlSerialFraction` before the main class to change the default assumption of 0.10. Karp–Flatt uses `(1/S - 1/p) / (1 - 1/p)` for measured speedup `S`. Slowdowns can produce values above one, and speedups above `p` can produce negative values. The effective fraction includes overhead and can be unavailable when `p` is one or `S` is invalid.
+
+### Matched blocking and non-blocking workload
+
+The local multicore build from `a072881` ran a 49-computer chain for 30 steps on three ranks, with scenario 0 and convergence disabled. Each mode used one discarded warmup and three measured fresh processes. Every measured run matched the sequential reference and finished with 31 compromised computers.
+
+| Exchange | Mean maximum rank propagation | Mean process duration | Observed speedup | Karp–Flatt |
+|---|---:|---:|---:|---:|
+| Blocking | 261.858 ms | 1,176.481 ms | 0.009109× | 164.178869 |
+| Non-blocking | 288.452 ms | 1,404.619 ms | 0.016692× | 89.361732 |
+
+The blocking launches had the lower propagation mean. Sequential reference time also varied between the groups, so the resulting speedup ratios use different measured baselines. Both modes took longer than the reference on this small workload. These six trials support a local comparison and leave runtime overlap, multi-machine scaling, and wire traffic unmeasured. [Blocking trials](results/mpi-matched-blocking-2026-12-09.csv) [Non-blocking trials](results/mpi-matched-nonblocking-2026-12-09.csv)
