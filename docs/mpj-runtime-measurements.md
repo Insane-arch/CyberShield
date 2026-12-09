@@ -9,3 +9,8 @@ Public signatures inspected with `javap -public` expose `MPI.Wtime` and `MPI.Wti
 The application can time its own calls and record logical elements. Internal traffic and progress between request calls require runtime evidence beyond these APIs. Runtime limitations apply to the inspected installation and local device.
 
 Run `./scripts/run-mpj.ps1 -Program MpiRuntimeCapabilities -Ranks 2` after building MPI. The installed implementation of `Wtime` truncates milliseconds to integer seconds before returning a double. A local invocation returned zero for `Wtick`. The application uses Java's monotonic `System.nanoTime` for elapsed intervals.
+## Request completion experiment
+
+Two local ranks transferred 32,768 integers per trial. Rank 0 posted the receive before a barrier. Rank 1 then sent the data. Rank 0 either tested completion immediately or performed 750,000 deterministic arithmetic iterations before its first `Request.Test`. Every trial verified the exact element count and contents. Each condition had one discarded warmup and six measured trials.
+
+The first query returned completion in zero of six immediate trials and five of six computation-first trials. The experiment observes request status at the first query. The sender can run while the receiver computes, and the query itself may advance MPJ state. The result leaves transport progress during computation and physical network overlap unmeasured. [Raw trials](results/mpi-request-progress-2026-12-09.csv)
