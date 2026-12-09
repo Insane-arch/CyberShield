@@ -57,6 +57,14 @@ public final class GraphTopologyChecks {
                 "One-dimensional grids must remain connected paths");
         rejects(() -> GraphTopology.grid(0, 5));
         rejects(() -> GraphTopology.grid(1, 100_001));
+        var tree = GraphTopology.tree(3, 4, 121);
+        check(tree.nodes().size() == 121 && tree.edges().size() == 120 && tree.degree(0) == 3
+                && tree.degree(tree.indexOf("n1")) == 4 && tree.degree(tree.indexOf("n120")) == 1,
+                "Bounded tree does not follow breadth-first parent assignments");
+        check(GraphTopology.tree(3, 4, 121).edges().equals(tree.edges()), "Tree ordering is nondeterministic");
+        check(GraphTopology.tree(1, 0, 1).nodes().size() == 1, "Depth-zero tree must contain only its root");
+        rejects(() -> GraphTopology.tree(4, 5, 100));
+        rejects(() -> GraphTopology.tree(0, 3, 100));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 

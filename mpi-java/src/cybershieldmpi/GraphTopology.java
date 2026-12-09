@@ -122,6 +122,31 @@ public final class GraphTopology {
         return new GraphTopology(nodes, edges);
     }
 
+    public static GraphTopology tree(int branchingFactor, int depth, int maximumNodes) {
+        if (branchingFactor < 1 || branchingFactor > 16 || depth < 0 || depth > 20
+                || maximumNodes < 1 || maximumNodes > 100_000) {
+            throw new IllegalArgumentException("Tree branching, depth or node limit is outside supported bounds.");
+        }
+        int size = 1;
+        long levelSize = 1;
+        for (int level = 1; level <= depth; level++) {
+            levelSize *= branchingFactor;
+            if (levelSize > maximumNodes - size) {
+                throw new IllegalArgumentException("Requested tree exceeds its node limit.");
+            }
+            size += (int) levelSize;
+        }
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>(size - 1);
+        for (int index = 0; index < size; index++) {
+            nodes.add(new Node("n" + index));
+            if (index > 0) {
+                edges.add(new Edge("e" + index, "n" + ((index - 1) / branchingFactor), "n" + index));
+            }
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }
