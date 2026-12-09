@@ -14,6 +14,7 @@ param(
         "BatchSimulation",
         "GraphSimulation",
         "GraphMpiSimulation",
+        "MpiRuntimeCapabilities",
         "BatchSpeedupBenchmark"
     )]
     [string]$Program = "RankDemo",
@@ -218,6 +219,9 @@ try {
         BatchSimulation { "All $batchTaskCount batch results match local and expected totals." }
         GraphMpiSimulation {
             "ARBITRARY GRAPH PASS:*"
+        }
+        MpiRuntimeCapabilities {
+            "MPI CAPABILITIES PASS:*"
         }
         GraphSimulation {
             if ($ProgramArguments -ccontains "--stop-after-checkpoint") {

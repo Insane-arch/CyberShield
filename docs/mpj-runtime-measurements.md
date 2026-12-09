@@ -7,3 +7,5 @@ The December 9, 2026 verification used MPJ Express 0.44 in multicore mode. The i
 Public signatures inspected with `javap -public` expose `MPI.Wtime` and `MPI.Wtick`, request completion via `Request.Test`, `Wait` and `Waitall`, and application element counts via `Status.Get_count` and `Get_elements`. The inspected `MPI`, `Comm`, `Intracomm`, `Request`, `Status` and multicore `SMPDevice` APIs expose no cumulative counters for transport bytes or collective-internal messages. Device send and receive overhead accessors report buffer overhead constants, as shown by their bytecode.
 
 The application can time its own calls and record logical elements. Internal traffic and progress between request calls require runtime evidence beyond these APIs. Runtime limitations apply to the inspected installation and local device.
+
+Run `./scripts/run-mpj.ps1 -Program MpiRuntimeCapabilities -Ranks 2` after building MPI. The installed implementation of `Wtime` truncates milliseconds to integer seconds before returning a double. A local invocation returned zero for `Wtick`. The application uses Java's monotonic `System.nanoTime` for elapsed intervals.
