@@ -6,7 +6,7 @@ import mpi.MPI;
 
 /** Bounded local communication experiments with per-trial payload verification. */
 public final class MpiMicrobenchmark {
-    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE }
+    private enum Operation { COPY, PING_PONG, BANDWIDTH, BROADCAST, SCATTER, GATHER, REDUCE, ALLREDUCE, BARRIER }
     private static final int OUTBOUND_TAG = 721;
     private static final int RETURN_TAG = 722;
 
@@ -21,7 +21,11 @@ public final class MpiMicrobenchmark {
             if (words < 1 || words > 65_536 || warmups < 0 || warmups > 10 || trials < 1 || trials > 100) {
                 throw new IllegalArgumentException("Use 1 to 65536 words, 0 to 10 warmups and 1 to 100 trials.");
             }
-            return new Configuration(Operation.valueOf(args[0].toUpperCase(Locale.ROOT)), words, warmups, trials);
+            var operation = Operation.valueOf(args[0].toUpperCase(Locale.ROOT));
+            if (operation == Operation.BARRIER && words != 1) {
+                throw new IllegalArgumentException("Barrier accepts exactly one control word per rank.");
+            }
+            return new Configuration(operation, words, warmups, trials);
         }
     }
 
@@ -85,9 +89,13 @@ public final class MpiMicrobenchmark {
                         collective, 0, receive.length, MPI.INT, 0);
                 case REDUCE -> MPI.COMM_WORLD.Reduce(send, 0, receive, 0, receive.length, MPI.INT, MPI.SUM, 0);
                 case ALLREDUCE -> MPI.COMM_WORLD.Allreduce(send, 0, receive, 0, receive.length, MPI.INT, MPI.SUM);
+                case BARRIER -> MPI.COMM_WORLD.Barrier();
             }
             elapsed[0] = System.nanoTime() - started;
-            if (gather) {
+            if (configuration.operation() == Operation.BARRIER) {
+                MPI.COMM_WORLD.Allreduce(send, 0, receive, 0, 1, MPI.INT, MPI.SUM);
+                verifyReduction(receive, ranks, iteration);
+            } else if (gather) {
                 if (rank == 0) {
                     for (int source = 0; source < ranks; source++) {
                         verify(collective, source * send.length, send.length, source, iteration);
