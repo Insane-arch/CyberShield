@@ -13,15 +13,27 @@ public final class DurableTaskResultsChecks {
         var complete = new DurableTaskResults.Completed(identity, task, 13);
         var storage = new DurableTaskResults(directory);
         try {
+            if (storage.findSlot(identity).isPresent()) {
+                throw new AssertionError("An unseen slot was reported as completed.");
+            }
             storage.save(complete);
             byte[] contents = Files.readAllBytes(storage.path(identity));
             if (!DurableTaskResults.decode(contents).equals(complete)) {
                 throw new AssertionError("Durable storage changed the result.");
             }
+            if (!storage.findSlot(identity).orElseThrow().equals(complete)
+                    || storage.findSlot(DurableTaskIdentity.forTask(identity.executionId(), 9, task)).isPresent()) {
+                throw new AssertionError("Durable lookup matched the wrong slot.");
+            }
             rejects(() -> storage.save(complete));
             rejects(() -> DurableTaskResults.decode(Arrays.copyOf(contents, contents.length - 1)));
             contents[6] ^= 1;
             rejects(() -> DurableTaskResults.decode(contents));
+            Files.write(storage.path(identity), contents);
+            rejects(() -> storage.findSlot(identity));
+            var different = DurableTaskIdentity.forTask(identity.executionId(), 9, task);
+            Files.write(storage.path(identity), DurableTaskResults.encode(new DurableTaskResults.Completed(different, task, 13)));
+            rejects(() -> storage.findSlot(identity));
             rejects(() -> new DurableTaskResults.Completed(identity, task, 12));
         } finally {
             Files.deleteIfExists(storage.path(identity));

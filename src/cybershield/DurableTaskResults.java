@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Worker-owned storage for completed independent chain tasks. */
@@ -40,6 +42,26 @@ final class DurableTaskResults {
 
     void save(Completed result) throws IOException {
         Files.write(path(result.identity()), encode(result), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    }
+
+    Optional<Completed> findSlot(DurableTaskIdentity identity) throws IOException {
+        Path file = path(identity);
+        try {
+            if (!Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)
+                    .isRegularFile()) {
+                throw new IOException("Durable result must be a regular file.");
+            }
+            try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                Completed result = decode(input.readNBytes(RECORD_BYTES + 1));
+                if (!result.identity().executionId().equals(identity.executionId())
+                        || result.identity().slot() != identity.slot()) {
+                    throw new IOException("Durable result identity does not match its slot.");
+                }
+                return Optional.of(result);
+            }
+        } catch (NoSuchFileException missing) {
+            return Optional.empty();
+        }
     }
 
     static byte[] encode(Completed result) {
