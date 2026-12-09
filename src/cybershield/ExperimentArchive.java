@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 /** Runs and archives validated local benchmarks without interpreting shell commands. */
 public final class ExperimentArchive {
@@ -44,14 +43,16 @@ public final class ExperimentArchive {
         if (!Files.isDirectory(classDirectory) || !Files.isDirectory(archiveDirectory)) {
             throw new IOException("The classes and archive directories must already exist.");
         }
-        Path directory = Files.createDirectory(archiveDirectory.resolve(manifest.id().toString()));
-        manifest.write(directory.resolve(ARCHIVED_MANIFEST));
         var environment = ExperimentManifest.Environment.capture();
-        Files.write(directory.resolve(ExperimentEvidence.EXECUTION), List.of(ExperimentEvidence.CURRENT_EXECUTION_SCHEMA,
-                "checkoutRevision\t" + revision(root), "startedUtc\t" + Instant.now(),
+        var metadata = new ArrayList<>(List.of(ExperimentEvidence.CURRENT_EXECUTION_SCHEMA, "startedUtc\t" + Instant.now(),
                 "javaVersion\t" + environment.javaVersion(), "os\t" + environment.os(),
                 "architecture\t" + environment.architecture(), "logicalProcessors\t" + environment.logicalProcessors(),
-                "physicalMemoryBytes\t" + environment.physicalMemoryBytes(), "physicalMachines\t1"),
+                "physicalMemoryBytes\t" + environment.physicalMemoryBytes(), "physicalMachines\t1"));
+        metadata.addAll(ExperimentProvenance.capture(root, classDirectory,
+                manifest.cases().stream().anyMatch(ExperimentManifest.Graph.class::isInstance)));
+        Path directory = Files.createDirectory(archiveDirectory.resolve(manifest.id().toString()));
+        manifest.write(directory.resolve(ARCHIVED_MANIFEST));
+        Files.write(directory.resolve(ExperimentEvidence.EXECUTION), metadata,
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         var commands = new ArrayList<String>();
         var journal = directory.resolve(JOURNAL);
@@ -388,25 +389,7 @@ public final class ExperimentArchive {
     }
 
     private static String revision(Path root) throws InterruptedException {
-        Process git = null;
-        try {
-            git = new ProcessBuilder("git", "rev-parse", "--verify", "HEAD")
-                    .directory(root.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            if (git.waitFor(2, TimeUnit.SECONDS) && git.exitValue() == 0) {
-                String output = new String(git.getInputStream().readNBytes(100), java.nio.charset.StandardCharsets.UTF_8)
-                        .trim();
-                if (output.matches("[a-f0-9]{40}|[a-f0-9]{64}")) {
-                    return output;
-                }
-            }
-        } catch (IOException ignored) {
-            // Source metadata is optional in exported source trees.
-        } finally {
-            if (git != null && git.isAlive()) {
-                git.destroyForcibly();
-            }
-        }
-        return "unknown";
+        return ExperimentProvenance.revision(root);
     }
 
     public static void main(String[] args) throws InterruptedException {

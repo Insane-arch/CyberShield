@@ -71,3 +71,6 @@ Original V1 archives remain readable without an integrity file. They still
 need matching metadata, complete trial rows and a successful journal. Their
 historical socket CSVs lack port and protocol columns. Keep historical
 archives and raw benchmark evidence in their original form.
+### Build and runtime identity
+
+New archives record checkout revision and cleanliness before creating the run directory. The compiled class count and SHA-256 identify the sorted relative class paths and their content digests. Graph archives record the MPJ device and SHA-256 hashes of `starter.jar` and `mpj.jar`. The implementation version is recorded when the library declares one. Exported source trees can report unknown checkout state. The archive integrity inventory covers these fields.

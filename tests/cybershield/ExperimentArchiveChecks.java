@@ -77,6 +77,11 @@ public final class ExperimentArchiveChecks {
             Path relativeArchive = project.relativize(archive);
             var original = ExperimentArchive.run(project, relativeClasses, relativeArchive, manifest);
             check(original.completed() == 2 && original.failed() == 0, "Initial mixed experiment failed");
+            String provenance = Files.readString(original.directory().resolve(ExperimentEvidence.EXECUTION));
+            check(provenance.contains("checkoutState\tunknown") && provenance.contains("mpjDevice\tmulticore")
+                    && provenance.matches("(?s).*compiledClassCount\\t[1-9][0-9]*\\R.*compiledClassesSha256\\t[a-f0-9]{64}\\R.*")
+                    && provenance.matches("(?s).*mpjStarterSha256\\t[a-f0-9]{64}\\R.*mpjLibrarySha256\\t[a-f0-9]{64}\\R.*"),
+                    "Execution provenance omitted checkout, class, or runtime identities");
             try {
                 ExperimentArchive.run(project, relativeClasses, relativeArchive, manifest);
                 throw new AssertionError("Reused an existing archive");
