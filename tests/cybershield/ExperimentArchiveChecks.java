@@ -68,7 +68,7 @@ public final class ExperimentArchiveChecks {
 
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Process process = new ProcessBuilder(java, "-cp", classes.toString(), "cybershield.WorkerServer",
-                "127.0.0.1", Integer.toString(workerPort), "5000", "3", Integer.toString(healthPort))
+                "127.0.0.1", Integer.toString(workerPort), "5000", "4", Integer.toString(healthPort))
                 .redirectErrorStream(true).start();
         try {
             var health = new InetSocketAddress(loopback, healthPort);
@@ -150,13 +150,19 @@ public final class ExperimentArchiveChecks {
             check(ExperimentArchive.compare(project, project.relativize(original.directory()),
                     project.relativize(variant.directory())).size() == 2, "Equivalent executed configurations did not compare");
             verifyHistoricalArchive(project, archive, original, replay);
+            verifyRecordedCommands(project, classes, archive, replay.directory(), workerPort);
             check(process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0, "Worker did not finish all runs");
 
             var failure = ExperimentArchive.run(project, relativeClasses, relativeArchive,
-                    ExperimentManifest.capture("unknown", List.of(socket)));
-            check(failure.failed() == 1 && !Files.exists(failure.directory().resolve("case-socket.csv"))
-                    && Files.readString(failure.directory().resolve("outcomes.tsv")).contains("socket\tFAILED\t"),
-                    "Failed case lost its journal or produced measurement data");
+                    ExperimentManifest.capture("unknown", List.of(socket, graph)));
+            var outcomes = ExperimentArchive.inspect(project, project.relativize(failure.directory()));
+            check(failure.failed() == 1 && failure.completed() == 1
+                    && Files.notExists(failure.directory().resolve("case-socket.csv"))
+                    && Files.isRegularFile(failure.directory().resolve("case-graph.csv"))
+                    && Files.notExists(failure.directory().resolve("integrity.tsv"))
+                    && outcomes.cases().stream().map(ExperimentArchive.CaseOutcome::status).toList()
+                            .equals(List.of(ExperimentArchive.CaseStatus.FAILED, ExperimentArchive.CaseStatus.COMPLETED)),
+                    "Failed TCP case lost its journal or prevented the later verified MPI case");
             try {
                 ExperimentArchive.compare(project, project.relativize(original.directory()),
                         project.relativize(failure.directory()));
@@ -170,7 +176,44 @@ public final class ExperimentArchiveChecks {
                 process.waitFor(5, TimeUnit.SECONDS);
             }
         }
-        System.out.println("PASS: Versioned mixed experiments, ordered replay, preserved CSVs and failure journal");
+        System.out.println("PASS: Versioned experiments, recorded CLI arguments, interruption and failure followed by success");
+    }
+
+    private static void verifyRecordedCommands(Path project, Path classes, Path archive, Path run, int workerPort)
+            throws Exception {
+        Path executableRoot = Files.createDirectory(archive.resolve("recorded project with spaces"));
+        Path compiled = executableRoot.resolve(project.relativize(classes));
+        try (var paths = Files.walk(classes)) {
+            for (Path file : paths.filter(path -> path.toString().endsWith(".class") && Files.isRegularFile(path)).toList()) {
+                Path target = compiled.resolve(classes.relativize(file));
+                Files.createDirectories(target.getParent());
+                Files.copy(file, target);
+            }
+        }
+        Path output = Files.createDirectories(executableRoot.resolve(project.relativize(run)));
+        for (String row : Files.readAllLines(run.resolve(ExperimentArchive.COMMANDS))) {
+            String[] fields = row.split("\t", -1);
+            Path log = executableRoot.resolve(fields[0] + ".log");
+            Process command = new ProcessBuilder(Arrays.copyOfRange(fields, 1, fields.length))
+                    .directory(executableRoot.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            try {
+                check(command.waitFor(45, TimeUnit.SECONDS) && command.exitValue() == 0,
+                        "Recorded " + fields[0] + " arguments failed: " + Files.readString(log));
+            } finally {
+                if (command.isAlive()) {
+                    command.descendants().forEach(ProcessHandle::destroyForcibly);
+                    command.destroyForcibly();
+                    command.waitFor(5, TimeUnit.SECONDS);
+                }
+            }
+        }
+        var graph = Files.readAllLines(output.resolve("case-graph.csv"));
+        var socket = Files.readAllLines(output.resolve("case-socket.csv"));
+        check(graph.size() == 3 && cell(graph, 2, "verified").equals("true")
+                && cell(graph, 1, "exchange").equals("BLOCKING") && socket.size() == 2
+                && cell(socket, 1, "scheduling").equals("DYNAMIC") && cell(socket, 1, "worker_protocol").equals("FRAMED_V1")
+                && cell(socket, 1, "worker_ports").equals(Integer.toString(workerPort)),
+                "Recorded command results did not preserve the verified graph and socket settings");
     }
 
     private static void verifyJournalRecovery(Path project, Path classes, Path archive, ExperimentManifest.Graph graph,
