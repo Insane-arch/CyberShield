@@ -51,6 +51,7 @@ public final class MpjGraphExecutionChecks {
         }
         verifyBenchmark(config, run);
         verifyCheckpointAdapter(config);
+        verifyRankProgress(environment);
         var essentialsOnly = new MpjGraphExecution.Configuration(environment, 3, 8, 7, 2,
                 MpjGraphResult.Exchange.BLOCKING, false, true, Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
         var compact = MpjGraphExecution.run(essentialsOnly, line -> {});
@@ -58,6 +59,18 @@ public final class MpjGraphExecutionChecks {
                 && compact.outputStats().droppedLines() > 0 && compact.output().stream().allMatch(MpjGraphResult::requiredOutput),
                 "Low retention evicted a required graph result");
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyRankProgress(MpjBatchExecution.Environment environment) throws Exception {
+        var configuration = new MpjGraphExecution.Configuration(environment, 3, 11, 120, 0,
+                MpjGraphResult.Exchange.NONBLOCKING, false, false, Duration.ofSeconds(30),
+                new MpjOutputLimits(0, 0, 256));
+        var observed = new ArrayList<MpjRankEvent>();
+        var run = MpjGraphExecution.runWithRankProgress(configuration, new MpjGraphExecution.Checkpoints(null, 0, null),
+                line -> {}, observed::add);
+        check(run.result().compromised() == 11 && run.rankEvents().equals(observed)
+                && observed.stream().filter(event -> event.phase() == MpjRankEvent.Phase.PROGRESS).count() == 3,
+                "Live typed rank callbacks disagreed with retained records");
     }
 
     private static void verifyCheckpointAdapter(MpjGraphExecution.Configuration config) throws Exception {

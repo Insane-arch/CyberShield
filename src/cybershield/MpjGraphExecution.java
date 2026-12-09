@@ -38,7 +38,7 @@ public final class MpjGraphExecution {
     }
 
     public record Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output,
-            int verifiedSnapshots, MpjOutputStats outputStats) {
+            int verifiedSnapshots, MpjOutputStats outputStats, List<MpjRankEvent> rankEvents) {
         public Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output) {
             this(executionId, result, processElapsed, output, 0);
         }
@@ -48,8 +48,14 @@ public final class MpjGraphExecution {
             this(executionId, result, processElapsed, output, verifiedSnapshots, MpjOutputStats.NONE);
         }
 
+        public Run(UUID executionId, MpjGraphResult result, Duration processElapsed, List<String> output,
+                int verifiedSnapshots, MpjOutputStats outputStats) {
+            this(executionId, result, processElapsed, output, verifiedSnapshots, outputStats, List.of());
+        }
+
         public Run {
             output = List.copyOf(output);
+            rankEvents = List.copyOf(rankEvents);
         }
     }
 
@@ -91,8 +97,33 @@ public final class MpjGraphExecution {
     /** Runs a graph with optional periodic checkpoints and optional restart in a fresh MPJ process. */
     public static Run run(Configuration configuration, Checkpoints checkpoints, Consumer<String> onOutput)
             throws IOException, InterruptedException {
+        return run(configuration, checkpoints, onOutput, null);
+    }
+
+    public static Run runWithRankProgress(Configuration configuration, Checkpoints checkpoints, Consumer<String> onOutput,
+            Consumer<MpjRankEvent> onRankProgress) throws IOException, InterruptedException {
+        return run(configuration, checkpoints, onOutput, Objects.requireNonNull(onRankProgress, "onRankProgress"));
+    }
+
+    private static Run run(Configuration configuration, Checkpoints checkpoints, Consumer<String> onOutput,
+            Consumer<MpjRankEvent> onRankProgress) throws IOException, InterruptedException {
+        Objects.requireNonNull(onOutput, "onOutput");
         UUID execution = UUID.randomUUID();
-        var process = launch(configuration, checkpoints, false, onOutput);
+        boolean rankProgress = onRankProgress != null;
+        Consumer<String> observer = rankProgress ? line -> {
+            onOutput.accept(line);
+            if (MpjRankEvent.isEvent(line)) {
+                MpjRankEvent event;
+                try {
+                    event = MpjRankEvent.parse(line);
+                } catch (IllegalArgumentException malformed) {
+                    // Retained records are validated before returning the graph result.
+                    return;
+                }
+                onRankProgress.accept(event);
+            }
+        } : onOutput;
+        var process = launch(configuration, checkpoints, false, rankProgress, observer);
         try {
             var result = MpjGraphResult.parse(process.output());
             if (result.ranks().size() != configuration.ranks() || result.computers() != configuration.computers()
@@ -114,7 +145,12 @@ public final class MpjGraphExecution {
                 }
             }
             int snapshots = verifySnapshotReport(configuration, result, process.output());
-            return new Run(execution, result, process.processElapsed(), process.output(), snapshots, process.outputStats());
+            List<MpjRankEvent> events = process.output().stream().filter(MpjRankEvent::isEvent).map(MpjRankEvent::parse).toList();
+            if (rankProgress == events.isEmpty()) {
+                throw new IllegalArgumentException("Graph output disagrees with requested rank progress.");
+            }
+            return new Run(execution, result, process.processElapsed(), process.output(), snapshots, process.outputStats(),
+                    events);
         } catch (IllegalArgumentException failure) {
             throw new MpjExecutionException(MpjExecutionException.Reason.INVALID_RESULT, "GraphSimulation", 0,
                     "Unverified MPJ graph: " + failure.getMessage(), failure, process.output(), process.outputStats());
@@ -126,7 +162,7 @@ public final class MpjGraphExecution {
         if (checkpoints.saveDirectory() == null) {
             throw new IllegalArgumentException("A save directory is required to stop after a checkpoint.");
         }
-        var process = launch(configuration, checkpoints, true, onOutput);
+        var process = launch(configuration, checkpoints, true, false, onOutput);
         var saved = readSaved(configuration, checkpoints, process);
         if (process.output().contains(MpjGraphResult.VERIFIED)
                 || !process.output().contains(MpjGraphResult.CHECKPOINT_STOPPED_PREFIX + saved.snapshot().completedSteps())) {
@@ -146,7 +182,7 @@ public final class MpjGraphExecution {
         return new SavedCheckpoint(file, snapshot, process.processElapsed(), process.output(), process.outputStats());
     }
 
-    private static MpjProcess.Run launch(Configuration configuration, Checkpoints checkpoints, boolean stop,
+    private static MpjProcess.Run launch(Configuration configuration, Checkpoints checkpoints, boolean stop, boolean rankEvents,
             Consumer<String> onOutput) throws IOException, InterruptedException {
         Objects.requireNonNull(onOutput, "onOutput");
         var environment = configuration.environment();
@@ -171,6 +207,9 @@ public final class MpjGraphExecution {
         }
         if (stop) {
             arguments.add("--stop-after-checkpoint");
+        }
+        if (rankEvents) {
+            arguments.add("--rank-events");
         }
         var process = MpjProcess.run(environment, configuration.ranks(), configuration.timeout(), "GraphSimulation",
                 arguments, configuration.outputLimits(), onOutput);
