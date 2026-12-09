@@ -56,3 +56,18 @@ The latest local checks covered TCP worker loss, cancellation and socket
 cleanup, and MPI point-to-point and collective workloads. Earlier and larger
 local benchmark measurements remain in the [benchmark guide](socket-benchmark.md).
 The local results cover one physical computer.
+
+## Third-plan verification on December 9, 2026 PKT
+
+`./scripts/test-distributed.ps1 -KeepArtifacts` passed at `3861d539c32104a946ed3b724e8877376e9b18fa`. It built 55 core and 14 MPJ Java sources into a fresh isolated workspace with Microsoft OpenJDK 25.0.4.1 and MPJ Express 0.44 in multicore mode.
+
+| Verification | Outcome |
+| --- | --- |
+| Java test suites | All 24 passed. They covered TCP protocol, batching, timeouts and session lifecycle, graph and TCP checkpoint recovery, metrics, result parsing, archives, and process-tree cancellation. |
+| PowerShell TCP reliability | All 85 checks passed (18 worker timeout, 32 coordinator timeout, 35 persistent-worker checks). |
+| Bounded MPJ launches | All 42 passed, including expected configuration failures and per-step comparisons across all three exchange modes. |
+| Partition invariants | All 11,976 supported rank and chain-size combinations passed. |
+| MPI checkpoint and differential verification | Separate-process restore and repartitioning passed. Incompatible and damaged snapshots were refused. The per-step verifier detected the injected test-only state mismatch. |
+| Benchmark and archive execution | Verified timing and schema checks passed, as did mixed-case archives, replay, recorded commands, interrupted journal inspection, and a verified graph case after a failed TCP case. |
+
+Logs and fresh classes were retained on the verification host under `CyberShield-verification-9ce2bb9015c844669f60de702c96ce28` in its temporary directory. The [graph performance report](mpi-graph-performance.md) contains the measured comparison CSVs. Verification used loopback TCP and one physical computer.
