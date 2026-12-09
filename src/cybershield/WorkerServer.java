@@ -120,7 +120,7 @@ public class WorkerServer {
 
     private static int processSession(
             Socket connection,
-            int readTimeoutMs, WorkerSessionDeadline deadline) throws IOException {
+            int readTimeoutMs, WorkerSessionDeadline deadline, DurableTaskResults durableResults) throws IOException {
 
         connection.setSoTimeout(readTimeoutMs);
 
@@ -139,7 +139,7 @@ public class WorkerServer {
         ) {
 
             deadline.check();
-            var greeting = WorkerProtocol.accept(input, output);
+            var greeting = WorkerProtocol.accept(input, output, durableResults != null);
             int taskCount = greeting.tasks();
 
             System.out.println(
@@ -151,7 +151,10 @@ public class WorkerServer {
                     index++) {
 
                 deadline.check();
-                WorkerTaskMessage message = greeting.protocol().readTask(input, index + 1);
+                var durable = greeting.protocol() == WorkerProtocol.FRAMED_DURABLE_V1
+                        ? WorkerProtocol.readDurableTask(input, index + 1) : null;
+                WorkerTaskMessage message = durable == null
+                        ? greeting.protocol().readTask(input, index + 1) : durable.message();
                 int taskId = message.id();
                 DistributedBatch.Task task = message.task();
                 System.out.println(
@@ -161,7 +164,18 @@ public class WorkerServer {
                         + ", scenario=" + task.scenario());
 
                 long started = reportTiming ? System.nanoTime() : 0;
-                int result = simulate(task, deadline);
+                int result;
+                if (durable == null) {
+                    result = simulate(task, deadline);
+                } else {
+                    try {
+                        var resolution = durableResults.resolve(durable.identity(), task, () -> simulate(task, deadline));
+                        result = resolution.compromised();
+                        System.out.println("CS_DURABLE_TASK_V1 reused=" + resolution.reused());
+                    } catch (DurableTaskResults.SlotConflict conflict) {
+                        throw new WorkerProtocol.Violation(WorkerProtocol.Problem.INVALID_TASK, conflict.getMessage(), conflict);
+                    }
+                }
                 long simulationNanos = reportTiming ? System.nanoTime() - started : 0;
 
                 deadline.check();
@@ -278,10 +292,14 @@ public class WorkerServer {
 
         Configuration config;
         Set<InetAddress> peers;
+        DurableTaskResults durableResults;
         try {
             config = Configuration.fromArguments(args);
             peers = allowedPeers();
-        } catch (IllegalArgumentException failure) {
+            String resultPath = System.getProperty("cybershield.durableResultsDirectory");
+            durableResults = resultPath == null ? null : new DurableTaskResults(java.nio.file.Path.of(resultPath),
+                    Integer.parseInt(System.getProperty("cybershield.durableResultsLimit", "10000")));
+        } catch (IllegalArgumentException | IOException failure) {
             configurationError(failure.getMessage());
             return;
         }
@@ -376,7 +394,7 @@ public class WorkerServer {
                     int tasks =
                             processSession(
                                     connection,
-                                    readTimeoutMs, deadline);
+                                    readTimeoutMs, deadline, durableResults);
                     deadline.check();
 
                     completedTasks += tasks;
