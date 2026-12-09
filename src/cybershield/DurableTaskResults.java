@@ -24,7 +24,9 @@ final class DurableTaskResults {
     static final int RECORD_BYTES = DATA_BYTES + DIGEST_BYTES;
     static final String LOCK_FILE = ".results.lock";
     private static final Object PUBLICATION_LOCK = new Object();
+    private static final int DEFAULT_MAXIMUM_RECORDS = 10_000;
     private final Path directory;
+    private final int maximumRecords;
 
     record Completed(DurableTaskIdentity identity, DistributedBatch.Task task, int compromised) {
         Completed {
@@ -45,16 +47,32 @@ final class DurableTaskResults {
         }
     }
 
+    static final class CapacityReached extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        CapacityReached() {
+            super("Durable task storage is full.");
+        }
+    }
+
     @FunctionalInterface
     interface Simulation {
         int run() throws IOException;
     }
 
     DurableTaskResults(Path directory) throws IOException {
+        this(directory, DEFAULT_MAXIMUM_RECORDS);
+    }
+
+    DurableTaskResults(Path directory, int maximumRecords) throws IOException {
+        if (maximumRecords < 1 || maximumRecords > 1_000_000) {
+            throw new IllegalArgumentException("Use 1 to 1000000 durable result records.");
+        }
         if (directory == null || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Durable results require an existing worker-owned directory.");
         }
         this.directory = directory.toRealPath();
+        this.maximumRecords = maximumRecords;
     }
 
     Path path(DurableTaskIdentity identity) {
@@ -69,6 +87,10 @@ final class DurableTaskResults {
                 if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                     throw new FileAlreadyExistsException(target.toString());
                 }
+                removeAbandonedStaging();
+                if (atCapacity()) {
+                    throw new CapacityReached();
+                }
                 Path staging = Files.createTempFile(directory, ".result-", ".pending");
                 try {
                     try (var file = FileChannel.open(staging, StandardOpenOption.WRITE)) {
@@ -81,6 +103,24 @@ final class DurableTaskResults {
                     Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
                 } finally {
                     Files.deleteIfExists(staging);
+                }
+            }
+        }
+    }
+
+    private boolean atCapacity() throws IOException {
+        try (var entries = Files.list(directory)) {
+            return entries.filter(path -> path.getFileName().toString().endsWith(".result"))
+                    .limit(maximumRecords).count() >= maximumRecords;
+        }
+    }
+
+    private void removeAbandonedStaging() throws IOException {
+        try (var entries = Files.newDirectoryStream(directory, ".result-*.pending")) {
+            for (Path path : entries) {
+                if (path.getFileName().toString().matches("[.]result-[0-9]+[.]pending")
+                        && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.deleteIfExists(path);
                 }
             }
         }
@@ -117,6 +157,9 @@ final class DurableTaskResults {
                 throw new SlotConflict();
             }
             return new Resolution(existing.get().compromised(), true);
+        }
+        if (atCapacity()) {
+            throw new CapacityReached();
         }
         int compromised = simulation.run();
         save(new Completed(identity, task, compromised));

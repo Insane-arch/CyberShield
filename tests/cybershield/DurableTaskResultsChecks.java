@@ -11,8 +11,9 @@ public final class DurableTaskResultsChecks {
         var task = new DistributedBatch.Task(19, 12, 0);
         var identity = DurableTaskIdentity.forTask(new UUID(12, 19), 8, task);
         var complete = new DurableTaskResults.Completed(identity, task, 13);
-        var storage = new DurableTaskResults(directory);
-        var interruptedWrite = directory.resolve(".result-unpublished.pending");
+        var storage = new DurableTaskResults(directory, 2);
+        var interruptedWrite = directory.resolve(".result-519.pending");
+        var secondSlot = DurableTaskIdentity.forTask(identity.executionId(), 31, task);
         try {
             Files.write(interruptedWrite, new byte[] {1, 2, 3});
             if (storage.findSlot(identity).isPresent()) {
@@ -30,6 +31,16 @@ public final class DurableTaskResultsChecks {
                     || first.compromised() != second.compromised() || first.compromised() != restarted.compromised()) {
                 throw new AssertionError("Durable retry recomputed or altered a completed result.");
             }
+            storage.resolve(secondSlot, task, simulate);
+            try {
+                storage.resolve(DurableTaskIdentity.forTask(identity.executionId(), 32, task), task, simulate);
+                throw new AssertionError("Durable store exceeded its capacity.");
+            } catch (DurableTaskResults.CapacityReached expected) {
+                if (calls.get() != 2 || !storage.resolve(identity, task, simulate).reused()
+                        || Files.exists(interruptedWrite)) {
+                    throw new AssertionError("Capacity discarded valid records or stranded an old staging file.");
+                }
+            }
             byte[] contents = Files.readAllBytes(storage.path(identity));
             var competing = new DistributedBatch.Task(19, 11, 0);
             var conflictingId = DurableTaskIdentity.forTask(identity.executionId(), identity.slot(), competing);
@@ -37,7 +48,7 @@ public final class DurableTaskResultsChecks {
                 storage.resolve(conflictingId, competing, simulate);
                 throw new AssertionError("Conflicting durable slot was accepted.");
             } catch (DurableTaskResults.SlotConflict expected) {
-                if (calls.get() != 1 || !Arrays.equals(contents, Files.readAllBytes(storage.path(identity)))) {
+                if (calls.get() != 2 || !Arrays.equals(contents, Files.readAllBytes(storage.path(identity)))) {
                     throw new AssertionError("Durable conflict ran the simulation or replaced saved data.");
                 }
             }
@@ -60,6 +71,7 @@ public final class DurableTaskResultsChecks {
             rejects(() -> new DurableTaskResults.Completed(identity, task, 12));
         } finally {
             Files.deleteIfExists(storage.path(identity));
+            Files.deleteIfExists(storage.path(secondSlot));
             Files.deleteIfExists(directory.resolve(DurableTaskResults.LOCK_FILE));
             Files.deleteIfExists(interruptedWrite);
             Files.delete(directory);
