@@ -139,26 +139,46 @@ public final class ExperimentArchive {
         var second = new ExperimentEvidence(existingUnder(root, newer));
         var originalManifest = ExperimentManifest.parse(first.text(ARCHIVED_MANIFEST));
         var newManifest = ExperimentManifest.parse(second.text(ARCHIVED_MANIFEST));
-        if (!originalManifest.cases().equals(newManifest.cases())) {
+        var originalCases = originalManifest.cases();
+        var newCases = newManifest.cases();
+        if (originalCases.size() != newCases.size()) {
             throw new IOException("Archives contain different ordered cases.");
+        }
+        for (int index = 0; index < originalCases.size(); index++) {
+            if (!compatible(originalCases.get(index), newCases.get(index))) {
+                throw new IOException("Archives contain different ordered cases.");
+            }
         }
         requireCompletedJournal(first, originalManifest);
         requireCompletedJournal(second, newManifest);
         List<Comparison> comparisons = new ArrayList<>();
-        for (var entry : originalManifest.cases()) {
-            boolean graph = entry instanceof ExperimentManifest.Graph;
-            String field = graph ? "max_rank_propagation_ns" : "distributed_end_to_end_ns";
-            int trials = switch (entry) {
-                case ExperimentManifest.Graph value -> value.trials();
-                case ExperimentManifest.Socket value -> value.trials();
-            };
+        for (int index = 0; index < originalCases.size(); index++) {
+            var entry = originalCases.get(index);
+            var newEntry = newCases.get(index);
             String csv = csvName(entry);
-            comparisons.add(new Comparison(entry.name(), mean(first.lines(csv), field, trials, entry),
-                    mean(second.lines(csv), field, trials, entry)));
+            comparisons.add(new Comparison(entry.name(), mean(first.lines(csv), entry),
+                    mean(second.lines(csv), newEntry)));
         }
         first.verify(originalManifest);
         second.verify(newManifest);
         return List.copyOf(comparisons);
+    }
+
+    static boolean compatible(ExperimentManifest.Case original, ExperimentManifest.Case newer) {
+        if (!original.name().equals(newer.name())) {
+            return false;
+        }
+        if (original instanceof ExperimentManifest.Graph first && newer instanceof ExperimentManifest.Graph second) {
+            return first.computers() == second.computers() && first.steps() == second.steps()
+                    && first.scenario() == second.scenario() && first.warmups() == second.warmups()
+                    && first.trials() == second.trials();
+        }
+        if (original instanceof ExperimentManifest.Socket first && newer instanceof ExperimentManifest.Socket second) {
+            return first.computers() == second.computers() && first.steps() == second.steps()
+                    && first.tasks() == second.tasks() && first.warmups() == second.warmups()
+                    && first.trials() == second.trials();
+        }
+        return false;
     }
 
     private static void requireCompletedJournal(ExperimentEvidence archive, ExperimentManifest manifest)
@@ -181,8 +201,13 @@ public final class ExperimentArchive {
         }
     }
 
-    private static double mean(List<String> lines, String field, int expectedTrials, ExperimentManifest.Case entry)
-            throws IOException {
+    private static double mean(List<String> lines, ExperimentManifest.Case entry) throws IOException {
+        String field = entry instanceof ExperimentManifest.Graph
+                ? "max_rank_propagation_ns" : "distributed_end_to_end_ns";
+        int expectedTrials = switch (entry) {
+            case ExperimentManifest.Graph graph -> graph.trials();
+            case ExperimentManifest.Socket socket -> socket.trials();
+        };
         if (lines.isEmpty()) {
             throw new IOException("Archive CSV is missing its header.");
         }

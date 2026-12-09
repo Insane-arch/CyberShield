@@ -35,6 +35,17 @@ public final class ExperimentArchiveChecks {
         var socket = new ExperimentManifest.Socket("socket", 11, 5, 3, DistributedBatch.Scheduling.DYNAMIC,
                 List.of(workerPort), 3, WorkerProtocol.FRAMED_V1, 0, 1);
         var manifest = ExperimentManifest.capture("unknown", List.of(graph, socket));
+        check(ExperimentArchive.compatible(graph,
+                new ExperimentManifest.Graph("graph", 11, 5, 0, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2)),
+                "Equivalent graph workloads should compare across rank counts and exchange modes");
+        check(!ExperimentArchive.compatible(graph,
+                new ExperimentManifest.Graph("graph", 11, 5, 2, 5, MpjGraphResult.Exchange.NONBLOCKING, 0, 2)),
+                "Graph comparison must reject different defence scenarios");
+        check(ExperimentArchive.compatible(socket,
+                new ExperimentManifest.Socket("socket", 11, 5, 3, DistributedBatch.Scheduling.ROUND_ROBIN,
+                        List.of(12345, 12346), 1, WorkerProtocol.LEGACY, 0, 1)),
+                "Equivalent socket workloads should compare across execution strategies");
+        check(!ExperimentArchive.compatible(socket, graph), "Graph and socket timing intervals differ");
         Path input = archive.resolve("input.tsv");
         manifest.write(input);
         check(ExperimentManifest.read(input).equals(manifest), "Experiment manifest did not round trip");
