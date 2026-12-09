@@ -16,7 +16,10 @@ java -cp out cybershield.ExperimentArchive compare out/experiments/ORIGINAL-ID o
 
 Use the UUIDs printed by the run and replay commands. Replay copies the
 ordered cases into a new manifest and records the original UUID. Compare
-requires the same ordered cases and valid completed-case CSVs. It compares
+requires the same ordered case names, backend, workload, warmup count and
+trial count. Graph cases may vary rank count and exchange strategy. Socket
+cases may vary worker deployment, scheduling, batching and protocol. The
+comparator validates each CSV against its own manifest. It compares
 mean maximum-rank propagation for graph cases and mean distributed
 end-to-end duration for socket cases. A ratio above one means the newer
 run spent more time in the measured interval.
@@ -48,3 +51,23 @@ list. The service executes validated Java configurations directly.
 leaves its entry, and remaining cases proceed. An interrupted case
 leaves its entry and stops the run. Existing archives and measurements are
 preserved. Archive records contain project workload and runtime metadata.
+
+## Integrity checks
+
+Comparison requires one successful terminal journal record per case, with
+the matching case CSV and no duplicate or missing trial IDs. Graph rows
+carry a unique execution UUID, verified state totals and partition metadata.
+Socket rows carry the ordered workload, worker count, scheduling and batch
+size. New socket CSVs also record worker ports and the protocol.
+
+Successful executions with the V2 execution metadata schema publish
+`integrity.tsv` last. It records the manifest UUID and SHA-256 fingerprints
+of the archived manifest, execution metadata, arguments, journal and CSV
+files. Comparison checks the same bytes that it read to compute the result.
+The fingerprints detect changes relative to the published record. The
+archive assumes trusted custody of its directory and uses no signature.
+
+Original V1 archives remain readable without an integrity file. They still
+need matching metadata, complete trial rows and a successful journal. Their
+historical socket CSVs lack port and protocol columns. Keep historical
+archives and raw benchmark evidence in their original form.

@@ -140,6 +140,7 @@ public final class ExperimentArchiveChecks {
             check(variant.completed() == 2 && variant.failed() == 0, "Equivalent configuration experiment failed");
             check(ExperimentArchive.compare(project, project.relativize(original.directory()),
                     project.relativize(variant.directory())).size() == 2, "Equivalent executed configurations did not compare");
+            verifyHistoricalArchive(project, archive, original, replay);
             check(process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0, "Worker did not finish all runs");
 
             var failure = ExperimentArchive.run(project, relativeClasses, relativeArchive,
@@ -161,6 +162,38 @@ public final class ExperimentArchiveChecks {
             }
         }
         System.out.println("PASS: Versioned mixed experiments, ordered replay, preserved CSVs and failure journal");
+    }
+
+    private static void verifyHistoricalArchive(Path project, Path archive, ExperimentArchive.Run original,
+            ExperimentArchive.Run replay) throws IOException {
+        Path copy = Files.createDirectory(archive.resolve("historical-fixture"));
+        try (var artifacts = Files.list(replay.directory())) {
+            for (Path artifact : artifacts.toList()) {
+                if (!artifact.getFileName().toString().equals("integrity.tsv")) {
+                    Files.copy(artifact, copy.resolve(artifact.getFileName()));
+                }
+            }
+        }
+        Path left = project.relativize(original.directory());
+        Path right = project.relativize(copy);
+        try {
+            ExperimentArchive.compare(project, left, right);
+            throw new AssertionError("Current archive without an integrity record compared successfully");
+        } catch (IOException expected) {
+            check(expected.getMessage().contains("integrity.tsv"), "Wrong missing-integrity diagnostic");
+        }
+
+        Path execution = copy.resolve("execution.tsv");
+        Files.writeString(execution, Files.readString(execution).replace("CYBERSHIELD_EXECUTION_V2",
+                "CYBERSHIELD_EXECUTION_V1"));
+        Path socket = copy.resolve("case-socket.csv");
+        var oldRows = Files.readAllLines(socket).stream().map(line -> {
+            String[] fields = line.split(",", -1);
+            return String.join(",", Arrays.copyOf(fields, fields.length - 2));
+        }).toList();
+        Files.write(socket, oldRows);
+        check(ExperimentArchive.compare(project, left, right).size() == 2,
+                "Historical graph and TCP result schemas did not compare");
     }
 
     private static void assertRejectedCsv(Path project, ExperimentArchive.Run original, ExperimentArchive.Run replay,
