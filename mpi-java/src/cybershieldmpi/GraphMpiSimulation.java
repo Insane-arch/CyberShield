@@ -81,6 +81,8 @@ public final class GraphMpiSimulation {
         var exchange = new GraphSparseExchange(new GraphCommunicationPlan(partition), rank,
                 options.exchange() == Exchange.COMPACT);
         var reference = new GraphReference(topology, List.of(0), List.of(), List.of());
+        MPI.COMM_WORLD.Barrier();
+        long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
             switch (options.exchange()) {
                 case COLLECTIVE -> collect(local, global);
@@ -95,6 +97,13 @@ public final class GraphMpiSimulation {
                 verify(global, reference, step);
             }
         }
+        long[] elapsed = {System.nanoTime() - started};
+        long[] maximumElapsed = new long[1];
+        long[] localWords = {options.exchange() == Exchange.COLLECTIVE
+                ? (long) local.length * options.steps() : exchange.sentWords()};
+        long[] totalWords = new long[1];
+        MPI.COMM_WORLD.Reduce(elapsed, 0, maximumElapsed, 0, 1, MPI.LONG, MPI.MAX, 0);
+        MPI.COMM_WORLD.Reduce(localWords, 0, totalWords, 0, 1, MPI.LONG, MPI.SUM, 0);
         collect(local, global);
         if (!options.verifySteps()) {
             reference.run(options.steps(), false);
@@ -104,6 +113,8 @@ public final class GraphMpiSimulation {
             System.out.printf("ARBITRARY GRAPH PASS: vertices=%d steps=%d exchange=%s compromised=%d ranks=%d%n",
                     global.length, options.steps(), options.exchange(), GraphStateAggregation.compromisedCount(global),
                     ranks);
+            System.out.printf("ARBITRARY GRAPH METRICS: max_rank_loop_ns=%d logical_words=%d verify_steps=%b%n",
+                    maximumElapsed[0], totalWords[0], options.verifySteps());
         }
     }
 

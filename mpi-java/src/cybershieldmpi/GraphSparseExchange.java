@@ -16,6 +16,7 @@ final class GraphSparseExchange {
     private int[][] previousOutgoing;
     private int[][] previousIncoming;
     private int previousDeltaStep;
+    private long sentWords;
 
     GraphSparseExchange(GraphCommunicationPlan plan, int rank) {
         this(plan, rank, false);
@@ -40,6 +41,7 @@ final class GraphSparseExchange {
             pack(step, state, peer.sendVertices(), sending[index]);
             var status = MPI.COMM_WORLD.Sendrecv(sending[index], 0, sending[index].length, MPI.INT, peer.rank(), TAG,
                     receiving[index], 0, receiving[index].length, MPI.INT, peer.rank(), TAG);
+            sentWords += sending[index].length;
             if (status.Get_count(MPI.INT) != receiving[index].length) {
                 throw new IllegalStateException("Sparse boundary message length mismatch.");
             }
@@ -61,6 +63,7 @@ final class GraphSparseExchange {
         for (int index = 0; index < count; index++) {
             requests[count + index] = MPI.COMM_WORLD.Isend(sending[index], 0, sending[index].length,
                     MPI.INT, peers.get(index).rank(), TAG);
+            sentWords += sending[index].length;
         }
         var statuses = Request.Waitall(requests);
         java.lang.ref.Reference.reachabilityFence(sending);
@@ -107,6 +110,7 @@ final class GraphSparseExchange {
                 }
             }
             requests[count + index] = MPI.COMM_WORLD.Isend(packet, 0, words, MPI.INT, peer.rank(), TAG);
+            sentWords += words;
         }
         if (count != 0) {
             var statuses = Request.Waitall(requests);
@@ -134,6 +138,10 @@ final class GraphSparseExchange {
             }
         }
         previousDeltaStep = step;
+    }
+
+    long sentWords() {
+        return sentWords;
     }
 
     private int packetWords(int vertices) {

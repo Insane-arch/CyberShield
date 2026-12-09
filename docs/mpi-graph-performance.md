@@ -145,3 +145,16 @@ The local multicore build from `a072881` ran a 49-computer chain for 30 steps on
 | Non-blocking | 288.452 ms | 1,404.619 ms | 0.016692× | 89.361732 |
 
 The blocking launches had the lower propagation mean. Sequential reference time also varied between the groups, so the resulting speedup ratios use different measured baselines. Both modes took longer than the reference on this small workload. These six trials support a local comparison and leave runtime overlap, multi-machine scaling, and wire traffic unmeasured. [Blocking trials](results/mpi-matched-blocking-2026-12-09.csv) [Non-blocking trials](results/mpi-matched-nonblocking-2026-12-09.csv)
+### Arbitrary graph exchange on December 9, 2026
+
+The local MPJ multicore comparison used a 17 by 17 grid, four ranks, round-robin ownership, and 20 synchronous steps. Each strategy discarded one warmup and retained three fresh JVM runs. All runs verified the final state node by node against the sequential reference and reported 211 compromised vertices. Per-step diagnostics were disabled for measurement.
+
+| Strategy | Mean maximum rank loop time | Logical 32-bit words submitted |
+| --- | ---: | ---: |
+| Collective | 244.426 ms | 23,120 |
+| Blocking | 344.094 ms | 11,680 |
+| Nonblocking | 346.859 ms | 11,680 |
+| Compact | 354.755 ms | 640 |
+| Delta | 391.686 ms | 1,130 |
+
+Maximum rank loop time includes propagation and its exchange calls. It excludes process startup, final reconstruction, and final reference verification. Logical words include sparse message step headers and collective application contributions. This local run showed reduced logical payload and higher loop time for the sparse modes. The measurement provides no wire byte or runtime overlap estimate. [Raw trials](results/arbitrary-mpi-exchange-2026-12-09.csv)
