@@ -15,6 +15,7 @@ param(
         "GraphSimulation",
         "GraphMpiSimulation",
         "MpiRuntimeCapabilities",
+        "MpiMicrobenchmark",
         "BatchSpeedupBenchmark"
     )]
     [string]$Program = "RankDemo",
@@ -134,6 +135,10 @@ try {
                 ($ProgramArguments.Count -ne 1 -or $ProgramArguments[0] -cne "--non-blocking")) {
             throw "PointToPointDemo expects no arguments or --non-blocking."
         }
+    } elseif ($Program -eq "MpiMicrobenchmark") {
+        if ($ProgramArguments.Count -ne 4) {
+            throw "MpiMicrobenchmark requires operation, words, warmups and trials."
+        }
     } elseif ($ProgramArguments.Count -gt 0) {
         throw "$Program does not accept application arguments in this launcher."
     }
@@ -222,6 +227,9 @@ try {
         }
         MpiRuntimeCapabilities {
             "MPI CAPABILITIES PASS:*"
+        }
+        MpiMicrobenchmark {
+            "MPI MICROBENCH PASS:*"
         }
         GraphSimulation {
             if ($ProgramArguments -ccontains "--stop-after-checkpoint") {
