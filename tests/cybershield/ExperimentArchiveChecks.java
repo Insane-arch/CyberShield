@@ -7,8 +7,11 @@ import java.net.ServerSocket;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 public final class ExperimentArchiveChecks {
     private static void check(boolean condition, String message) {
@@ -28,7 +31,7 @@ public final class ExperimentArchiveChecks {
             workerPort = worker.getLocalPort();
             healthPort = health.getLocalPort();
         }
-        var graph = new ExperimentManifest.Graph("graph", 11, 5, 0, 3, MpjGraphResult.Exchange.BLOCKING, 0, 1);
+        var graph = new ExperimentManifest.Graph("graph", 11, 5, 0, 3, MpjGraphResult.Exchange.BLOCKING, 0, 2);
         var socket = new ExperimentManifest.Socket("socket", 11, 5, 3, DistributedBatch.Scheduling.DYNAMIC,
                 List.of(workerPort), 3, WorkerProtocol.FRAMED_V1, 0, 1);
         var manifest = ExperimentManifest.capture("unknown", List.of(graph, socket));
@@ -76,6 +79,14 @@ public final class ExperimentArchiveChecks {
             check(comparisons.stream().map(ExperimentArchive.Comparison::caseName).toList()
                     .equals(List.of("graph", "socket")) && comparisons.stream().allMatch(c -> c.ratio() > 0),
                     "Comparison lost case order or timing");
+            assertRejectedCsv(project, original, replay, "graph", "duplicate trial",
+                    rows -> setCell(rows, 2, "trial", "1"));
+            assertRejectedCsv(project, original, replay, "graph", "expected identities",
+                    rows -> setCell(rows, 2, "trial", "3"));
+            assertRejectedCsv(project, original, replay, "graph", "missing one or more required trials",
+                    List::removeLast);
+            assertRejectedCsv(project, original, replay, "graph", "duplicate execution_id",
+                    rows -> setCell(rows, 2, "execution_id", cell(rows, 1, "execution_id")));
             var commands = Files.readAllLines(replay.directory().resolve("commands.tsv"));
             check(commands.getFirst().startsWith("graph\tjava\t-cp\tout\t")
                     && commands.getLast().contains("\t127.0.0.1\t"), "Commands are not project-relative");
@@ -100,6 +111,40 @@ public final class ExperimentArchiveChecks {
             }
         }
         System.out.println("PASS: Versioned mixed experiments, ordered replay, preserved CSVs and failure journal");
+    }
+
+    private static void assertRejectedCsv(Path project, ExperimentArchive.Run original, ExperimentArchive.Run replay,
+            String caseName, String diagnostic, Consumer<List<String>> edit) throws IOException {
+        Path csv = replay.directory().resolve("case-" + caseName + ".csv");
+        byte[] saved = Files.readAllBytes(csv);
+        try {
+            List<String> altered = new ArrayList<>(Files.readAllLines(csv));
+            edit.accept(altered);
+            Files.write(csv, altered);
+            try {
+                ExperimentArchive.compare(project, project.relativize(original.directory()),
+                        project.relativize(replay.directory()));
+                throw new AssertionError("Accepted modified " + caseName + " experiment CSV");
+            } catch (IOException failure) {
+                check(failure.getMessage().contains(diagnostic), "Wrong comparison diagnostic: " + failure);
+            }
+        } finally {
+            Files.write(csv, saved);
+        }
+    }
+
+    private static int column(List<String> rows, String name) {
+        return Arrays.asList(rows.getFirst().split(",", -1)).indexOf(name);
+    }
+
+    private static String cell(List<String> rows, int row, String name) {
+        return rows.get(row).split(",", -1)[column(rows, name)];
+    }
+
+    private static void setCell(List<String> rows, int row, String name, String value) {
+        String[] fields = rows.get(row).split(",", -1);
+        fields[column(rows, name)] = value;
+        rows.set(row, String.join(",", fields));
     }
 
     private static void reject(String manifest) {

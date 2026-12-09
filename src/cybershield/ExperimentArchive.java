@@ -10,8 +10,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /** Runs and archives validated local benchmarks without interpreting shell commands. */
@@ -155,24 +158,33 @@ public final class ExperimentArchive {
             throw new IOException("Missing or oversized completed-case CSV: " + csv.getFileName());
         }
         var lines = Files.readAllLines(csv);
-        if (lines.size() != expectedTrials + 1) {
-            throw new IOException("Archive CSV trial count does not match the manifest.");
+        if (lines.isEmpty()) {
+            throw new IOException("Archive CSV is missing its header.");
         }
         var header = List.of(lines.getFirst().split(",", -1));
+        if (new HashSet<>(header).size() != header.size()) {
+            throw new IOException("Archive CSV has a duplicate column.");
+        }
         int index = header.indexOf(field);
-        if (index < 0) {
+        int trialIndex = header.indexOf("trial");
+        if (index < 0 || trialIndex < 0) {
             throw new IOException("Archive CSV schema does not match the benchmark.");
         }
+        var trialIds = new HashSet<Integer>();
+        var executions = new HashSet<UUID>();
         double sum = 0;
         for (String line : lines.subList(1, lines.size())) {
             var columns = line.split(",", -1);
             if (columns.length != header.size()) {
                 throw new IOException("Archive has an invalid or unverified measurement.");
             }
+            int trial = validateTrialId(columns[trialIndex], trialIds, expectedTrials);
             if (entry instanceof ExperimentManifest.Graph graph) {
                 validateGraphRow(header, columns, graph);
+                validateExecutionId(header, columns, executions);
             } else if (entry instanceof ExperimentManifest.Socket socket) {
                 validateSocketRow(header, columns, socket);
+                requireField(header, columns, "first_mode", trial % 2 == 1 ? "sequential" : "distributed");
             }
             try {
                 long nanos = Long.parseLong(columns[index]);
@@ -184,7 +196,45 @@ public final class ExperimentArchive {
                 throw new IOException("Invalid archived duration.", failure);
             }
         }
+        if (trialIds.size() != expectedTrials) {
+            throw new IOException("Archive CSV is missing one or more required trials.");
+        }
         return sum / expectedTrials;
+    }
+
+    private static int validateTrialId(String field, Set<Integer> seen, int expectedTrials) throws IOException {
+        int trial;
+        try {
+            trial = Integer.parseInt(field);
+        } catch (NumberFormatException failure) {
+            throw new IOException("Archive CSV trial is not a valid number.", failure);
+        }
+        if (trial < 1 || trial > expectedTrials || !field.equals(Integer.toString(trial))) {
+            throw new IOException("Archive CSV trial is outside the expected identities: " + field);
+        }
+        if (!seen.add(trial)) {
+            throw new IOException("Archive CSV has a duplicate trial: " + trial);
+        }
+        return trial;
+    }
+
+    private static void validateExecutionId(List<String> header, String[] row, Set<UUID> seen) throws IOException {
+        int position = header.indexOf("execution_id");
+        if (position < 0) {
+            throw new IOException("Archive CSV is missing execution_id.");
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(row[position]);
+            if (!id.toString().equals(row[position])) {
+                throw new IllegalArgumentException("Expected canonical UUID.");
+            }
+        } catch (IllegalArgumentException failure) {
+            throw new IOException("Archive CSV execution_id is invalid.", failure);
+        }
+        if (!seen.add(id)) {
+            throw new IOException("Archive CSV has a duplicate execution_id: " + id);
+        }
     }
 
     private static void validateGraphRow(List<String> header, String[] row, ExperimentManifest.Graph graph)
