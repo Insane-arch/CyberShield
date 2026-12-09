@@ -13,12 +13,28 @@ public final class GraphMpiEngine {
             throw new IllegalArgumentException("MPI graph step does not match the collective configuration.");
         }
         var local = new GraphPartitionState(config.partition(), rank, exchanged);
-        local.advance(exchanged);
+        int[] defended = exchanged.clone();
+        int[] isolated = config.isolated();
+        int[] protectedNodes = config.protectedNodes();
+        for (int vertex : isolated) defended[vertex] = 0;
+        boolean[] protectedSet = new boolean[defended.length];
+        for (int vertex : protectedNodes) protectedSet[vertex] = true;
         int[] vertices = local.vertices();
+        int[] before = local.snapshot();
+        local.advance(defended);
         int[] result = new int[config.topology().nodes().size()];
         int[] state = local.snapshot();
-        for (int index = 0; index < vertices.length; index++) result[vertices[index]] = state[index];
+        for (int index = 0; index < vertices.length; index++) {
+            int vertex = vertices[index];
+            result[vertex] = isolatedContains(isolated, vertex) || protectedSet[vertex]
+                    ? before[index] : state[index];
+        }
         return result;
+    }
+
+    private static boolean isolatedContains(int[] isolated, int vertex) {
+        for (int value : isolated) if (value == vertex) return true;
+        return false;
     }
 
     public static int changedCount(int[] before, int[] after) {

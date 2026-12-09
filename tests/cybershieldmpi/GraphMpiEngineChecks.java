@@ -39,6 +39,16 @@ public final class GraphMpiEngineChecks {
         } catch (IllegalArgumentException expectedFailure) {
             check(expectedFailure.getMessage().contains("count"), "Wrong rank gather diagnostic");
         }
+        var defendedConfig = new GraphExecutionConfig(topology, partition, seed, new int[] {6}, new int[] {1});
+        int[] defended = new int[13];
+        for (int rank = 0; rank < 5; rank++) {
+            int[] local = GraphMpiEngine.advance(defendedConfig, rank, seed);
+            for (int vertex : partition.vertices(rank)) defended[vertex] = local[vertex];
+        }
+        var defendedReference = new GraphReference(topology, List.of(0), List.of(6), List.of(1));
+        defendedReference.runStep();
+        check(java.util.Arrays.equals(defended, defendedReference.state()),
+                "Distributed graph defense semantics disagree with sequential reference");
         System.out.println("PASS: five-rank collective kernel matches the sequential ring reference each step");
     }
     private static void check(boolean condition, String message) {
