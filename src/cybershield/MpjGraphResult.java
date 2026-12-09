@@ -65,8 +65,9 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
             Objects.requireNonNull(operations, "operations");
             if (index < 0 || computers < 0 || neighbours < 0 || neighbours > 2 || propagationNanos < 0
                     || computationNanos < 0 || exchangeNanos < 0 || convergenceNanos < 0
-                    || computationNanos > propagationNanos || exchangeNanos > propagationNanos
-                    || convergenceNanos > propagationNanos || sentPayloads < 0 || payloadBytes < 0
+                    || computationNanos > propagationNanos || exchangeNanos > propagationNanos - computationNanos
+                    || convergenceNanos > propagationNanos - computationNanos - exchangeNanos
+                    || sentPayloads < 0 || payloadBytes < 0
                     || postingNanos < 0 || postingNanos > exchangeNanos || waitingNanos < 0
                     || waitingNanos > exchangeNanos - postingNanos) {
                 throw new IllegalArgumentException("Invalid graph rank measurement.");
@@ -157,8 +158,16 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
 
     public static MpjGraphResult parse(List<String> output) {
         String[] graph = null;
+        String rankVersion = null;
+        boolean verified = false;
         List<Rank> rankRows = new ArrayList<>();
         for (String line : output) {
+            if (VERIFIED.equals(line)) {
+                if (verified) {
+                    throw new IllegalArgumentException("Duplicate graph verification marker.");
+                }
+                verified = true;
+            }
             String[] fields = line.split(" ", -1);
             if (GRAPH.equals(fields[0]) || RESUMED_GRAPH.equals(fields[0])) {
                 int length = RESUMED_GRAPH.equals(fields[0]) ? 12 : 11;
@@ -169,9 +178,11 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
             } else if (RANK.equals(fields[0]) || TIMED_RANK.equals(fields[0]) || COUNTED_RANK.equals(fields[0])) {
                 boolean counted = COUNTED_RANK.equals(fields[0]);
                 boolean splitTimings = counted || TIMED_RANK.equals(fields[0]);
-                if (fields.length != (counted ? 18 : splitTimings ? 12 : 10) || rankRows.size() == 12) {
+                if (fields.length != (counted ? 18 : splitTimings ? 12 : 10) || rankRows.size() == 12
+                        || (rankVersion != null && !rankVersion.equals(fields[0]))) {
                     throw new IllegalArgumentException("Invalid graph rank rows.");
                 }
+                rankVersion = fields[0];
                 Optional<Operations> operations = counted
                         ? Optional.of(new Operations(integer(fields[12]), integer(fields[13]), integer(fields[14]),
                                 integer(fields[15]), integer(fields[16]), integer(fields[17])))
@@ -180,32 +191,46 @@ public record MpjGraphResult(int computers, int requestedSteps, int scenario, Ex
                         number(fields[4]), number(fields[5]), number(fields[6]), number(fields[7]),
                         number(fields[8]), number(fields[9]), splitTimings ? number(fields[10]) : 0,
                         splitTimings ? number(fields[11]) : 0, operations));
+            } else if (isGraphRecord(fields[0])) {
+                throw new IllegalArgumentException("Unsupported graph record version.");
             }
         }
-        if (graph == null || integer(graph[10]) != rankRows.size() || !output.contains(VERIFIED)
+        if (graph == null || integer(graph[10]) != rankRows.size() || !verified
                 || (!"0".equals(graph[5]) && !"1".equals(graph[5]))) {
             throw new IllegalArgumentException("Incomplete or unverified graph result.");
         }
         rankRows.sort(Comparator.comparingInt(Rank::index));
         int startingStep = RESUMED_GRAPH.equals(graph[0]) ? integer(graph[11]) : 0;
+        if (RESUMED_GRAPH.equals(graph[0]) && startingStep == 0) {
+            throw new IllegalArgumentException("Resumed graph results require a positive starting step.");
+        }
         return new MpjGraphResult(integer(graph[1]), integer(graph[2]), integer(graph[3]), Exchange.valueOf(graph[4]),
                 "1".equals(graph[5]), integer(graph[6]), integer(graph[7]), number(graph[8]), number(graph[9]),
                 rankRows, startingStep);
     }
 
     static boolean requiredOutput(String line) {
-        return line.startsWith(GRAPH + " ") || line.startsWith(RESUMED_GRAPH + " ") || line.startsWith(RANK + " ")
-                || line.startsWith(TIMED_RANK + " ") || line.startsWith(COUNTED_RANK + " ")
-                || line.equals(VERIFIED) || line.startsWith(STEP_VERIFICATION_PREFIX)
+        return isGraphRecord(line) || line.equals(VERIFIED) || line.startsWith(STEP_VERIFICATION_PREFIX)
                 || line.startsWith(CHECKPOINT_RESTORED_PREFIX) || line.startsWith(CHECKPOINT_STOPPED_PREFIX)
                 || MpjRankEvent.isEvent(line);
     }
 
+    private static boolean isGraphRecord(String line) {
+        return line.startsWith("CS_GRAPH_V") || line.startsWith("CS_GRAPH_RANK_V");
+    }
+
     private static int integer(String field) {
-        return Integer.parseInt(field);
+        return Integer.parseInt(unsigned(field));
     }
 
     private static long number(String field) {
-        return Long.parseLong(field);
+        return Long.parseLong(unsigned(field));
+    }
+
+    private static String unsigned(String field) {
+        if (!field.matches("0|[1-9][0-9]{0,18}")) {
+            throw new IllegalArgumentException("Noncanonical number in graph record.");
+        }
+        return field;
     }
 }

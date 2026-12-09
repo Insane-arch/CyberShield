@@ -40,6 +40,7 @@ public final class MpjGraphExecutionChecks {
         List<String> protocolLines = new ArrayList<>(List.of(result.protocolLine(), MpjGraphResult.VERIFIED));
         result.ranks().forEach(rank -> protocolLines.add(rank.protocolLine()));
         check(MpjGraphResult.parse(protocolLines).equals(result), "Graph contract did not round trip");
+        verifyProtocolVersions(protocolLines);
         protocolLines.set(protocolLines.size() - 1, result.ranks().getFirst().protocolLine());
         try {
             MpjGraphResult.parse(protocolLines);
@@ -66,6 +67,39 @@ public final class MpjGraphExecutionChecks {
                 && compact.outputStats().droppedLines() > 0 && compact.output().stream().allMatch(MpjGraphResult::requiredOutput),
                 "Low retention evicted a required graph result");
         System.out.println("PASS: Verified MPJ graph adapter, per-rank contract, idle ranks and deadline");
+    }
+
+    private static void verifyProtocolVersions(List<String> lines) {
+        var output = new ArrayList<>(lines);
+        output.add(MpjGraphResult.VERIFIED);
+        check(rejectsInvalidArgument(() -> MpjGraphResult.parse(output)), "Duplicate verification marker accepted");
+        output.set(output.size() - 1, "CS_GRAPH_RANK_V4");
+        check(MpjGraphResult.requiredOutput(output.getLast()) && rejectsInvalidArgument(() -> MpjGraphResult.parse(output)),
+                "Unsupported rank version could be hidden among the diagnostics");
+        output.removeLast();
+        output.set(0, lines.getFirst().replaceFirst(" 3 ", " +3 "));
+        check(rejectsInvalidArgument(() -> MpjGraphResult.parse(output)), "Noncanonical graph number accepted");
+        output.set(0, lines.getFirst());
+        String[] firstRank = output.get(2).split(" ");
+        firstRank[5] = firstRank[4];
+        firstRank[6] = "1";
+        output.set(2, String.join(" ", firstRank));
+        check(rejectsInvalidArgument(() -> MpjGraphResult.parse(output)), "Overlapping exclusive timing accepted");
+        output.set(2, olderRankLine(lines.get(2), 2));
+        check(rejectsInvalidArgument(() -> MpjGraphResult.parse(output)), "Mixed rank schema versions accepted");
+        for (int version : new int[] {1, 2}) {
+            for (int index = 2; index < lines.size(); index++) {
+                output.set(index, olderRankLine(lines.get(index), version));
+            }
+            check(MpjGraphResult.parse(output).ranks().stream().allMatch(rank -> rank.operations().isEmpty()),
+                    "Historical rank row failed validation");
+        }
+    }
+
+    private static String olderRankLine(String line, int version) {
+        String[] fields = java.util.Arrays.copyOf(line.split(" "), version == 1 ? 10 : 12);
+        fields[0] = "CS_GRAPH_RANK_V" + version;
+        return String.join(" ", fields);
     }
 
     private static void verifyRankEventValidation(MpjBatchExecution.Environment environment) throws Exception {
