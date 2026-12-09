@@ -10,7 +10,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Local MPJ process lifecycle shared by the batch and graph adapters. */
@@ -49,9 +48,8 @@ final class MpjProcess {
             Consumer<String> onOutput) throws IOException, InterruptedException {
         long started = System.nanoTime();
         Process process = builder.start();
-        var observerFailure = new AtomicReference<Throwable>();
-        var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits,
-                line -> notifyObserver(onOutput, observerFailure, line)));
+        var observer = new MpjOutputObserver(onOutput);
+        var output = new FutureTask<>(() -> MpjOutput.collect(process.getInputStream(), limits, observer));
         var reader = new Thread(output, "CyberShield-MPJ-output");
         reader.setDaemon(true);
         try {
@@ -61,37 +59,30 @@ final class MpjProcess {
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
             var captured = output.get(remaining(timeout, started), TimeUnit.NANOSECONDS);
+            observer.finish(remaining(timeout, started));
+            Throwable observerFailure = observer.failure();
             if (process.exitValue() != 0) {
                 var failure = new IOException("MPJ launcher exited with code " + process.exitValue() + ".");
-                if (observerFailure.get() != null) {
-                    failure.addSuppressed(observerFailure.get());
+                if (observerFailure != null) {
+                    failure.addSuppressed(observerFailure);
                 }
                 throw failure;
             }
-            if (observerFailure.get() != null) {
-                throw new IOException("MPJ output observer failed.", observerFailure.get());
+            if (observerFailure != null) {
+                throw new IOException("MPJ output observer failed.", observerFailure);
             }
-            return new Run(elapsed, captured.lines(), captured.stats());
+            return new Run(elapsed, captured.lines(), observer.stats(captured.stats()));
         } catch (TimeoutException failure) {
             throw new IOException("Timed out reading MPJ output.", failure);
         } catch (ExecutionException failure) {
             throw new IOException("Could not read MPJ output.", failure.getCause());
         } finally {
+            observer.close();
             if (process.isAlive()) {
                 process.descendants().forEach(ProcessHandle::destroyForcibly);
                 process.destroyForcibly();
             }
             output.cancel(true);
-        }
-    }
-
-    private static void notifyObserver(Consumer<String> observer, AtomicReference<Throwable> failure, String line) {
-        if (failure.get() == null) {
-            try {
-                observer.accept(line);
-            } catch (RuntimeException | Error rejected) {
-                failure.set(rejected);
-            }
         }
     }
 

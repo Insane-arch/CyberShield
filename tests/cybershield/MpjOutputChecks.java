@@ -29,7 +29,27 @@ public final class MpjOutputChecks {
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
         verifySubprocess();
         verifyObserverFailure();
+        verifySlowObserver();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifySlowObserver() throws Exception {
+        var interrupted = new java.util.concurrent.CountDownLatch(1);
+        var calls = new AtomicInteger();
+        var run = MpjProcess.execute(fixtureProcess(), Duration.ofSeconds(3), "slow-observer",
+                new MpjOutputLimits(0, 0, 256), line -> {
+                    calls.incrementAndGet();
+                    try {
+                        Thread.sleep(10_000);
+                    } catch (InterruptedException expected) {
+                        interrupted.countDown();
+                        Thread.currentThread().interrupt();
+                    }
+                });
+        check(MpjGraphResult.parse(run.output()).compromised() == 1 && run.outputStats().observerStalled()
+                && run.outputStats().observerDroppedLines() > 0 && calls.get() == 1,
+                "The slow observer blocked verification or did not report backpressure");
+        check(interrupted.await(1, java.util.concurrent.TimeUnit.SECONDS), "Slow observer was left waiting");
     }
 
     private static void verifyObserverFailure() throws Exception {
@@ -59,7 +79,8 @@ public final class MpjOutputChecks {
         for (int index = 0; index < 2047; index++) {
             expectedBytes += noise(index).length();
         }
-        check(run.outputStats().equals(new MpjOutputStats(2048, expectedBytes, 1)),
+        check(run.outputStats().droppedLines() == 2048 && run.outputStats().droppedBytes() == expectedBytes
+                && run.outputStats().truncatedLines() == 1,
                 "Subprocess output dropped unexpected lines or bytes");
     }
 
