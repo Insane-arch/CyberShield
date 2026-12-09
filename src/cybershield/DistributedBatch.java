@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** Runs independent chain simulations through explicitly configured workers. */
@@ -338,7 +339,13 @@ public final class DistributedBatch {
                     }
                     Socket socket = new Socket();
                     Active request = new Active(selected, worker, socket);
+                    BiConsumer<Integer, WorkerExchange.WriteStage> requestObserver;
                     if (diagnostics != null) {
+                        var plannedAttempts = selected.stream().map(task -> attempts[task] + 1).toList();
+                        requestObserver = (id, stage) -> diagnostics.record(
+                                stage == WorkerExchange.WriteStage.STARTED ? BatchDiagnostics.Type.TASK_WRITE_STARTED
+                                        : BatchDiagnostics.Type.TASK_DISPATCHED,
+                                worker + 1, selected.get(id - 1) + 1, plannedAttempts.get(id - 1), null, null, 0);
                         diagnostics.record(BatchDiagnostics.Type.SESSION_SELECTED, worker + 1, selected.getFirst() + 1,
                                 0, null, null, 0);
                         for (int task : selected) {
@@ -349,9 +356,11 @@ public final class DistributedBatch {
                                         worker + 1, task + 1, attempts[task] + 1, null, null, 0);
                             }
                         }
+                    } else {
+                        requestObserver = null;
                     }
                     Future<SessionOutcome> future = completions.submit(() -> exchange(socket,
-                            workers.get(worker), workload, request.tasks(), options));
+                            workers.get(worker), workload, request.tasks(), options, requestObserver));
                     active.put(future, request);
                 }
                 if (active.isEmpty()) {
@@ -443,7 +452,7 @@ public final class DistributedBatch {
     }
 
     private static SessionOutcome exchange(Socket socket, InetSocketAddress endpoint, List<Task> workload,
-            List<Integer> selected, Options options) {
+            List<Integer> selected, Options options, BiConsumer<Integer, WorkerExchange.WriteStage> requestObserver) {
         List<Outcome> outcomes = new ArrayList<>(selected.size());
         long sessionStarted = System.nanoTime();
         long started = sessionStarted;
@@ -454,7 +463,7 @@ public final class DistributedBatch {
             for (int index = 0; index < selected.size(); index++) {
                 Task task = workload.get(selected.get(index));
                 try {
-                    WorkerExchange.TimedResponse response = session.execute(index + 1, task);
+                    WorkerExchange.TimedResponse response = session.execute(index + 1, task, requestObserver);
                     int count = response.count();
                     if (count != task.expectedTotal()) {
                         outcomes.add(new Outcome(Status.INVALID_RESPONSE, null,

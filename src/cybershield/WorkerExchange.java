@@ -9,8 +9,11 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.util.function.BiConsumer;
 
 final class WorkerExchange {
+    enum WriteStage { STARTED, FLUSHED }
+
     private WorkerExchange() {
     }
 
@@ -103,6 +106,14 @@ final class WorkerExchange {
     record Session(InetSocketAddress endpoint, int readTimeoutMs, long connectNanos, int taskCount,
             WorkerProtocol protocol, DataInputStream input, DataOutputStream output) {
         TimedResponse execute(int id, DistributedBatch.Task task) throws IOException {
+            return execute(id, task, null);
+        }
+
+        TimedResponse execute(int id, DistributedBatch.Task task, BiConsumer<Integer, WriteStage> observer)
+                throws IOException {
+            if (observer != null) {
+                observer.accept(id, WriteStage.STARTED);
+            }
             long writing = System.nanoTime();
             if (id == 1 && protocol == WorkerProtocol.LEGACY) {
                 output.writeInt(taskCount);
@@ -111,6 +122,9 @@ final class WorkerExchange {
             output.flush();
 
             long reading = System.nanoTime();
+            if (observer != null) {
+                observer.accept(id, WriteStage.FLUSHED);
+            }
             try {
                 int count = protocol.readResult(input, id, task.computers()).compromisedCount();
                 var timing = new DistributedBatch.ExchangeTiming(id == 1 ? connectNanos : 0, reading - writing,
