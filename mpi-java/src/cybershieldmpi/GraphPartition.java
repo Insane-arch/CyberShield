@@ -76,6 +76,24 @@ public final class GraphPartition {
         return new GraphPartition(topology, ranks, owners);
     }
 
+    public static GraphPartition degreeAware(GraphTopology topology, int ranks) {
+        validate(topology, ranks);
+        int[] vertices = java.util.stream.IntStream.range(0, topology.nodes().size()).boxed()
+                .sorted(java.util.Comparator.<Integer>comparingInt(topology::degree).reversed()
+                        .thenComparingInt(Integer::intValue)).mapToInt(Integer::intValue).toArray();
+        int[] loads = new int[ranks];
+        int[] owners = new int[vertices.length];
+        for (int vertex : vertices) {
+            int target = 0;
+            for (int rank = 1; rank < ranks; rank++) {
+                if (loads[rank] < loads[target]) target = rank;
+            }
+            owners[vertex] = target;
+            loads[target] += Math.max(1, topology.degree(vertex));
+        }
+        return new GraphPartition(topology, ranks, owners);
+    }
+
     private static void validate(GraphTopology topology, int ranks) {
         if (topology == null || topology.nodes().isEmpty() || ranks < 1 || ranks > 1024) {
             throw new IllegalArgumentException("Partitioning requires a nonempty topology and 1 to 1024 ranks.");

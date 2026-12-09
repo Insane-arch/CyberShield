@@ -24,6 +24,11 @@ public final class GraphPartitionChecks {
         var disconnected = GraphPartition.breadthFirst(GraphTopology.random(12, 0, 1), 3);
         check(Arrays.stream(disconnected.owners()).allMatch(owner -> owner >= 0 && owner < 3),
                 "Breadth-first partition omitted isolated components");
+        var degreeAware = GraphPartition.degreeAware(GraphTopology.star(20), 4);
+        check(degreeAware.ownerOf(0) == 0
+                && Arrays.stream(degreeAware.owners()).distinct().count() == 4
+                && Arrays.equals(degreeAware.owners(), GraphPartition.degreeAware(GraphTopology.star(20), 4).owners()),
+                "Degree-aware strategy did not place the hub first or balance reproducibly");
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");
