@@ -8,6 +8,7 @@ import mpi.Request;
 final class BoundaryExchange {
     private static final int BOUNDARY_TAG = 710;
     private final Exchange strategy;
+    private final boolean waitBeforeCompute;
     private final List<ChainPartition.Boundary> edges;
     private final int[] publication = new int[3];
     private final int[] gathered;
@@ -20,7 +21,12 @@ final class BoundaryExchange {
     private long waitingNanos;
 
     BoundaryExchange(Exchange strategy, ChainPartition.Partition partition, int ranks) {
+        this(strategy, partition, ranks, false);
+    }
+
+    BoundaryExchange(Exchange strategy, ChainPartition.Partition partition, int ranks, boolean waitBeforeCompute) {
         this.strategy = strategy;
+        this.waitBeforeCompute = waitBeforeCompute;
         edges = partition.boundaries();
         gathered = strategy == Exchange.COLLECTIVE ? new int[ranks * 3] : new int[0];
         sending = new int[edges.size()][2];
@@ -72,13 +78,18 @@ final class BoundaryExchange {
                     postingNanos += elapsed;
                     exchangeNanos += elapsed;
                 }
-                prepareInterior(state);
+                if (!waitBeforeCompute) {
+                    prepareInterior(state);
+                }
                 if (requests.length > 0) {
                     started = System.nanoTime();
                     Request.Waitall(requests);
                     long elapsed = System.nanoTime() - started;
                     waitingNanos += elapsed;
                     exchangeNanos += elapsed;
+                }
+                if (waitBeforeCompute) {
+                    prepareInterior(state);
                 }
             }
         }

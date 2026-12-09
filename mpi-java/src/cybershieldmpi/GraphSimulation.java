@@ -86,7 +86,7 @@ public final class GraphSimulation {
         try {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
-            int[] settings = new int[11];
+            int[] settings = new int[12];
             Path checkpoint = null;
             Path resume = null;
             if (rank == 0) {
@@ -143,7 +143,8 @@ public final class GraphSimulation {
                 throw new IllegalArgumentException("Unknown or duplicate graph option: " + option);
             }
             switch (option) {
-                case "--converge", "--verify-steps", "--stop-after-checkpoint", "--rank-events" -> { }
+                case "--converge", "--verify-steps", "--stop-after-checkpoint", "--rank-events",
+                        "--wait-before-compute" -> { }
                 case "--resume" -> {
                     if (index + 1 >= args.length) {
                         throw new IllegalArgumentException("Supply the directory containing the graph checkpoint.");
@@ -166,12 +167,17 @@ public final class GraphSimulation {
             }
         }
         boolean stop = flags.contains("--stop-after-checkpoint");
+        boolean waitBeforeCompute = flags.contains("--wait-before-compute");
+        if (waitBeforeCompute && strategy != Exchange.NONBLOCKING) {
+            throw new IllegalArgumentException("--wait-before-compute requires nonblocking exchange.");
+        }
         if (stop && checkpoint == null) {
             throw new IllegalArgumentException("--stop-after-checkpoint requires --checkpoint.");
         }
         return new Launch(new int[] {1, computers, steps, scenario, strategy.ordinal(),
                 flags.contains("--converge") ? 1 : 0, flags.contains("--verify-steps") ? 1 : 0,
-                interval, stop ? 1 : 0, resume == null ? 0 : 1, flags.contains("--rank-events") ? 1 : 0}, checkpoint, resume);
+                interval, stop ? 1 : 0, resume == null ? 0 : 1, flags.contains("--rank-events") ? 1 : 0,
+                waitBeforeCompute ? 1 : 0}, checkpoint, resume);
     }
 
     private static boolean run(int rank, int ranks, int[] settings, Path checkpoint, Path resume, SnapshotHook hook,
@@ -189,7 +195,7 @@ public final class GraphSimulation {
         var graph = new ChainPartition(computers, ranks);
         var partition = graph.partition(rank);
         var state = new PartitionState(partition, computers, scenario);
-        var exchange = new BoundaryExchange(strategy, partition, ranks);
+        var exchange = new BoundaryExchange(strategy, partition, ranks, settings[11] == 1);
         var collection = new GraphStateCollection(graph, computers, ranks);
         int[] changedHere = new int[1];
         int[] changedAnywhere = new int[1];
@@ -274,6 +280,9 @@ public final class GraphSimulation {
                     ranks, computers, steps, scenario);
             System.out.println("Partition sizes: " + Arrays.toString(collection.partitionSizes()));
             System.out.println("Boundary exchange: " + strategy.name().toLowerCase(Locale.ROOT));
+            if (strategy == Exchange.NONBLOCKING) {
+                System.out.println("Non-blocking interior order: " + (settings[11] == 1 ? "after-wait" : "before-wait"));
+            }
             System.out.println("Simulated steps: " + simulatedSteps);
             if (verifySteps) {
                 System.out.println(MpjGraphResult.STEP_VERIFICATION_PREFIX + (result.executedSteps() + 1));

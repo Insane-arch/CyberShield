@@ -98,3 +98,24 @@ ms. The propagation interval includes snapshots, MPI collection and
 verification when enabled. The command duration also includes launching
 the JVM and capturing output. The 126.136 ms propagation difference is
 specific to this run and workload. [Raw measurements](results/mpi-step-verification-2026-12-09.csv)
+
+### Non-blocking interior ordering control
+
+The default non-blocking strategy computes the interior between posting
+requests and waiting for their completion. The experimental
+`--wait-before-compute` flag reverses that order on each rank while
+keeping the same requests, payload and state updates.
+
+```powershell
+& ./scripts/run-mpj.ps1 -Program GraphSimulation -Ranks 4 -ProgramArguments @(401,30,0,'nonblocking','--wait-before-compute')
+```
+
+All eight measured runs verified 31 compromised computers after 30
+steps. The four-rank cases alternated order after one warmup pair.
+Mean maximum-rank propagation was 329.029 ms with interior computation
+before the wait and 294.749 ms with computation after the wait. Mean
+maximum per-rank wait time was 226.122 ms and 200.292 ms respectively.
+These intervals include MPJ calls and synchronization. The local
+runtime exposes no independent transport progress measurement, so the
+experiment establishes a timing comparison for these orderings.
+[Raw trials](results/mpi-interior-order-2026-12-09.csv)
