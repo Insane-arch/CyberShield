@@ -153,10 +153,17 @@ public final class MpjGraphExecutionChecks {
             throws IOException {
         check(GraphBenchmark.amdahlSpeedup(4, 0) == 4 && GraphBenchmark.amdahlSpeedup(4, 1) == 1
                 && Math.abs(GraphBenchmark.amdahlSpeedup(4, 0.25) - 16.0 / 7) < 1e-12, "Incorrect Amdahl ratio");
+        check(rejectsInvalidArgument(() -> GraphBenchmark.amdahlSpeedup(0, 0.25))
+                && rejectsInvalidArgument(() -> GraphBenchmark.amdahlSpeedup(4, Double.POSITIVE_INFINITY))
+                && rejectsInvalidArgument(() -> GraphBenchmark.amdahlSpeedup(4, -0.01))
+                && rejectsInvalidArgument(() -> GraphBenchmark.amdahlSpeedup(4, 1.01)), "Amdahl accepted invalid inputs");
         check(GraphBenchmark.karpFlatt(1, 1).isEmpty() && GraphBenchmark.karpFlatt(4, 0).isEmpty()
                 && GraphBenchmark.karpFlatt(4, Double.NaN).isEmpty()
                 && Math.abs(GraphBenchmark.karpFlatt(4, 2).orElseThrow() - 1.0 / 3) < 1e-12,
                 "Incorrect Karp-Flatt ratio or zero/one boundary");
+        check(GraphBenchmark.karpFlatt(4, 0.5).orElseThrow() > 1
+                && GraphBenchmark.karpFlatt(4, 8).orElseThrow() < 0
+                && GraphBenchmark.karpFlatt(4, Double.MIN_VALUE).isEmpty(), "Karp-Flatt clamped or overflowed");
         var benchmark = new GraphBenchmark.Report(new GraphBenchmark.Configuration(config, 0, 1), List.of(run));
         check(rejectsInvalidArgument(() -> new GraphBenchmark.Report(new GraphBenchmark.Configuration(config, 0, 2), List.of(run, run))), "Benchmark accepted duplicate execution IDs");
         var mismatched = new MpjGraphExecution.Configuration(config.environment(), config.ranks(), config.computers(),

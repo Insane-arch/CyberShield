@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 
 /** Measures equivalent, reference-verified graph runs using the local MPJ adapter. */
 public final class GraphBenchmark {
+    private static final String AMDAHL_FRACTION = "cybershield.amdahlSerialFraction";
     public record Configuration(MpjGraphExecution.Configuration execution, int warmups, int trials) {
         public Configuration {
             Objects.requireNonNull(execution, "execution");
@@ -161,10 +162,13 @@ public final class GraphBenchmark {
         if (args.length != 9) {
             System.err.println("Usage: java -cp out cybershield.GraphBenchmark classes csv ranks computers steps "
                     + "scenario {COLLECTIVE|BLOCKING|NONBLOCKING} warmups trials");
+            System.err.println("Optional JVM property: -D" + AMDAHL_FRACTION + "=<fraction in [0,1]>");
             System.exit(2);
             return;
         }
         try {
+            double serialFraction = Double.parseDouble(System.getProperty(AMDAHL_FRACTION, "0.10"));
+            double amdahl = amdahlSpeedup(Integer.parseInt(args[2]), serialFraction);
             var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
             var execution = new MpjGraphExecution.Configuration(environment, Integer.parseInt(args[2]),
                     Integer.parseInt(args[3]), Integer.parseInt(args[4]), Integer.parseInt(args[5]),
@@ -178,6 +182,8 @@ public final class GraphBenchmark {
             System.out.printf(Locale.ROOT, "Speedup %.6fx, efficiency %.6f, Karp-Flatt %s%n",
                     summary.speedup(), summary.efficiency(),
                     summary.karpFlatt().isPresent() ? Double.toString(summary.karpFlatt().getAsDouble()) : "unavailable");
+            System.out.printf(Locale.ROOT, "Amdahl modeled speedup %.6fx (assumed serial fraction %.6f)%n",
+                    amdahl, serialFraction);
             System.out.println("Verified graph measurements saved to " + csv);
         } catch (IOException | IllegalArgumentException failure) {
             System.err.println("Graph benchmark failed: " + failure.getMessage());
