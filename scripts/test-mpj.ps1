@@ -148,3 +148,15 @@ Assert-MpjRun -Name "Verify graph at the maximum step limit" `
     -LauncherArguments "-Program GraphSimulation -Ranks 1 -ProgramArguments @(3,1000,0,'nonblocking','--verify-steps')" `
     -ShouldSucceed $true -ExpectedOutput @("Simulated steps: 1000", "Verified graph snapshots: 1001",
         "Compromised computers: 3", "GRAPH PASS")
+
+foreach ($mode in @("COLLECTIVE", "BLOCKING", "NONBLOCKING", "COMPACT", "DELTA")) {
+    Assert-MpjRun -Name "Arbitrary graph equivalence with $mode" `
+        -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('grid','6x7','4','$mode','--verify-steps')" `
+        -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH PASS: vertices=42 steps=4 exchange=$mode compromised=15 ranks=5")
+}
+Assert-MpjRun -Name "Delta graph with idle ranks" `
+    -LauncherArguments "-Program GraphMpiSimulation -Ranks 5 -ProgramArguments @('ring','3','2','DELTA','--verify-steps')" `
+    -ShouldSucceed $true -ExpectedOutput @("ARBITRARY GRAPH PASS: vertices=3 steps=2 exchange=DELTA compromised=3 ranks=5")
+Assert-MpjRun -Name "Reject unknown arbitrary graph exchange" `
+    -LauncherArguments "-Program GraphMpiSimulation -Ranks 3 -ProgramArguments @('ring','7','2','UNKNOWN')" `
+    -ShouldSucceed $false -ExpectedOutput @("GraphMpiSimulation did not report verified completion")
