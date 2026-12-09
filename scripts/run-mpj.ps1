@@ -123,8 +123,8 @@ try {
             $ProgramArguments += $batchOptions
         }
     } elseif ($Program -in @("GraphSimulation", "GraphMpiSimulation")) {
-        if ($Program -eq "GraphMpiSimulation" -and $ProgramArguments.Count -notin @(4, 5)) {
-            throw "GraphMpiSimulation requires topology, dimensions, steps, exchange and optional --verify-steps."
+        if ($Program -eq "GraphMpiSimulation" -and $ProgramArguments.Count -notin @(4, 5, 6)) {
+            throw "GraphMpiSimulation requires topology, dimensions, steps, exchange and optional --verify-steps and --profile."
         }
         if ($ProgramArguments.Count -in @(1, 2)) {
             throw "Use computers steps scenario [exchange] [--converge] [--verify-steps] [--checkpoint directory interval] [--stop-after-checkpoint] [--resume directory]."

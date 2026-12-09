@@ -10,10 +10,14 @@ import mpi.MPIException;
 public final class GraphMpiSimulation {
     public enum Exchange { COLLECTIVE, BLOCKING, NONBLOCKING, COMPACT, DELTA }
 
-    private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps) {
+    private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 5 || (args.length == 5 && !args[4].equals("--verify-steps"))) {
-                throw new IllegalArgumentException("Use topology dimensions steps exchange [--verify-steps].");
+            if (args.length < 4 || args.length > 6) {
+                throw new IllegalArgumentException("Use topology dimensions steps exchange [--verify-steps] [--profile].");
+            }
+            var flags = java.util.Set.of(Arrays.copyOfRange(args, 4, args.length));
+            if (!java.util.Set.of("--verify-steps", "--profile").containsAll(flags)) {
+                throw new IllegalArgumentException("Unknown arbitrary graph option.");
             }
             String[] dimensions = args[1].split("x", -1);
             int size = Integer.parseInt(dimensions[0]);
@@ -52,7 +56,8 @@ public final class GraphMpiSimulation {
             if (topology.nodes().size() > 1000) {
                 throw new IllegalArgumentException("Topology exceeds 1000 vertices.");
             }
-            return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)), args.length == 5);
+            return new Options(topology, steps, Exchange.valueOf(args[3].toUpperCase(Locale.ROOT)),
+                    flags.contains("--verify-steps"), flags.contains("--profile"));
         }
     }
 
@@ -115,6 +120,9 @@ public final class GraphMpiSimulation {
                     ranks);
             System.out.printf("ARBITRARY GRAPH METRICS: max_rank_loop_ns=%d logical_words=%d verify_steps=%b%n",
                     maximumElapsed[0], totalWords[0], options.verifySteps());
+            if (options.profile()) {
+                System.out.println(GraphCommunicationMeasurements.localMulticore(totalWords[0]).report());
+            }
         }
     }
 
