@@ -16,9 +16,9 @@ Select one execution by its UUID and use `byWorker` to filter that
 snapshot. The CSV records typed outcomes and excludes endpoint addresses,
 arbitrary error text and environment details.
 
-Task dispatch means selection for a worker session. Multiple tasks
-can be selected before sending any request, so a failed connection can
-leave some selected tasks unsent. Retry and reassignment events describe
+Task selection records a scheduler decision. Multiple tasks can be selected
+before sending any request, so a failed connection can leave some selected
+tasks unsent. Retry and reassignment events describe
 scheduler decisions. Inspect the report's attempt and connection records
 for attempted requests and possibly executed tasks. Session completion
 means the scheduler has received the session outcome. Terminal

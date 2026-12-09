@@ -342,11 +342,12 @@ public final class DistributedBatch {
                         diagnostics.record(BatchDiagnostics.Type.SESSION_SELECTED, worker + 1, selected.getFirst() + 1,
                                 0, null, null, 0);
                         for (int task : selected) {
-                            boolean reassigned = lastFailures[task] != null
-                                    && !workers.get(worker).equals(lastFailures[task].endpoint());
-                            diagnostics.record(reassigned ? BatchDiagnostics.Type.TASK_REASSIGNED
-                                            : BatchDiagnostics.Type.TASK_DISPATCHED,
+                            diagnostics.record(BatchDiagnostics.Type.TASK_SELECTED,
                                     worker + 1, task + 1, attempts[task] + 1, null, null, 0);
+                            if (lastFailures[task] != null && !workers.get(worker).equals(lastFailures[task].endpoint())) {
+                                diagnostics.record(BatchDiagnostics.Type.TASK_REASSIGNED,
+                                        worker + 1, task + 1, attempts[task] + 1, null, null, 0);
+                            }
                         }
                     }
                     Future<SessionOutcome> future = completions.submit(() -> exchange(socket,

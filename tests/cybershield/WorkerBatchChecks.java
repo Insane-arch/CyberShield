@@ -139,6 +139,8 @@ public final class WorkerBatchChecks {
                     event -> event.type() == BatchDiagnostics.Type.SESSION_FINISHED), "Missing worker session events");
             check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_FINISHED).count() == 6,
                     "Expected one terminal diagnostic event per task");
+            check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.TASK_SELECTED)
+                    .map(BatchDiagnostics.Event::taskId).distinct().count() == 6, "Missing task selection coverage");
             check(events.stream().filter(event -> event.type() == BatchDiagnostics.Type.RETRY_QUEUED).count()
                     == (remaining == 2 ? 1 : 0), "Retry event mismatch");
             check(events.stream().anyMatch(event -> event.type() == BatchDiagnostics.Type.TASK_REASSIGNED

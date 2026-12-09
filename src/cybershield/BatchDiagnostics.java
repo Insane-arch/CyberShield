@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 /** Bounded scheduler events for one independent distributed execution. */
 public final class BatchDiagnostics {
     public enum Type {
-        RUN_STARTED, SESSION_SELECTED, TASK_DISPATCHED, TASK_REASSIGNED, SESSION_FINISHED,
+        RUN_STARTED, SESSION_SELECTED, TASK_SELECTED, TASK_DISPATCHED, TASK_REASSIGNED, SESSION_FINISHED,
         RETRY_QUEUED, TASK_FINISHED, RUN_FINISHED, RUN_INTERRUPTED, RUN_FAILED
     }
 
