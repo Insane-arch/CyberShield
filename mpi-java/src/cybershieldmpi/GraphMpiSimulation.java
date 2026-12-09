@@ -12,16 +12,18 @@ public final class GraphMpiSimulation {
 
     private record Options(GraphTopology topology, int steps, Exchange exchange, boolean verifySteps, boolean profile,
             List<Integer> seeds, List<Integer> protectedNodes, List<Integer> isolatedNodes,
-            java.util.Map<Integer, List<Integer>> isolationSchedule) {
+            java.util.Map<Integer, List<Integer>> isolationSchedule,
+            java.util.Map<Integer, List<Integer>> protectionSchedule) {
         static Options parse(String[] args) {
-            if (args.length < 4 || args.length > 10) {
+            if (args.length < 4 || args.length > 11) {
                 throw new IllegalArgumentException("Use topology dimensions steps exchange with optional flags.");
             }
             var flags = new java.util.HashMap<String, String>();
             for (int index = 4; index < args.length; index++) {
                 String[] flag = args[index].split("=", 2);
                 boolean switchFlag = flag[0].equals("--verify-steps") || flag[0].equals("--profile");
-                if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at").contains(flag[0]))
+                if ((!switchFlag && !java.util.Set.of("--seeds", "--protect", "--isolate", "--isolate-at", "--protect-at")
+                        .contains(flag[0]))
                         || (switchFlag != (flag.length == 1))
                         || flags.putIfAbsent(flag[0], switchFlag ? "" : flag[1]) != null) {
                     throw new IllegalArgumentException("Unknown, incomplete, or repeated graph option " + flag[0]);
@@ -69,7 +71,8 @@ public final class GraphMpiSimulation {
                     vertices(flags.getOrDefault("--seeds", "0"), topology.nodes().size()),
                     vertices(flags.getOrDefault("--protect", ""), topology.nodes().size()),
                     vertices(flags.getOrDefault("--isolate", ""), topology.nodes().size()),
-                    schedule(flags.getOrDefault("--isolate-at", ""), steps, topology.nodes().size()));
+                    schedule(flags.getOrDefault("--isolate-at", ""), steps, topology.nodes().size()),
+                    schedule(flags.getOrDefault("--protect-at", ""), steps, topology.nodes().size()));
         }
     }
 
@@ -131,9 +134,10 @@ public final class GraphMpiSimulation {
             initial[seed] = 1;
         }
         var isolated = new java.util.LinkedHashSet<>(options.isolatedNodes());
-        int[] protectedNodes = options.protectedNodes().stream().mapToInt(Integer::intValue).toArray();
+        var protectedNodes = new java.util.LinkedHashSet<>(options.protectedNodes());
         var config = new GraphExecutionConfig(topology, partition, initial,
-                isolated.stream().mapToInt(Integer::intValue).toArray(), protectedNodes);
+                isolated.stream().mapToInt(Integer::intValue).toArray(),
+                protectedNodes.stream().mapToInt(Integer::intValue).toArray());
         int[] local = new int[initial.length];
         for (int seed : options.seeds()) {
             local[seed] = partition.ownerOf(seed) == rank ? 1 : 0;
@@ -147,9 +151,12 @@ public final class GraphMpiSimulation {
         long started = System.nanoTime();
         for (int step = 1; step <= options.steps(); step++) {
             var scheduled = options.isolationSchedule().getOrDefault(step, List.of());
-            if (isolated.addAll(scheduled)) {
+            boolean changed = isolated.addAll(scheduled);
+            changed |= protectedNodes.addAll(options.protectionSchedule().getOrDefault(step, List.of()));
+            if (changed) {
                 config = new GraphExecutionConfig(topology, partition, initial,
-                        isolated.stream().mapToInt(Integer::intValue).toArray(), protectedNodes);
+                        isolated.stream().mapToInt(Integer::intValue).toArray(),
+                        protectedNodes.stream().mapToInt(Integer::intValue).toArray());
             }
             switch (options.exchange()) {
                 case COLLECTIVE -> {
@@ -207,6 +214,7 @@ public final class GraphMpiSimulation {
 
     private static void advanceReference(Options options, GraphReference reference, int step) {
         options.isolationSchedule().getOrDefault(step, List.of()).forEach(reference::isolate);
+        options.protectionSchedule().getOrDefault(step, List.of()).forEach(reference::protect);
         reference.runStep();
     }
 
