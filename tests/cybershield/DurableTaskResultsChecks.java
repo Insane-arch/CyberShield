@@ -12,7 +12,9 @@ public final class DurableTaskResultsChecks {
         var identity = DurableTaskIdentity.forTask(new UUID(12, 19), 8, task);
         var complete = new DurableTaskResults.Completed(identity, task, 13);
         var storage = new DurableTaskResults(directory);
+        var interruptedWrite = directory.resolve(".result-unpublished.pending");
         try {
+            Files.write(interruptedWrite, new byte[] {1, 2, 3});
             if (storage.findSlot(identity).isPresent()) {
                 throw new AssertionError("An unseen slot was reported as completed.");
             }
@@ -58,6 +60,8 @@ public final class DurableTaskResultsChecks {
             rejects(() -> new DurableTaskResults.Completed(identity, task, 12));
         } finally {
             Files.deleteIfExists(storage.path(identity));
+            Files.deleteIfExists(directory.resolve(DurableTaskResults.LOCK_FILE));
+            Files.deleteIfExists(interruptedWrite);
             Files.delete(directory);
         }
         System.out.println("PASS: bounded durable result storage and content validation");

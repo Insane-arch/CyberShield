@@ -2,10 +2,13 @@ package cybershield;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,6 +22,8 @@ final class DurableTaskResults {
     private static final int DATA_BYTES = 10 * Integer.BYTES;
     private static final int DIGEST_BYTES = 32;
     static final int RECORD_BYTES = DATA_BYTES + DIGEST_BYTES;
+    static final String LOCK_FILE = ".results.lock";
+    private static final Object PUBLICATION_LOCK = new Object();
     private final Path directory;
 
     record Completed(DurableTaskIdentity identity, DistributedBatch.Task task, int compromised) {
@@ -57,7 +62,28 @@ final class DurableTaskResults {
     }
 
     void save(Completed result) throws IOException {
-        Files.write(path(result.identity()), encode(result), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        synchronized (PUBLICATION_LOCK) {
+            try (var channel = FileChannel.open(directory.resolve(LOCK_FILE), StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); var lock = channel.lock()) {
+                Path target = path(result.identity());
+                if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new FileAlreadyExistsException(target.toString());
+                }
+                Path staging = Files.createTempFile(directory, ".result-", ".pending");
+                try {
+                    try (var file = FileChannel.open(staging, StandardOpenOption.WRITE)) {
+                        var bytes = ByteBuffer.wrap(encode(result));
+                        while (bytes.hasRemaining()) {
+                            file.write(bytes);
+                        }
+                        file.force(true);
+                    }
+                    Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
+                } finally {
+                    Files.deleteIfExists(staging);
+                }
+            }
+        }
     }
 
     Optional<Completed> findSlot(DurableTaskIdentity identity) throws IOException {
