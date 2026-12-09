@@ -3,7 +3,6 @@ package cybershield;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
@@ -20,10 +19,10 @@ import java.util.concurrent.TimeUnit;
 /** Runs and archives validated local benchmarks without interpreting shell commands. */
 public final class ExperimentArchive {
     private static final Duration MPJ_TIMEOUT = Duration.ofSeconds(30);
-    private static final String ARCHIVED_MANIFEST = "manifest.tsv";
-    private static final String JOURNAL = "outcomes.tsv";
+    static final String ARCHIVED_MANIFEST = "manifest.tsv";
+    static final String JOURNAL = "outcomes.tsv";
+    static final String COMMANDS = "commands.tsv";
     private static final String JOURNAL_HEADER = "case\tstatus\tdetail";
-    private static final int MAX_ARCHIVE_FILE_BYTES = 65_536;
 
     public record Run(Path directory, int completed, int failed) {
     }
@@ -48,7 +47,7 @@ public final class ExperimentArchive {
         Path directory = Files.createDirectory(archiveDirectory.resolve(manifest.id().toString()));
         manifest.write(directory.resolve(ARCHIVED_MANIFEST));
         var environment = ExperimentManifest.Environment.capture();
-        Files.write(directory.resolve("execution.tsv"), List.of("schema\tCYBERSHIELD_EXECUTION_V1",
+        Files.write(directory.resolve(ExperimentEvidence.EXECUTION), List.of(ExperimentEvidence.CURRENT_EXECUTION_SCHEMA,
                 "checkoutRevision\t" + revision(root), "startedUtc\t" + Instant.now(),
                 "javaVersion\t" + environment.javaVersion(), "os\t" + environment.os(),
                 "architecture\t" + environment.architecture(), "logicalProcessors\t" + environment.logicalProcessors(),
@@ -62,7 +61,7 @@ public final class ExperimentArchive {
             var args = command(entry, root.relativize(classDirectory), csv);
             commands.add(entry.name() + "\t" + String.join("\t", args));
         }
-        Files.write(directory.resolve("commands.tsv"), commands, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        Files.write(directory.resolve(COMMANDS), commands, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
 
         int completed = 0;
         int failed = 0;
@@ -83,6 +82,9 @@ public final class ExperimentArchive {
                 record(journal, entry, "FAILED", failure.getClass().getSimpleName());
                 failed++;
             }
+        }
+        if (failed == 0) {
+            new ExperimentEvidence(directory).publish(manifest);
         }
         return new Run(directory, completed, failed);
     }
@@ -133,10 +135,10 @@ public final class ExperimentArchive {
 
     public static List<Comparison> compare(Path project, Path original, Path newer) throws IOException {
         Path root = project.toRealPath();
-        Path first = existingUnder(root, original);
-        Path second = existingUnder(root, newer);
-        var originalManifest = ExperimentManifest.read(first.resolve(ARCHIVED_MANIFEST));
-        var newManifest = ExperimentManifest.read(second.resolve(ARCHIVED_MANIFEST));
+        var first = new ExperimentEvidence(existingUnder(root, original));
+        var second = new ExperimentEvidence(existingUnder(root, newer));
+        var originalManifest = ExperimentManifest.parse(first.text(ARCHIVED_MANIFEST));
+        var newManifest = ExperimentManifest.parse(second.text(ARCHIVED_MANIFEST));
         if (!originalManifest.cases().equals(newManifest.cases())) {
             throw new IOException("Archives contain different ordered cases.");
         }
@@ -151,14 +153,17 @@ public final class ExperimentArchive {
                 case ExperimentManifest.Socket value -> value.trials();
             };
             String csv = csvName(entry);
-            comparisons.add(new Comparison(entry.name(), mean(first.resolve(csv), field, trials, entry),
-                    mean(second.resolve(csv), field, trials, entry)));
+            comparisons.add(new Comparison(entry.name(), mean(first.lines(csv), field, trials, entry),
+                    mean(second.lines(csv), field, trials, entry)));
         }
+        first.verify(originalManifest);
+        second.verify(newManifest);
         return List.copyOf(comparisons);
     }
 
-    private static void requireCompletedJournal(Path archive, ExperimentManifest manifest) throws IOException {
-        List<String> lines = archiveLines(archive.resolve(JOURNAL));
+    private static void requireCompletedJournal(ExperimentEvidence archive, ExperimentManifest manifest)
+            throws IOException {
+        List<String> lines = archive.lines(JOURNAL);
         if (lines.isEmpty() || !JOURNAL_HEADER.equals(lines.getFirst())) {
             throw new IOException("Archive has an invalid outcomes journal header.");
         }
@@ -176,26 +181,8 @@ public final class ExperimentArchive {
         }
     }
 
-    private static List<String> archiveLines(Path file) throws IOException {
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Archive file is missing or not regular: " + file.getFileName());
-        }
-        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes(MAX_ARCHIVE_FILE_BYTES + 1);
-            if (bytes.length > MAX_ARCHIVE_FILE_BYTES) {
-                throw new IOException("Archive file exceeds the size limit: " + file.getFileName());
-            }
-            return java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes))
-                    .toString().lines().toList();
-        }
-    }
-
-    private static double mean(Path csv, String field, int expectedTrials, ExperimentManifest.Case entry)
+    private static double mean(List<String> lines, String field, int expectedTrials, ExperimentManifest.Case entry)
             throws IOException {
-        if (!Files.isRegularFile(csv, LinkOption.NOFOLLOW_LINKS) || Files.size(csv) > 65_536) {
-            throw new IOException("Missing or oversized completed-case CSV: " + csv.getFileName());
-        }
-        var lines = Files.readAllLines(csv);
         if (lines.isEmpty()) {
             throw new IOException("Archive CSV is missing its header.");
         }
@@ -324,7 +311,7 @@ public final class ExperimentArchive {
         }
     }
 
-    private static String csvName(ExperimentManifest.Case entry) {
+    static String csvName(ExperimentManifest.Case entry) {
         return "case-" + entry.name() + ".csv";
     }
 

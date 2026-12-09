@@ -93,6 +93,12 @@ public final class ExperimentArchiveChecks {
                     List::removeLast);
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "unexpected entries",
                     rows -> rows.add(rows.getLast()));
+            assertRejectedCsv(project, original, replay, "graph", "fingerprint mismatch for case-graph.csv",
+                    rows -> setCell(rows, 1, "max_rank_propagation_ns", "0"));
+            assertRejectedArtifact(project, original, replay, "commands.tsv", "fingerprint mismatch for commands.tsv",
+                    rows -> rows.add("changed"));
+            assertRejectedArtifact(project, original, replay, "integrity.tsv", "experiment identity",
+                    rows -> rows.set(0, rows.getFirst().replace(replayed.id().toString(), manifest.id().toString())));
             var commands = Files.readAllLines(replay.directory().resolve("commands.tsv"));
             check(commands.getFirst().startsWith("graph\tjava\t-cp\tout\t")
                     && commands.getLast().contains("\t127.0.0.1\t"), "Commands are not project-relative");
