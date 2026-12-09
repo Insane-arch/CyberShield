@@ -98,6 +98,30 @@ public final class GraphTopology {
         return new GraphTopology(nodes, edges);
     }
 
+    public static GraphTopology grid(int rows, int columns) {
+        if (rows < 1 || columns < 1 || (long) rows * columns > 100_000) {
+            throw new IllegalArgumentException("Grid dimensions must be positive and contain at most 100000 nodes.");
+        }
+        int size = rows * columns;
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>();
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                int index = row * columns + column;
+                nodes.add(new Node("n" + row + "_" + column));
+                if (column + 1 < columns) {
+                    edges.add(new Edge("h" + index, "n" + row + "_" + column,
+                            "n" + row + "_" + (column + 1)));
+                }
+                if (row + 1 < rows) {
+                    edges.add(new Edge("v" + index, "n" + row + "_" + column,
+                            "n" + (row + 1) + "_" + column));
+                }
+            }
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }

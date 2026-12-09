@@ -47,6 +47,16 @@ public final class GraphTopologyChecks {
         check(GraphTopology.star(23).edges().equals(star.edges()), "Star edges were not deterministic");
         rejects(() -> GraphTopology.star(2));
         rejects(() -> GraphTopology.star(100_001));
+        var grid = GraphTopology.grid(4, 7);
+        check(grid.nodes().size() == 28 && grid.edges().size() == 45
+                && grid.degree(grid.indexOf("n0_0")) == 2 && grid.degree(grid.indexOf("n1_1")) == 4
+                && grid.degree(grid.indexOf("n3_6")) == 2
+                && GraphTopology.grid(4, 7).edges().equals(grid.edges()),
+                "Grid dimensions, degrees or deterministic ordering are incorrect");
+        check(GraphTopology.grid(1, 5).edges().size() == 4 && GraphTopology.grid(5, 1).edges().size() == 4,
+                "One-dimensional grids must remain connected paths");
+        rejects(() -> GraphTopology.grid(0, 5));
+        rejects(() -> GraphTopology.grid(1, 100_001));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 
