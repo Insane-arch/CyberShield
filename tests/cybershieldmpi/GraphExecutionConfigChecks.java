@@ -18,6 +18,12 @@ public final class GraphExecutionConfigChecks {
         int[] truncated = config.encode();
         rejects(() -> GraphExecutionConfig.decode(topology, java.util.Arrays.copyOf(truncated, truncated.length - 1)));
         rejects(() -> new GraphExecutionConfig(topology, partition, initial, new int[] {4, 4}, new int[0]));
+        var plan = new GraphCommunicationPlan(partition);
+        check(plan.peers(0).stream().map(GraphCommunicationPlan.Peer::rank).toList().equals(java.util.List.of(1, 2))
+                && plan.peers(0).stream().mapToInt(peer -> peer.sendVertices().size()).sum() > 0
+                && plan.peers(0).stream().allMatch(peer -> peer.sendVertices().stream()
+                        .allMatch(vertex -> partition.ownerOf(vertex) == 0)),
+                "Arbitrary graph communication plan omitted a cross-partition boundary");
         System.out.println("PASS: bounded graph configuration encoding and rank payload validation");
     }
     private static void rejects(Runnable action) {
