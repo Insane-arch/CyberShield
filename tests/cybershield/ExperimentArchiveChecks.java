@@ -62,7 +62,7 @@ public final class ExperimentArchiveChecks {
 
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Process process = new ProcessBuilder(java, "-cp", classes.toString(), "cybershield.WorkerServer",
-                "127.0.0.1", Integer.toString(workerPort), "5000", "2", Integer.toString(healthPort))
+                "127.0.0.1", Integer.toString(workerPort), "5000", "3", Integer.toString(healthPort))
                 .redirectErrorStream(true).start();
         try {
             var health = new InetSocketAddress(loopback, healthPort);
@@ -104,6 +104,16 @@ public final class ExperimentArchiveChecks {
                     rows -> setCell(rows, 1, "partition_sizes", "3|4|4"));
             assertRejectedCsv(project, original, replay, "graph", "field compromised",
                     rows -> setCell(rows, 1, "compromised", "7"));
+            assertRejectedCsv(project, original, replay, "socket", "field workload_computers_steps_scenario",
+                    rows -> setCell(rows, 1, "workload_computers_steps_scenario", "11/5/1|11/5/0|11/5/2"));
+            assertRejectedCsv(project, original, replay, "socket", "field scheduling",
+                    rows -> setCell(rows, 1, "scheduling", "CONTIGUOUS"));
+            assertRejectedCsv(project, original, replay, "socket", "field worker_protocol",
+                    rows -> setCell(rows, 1, "worker_protocol", "LEGACY"));
+            assertRejectedCsv(project, original, replay, "socket", "field worker_ports",
+                    rows -> setCell(rows, 1, "worker_ports", "65536"));
+            assertRejectedArtifact(project, original, replay, "manifest.tsv", "different ordered cases",
+                    rows -> rows.set(3, rows.get(3).replace("socket\tsocket\t11\t5", "socket\tsocket\t11\t6")));
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
                     rows -> rows.set(rows.size() - 1, "socket\tFAILED\tIOException"));
             assertRejectedArtifact(project, original, replay, "outcomes.tsv", "successful completion for case socket",
@@ -119,7 +129,16 @@ public final class ExperimentArchiveChecks {
             var commands = Files.readAllLines(replay.directory().resolve("commands.tsv"));
             check(commands.getFirst().startsWith("graph\tjava\t-cp\tout\t")
                     && commands.getLast().contains("\t127.0.0.1\t"), "Commands are not project-relative");
-            check(process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0, "Worker did not finish both runs");
+            var alternateGraph = new ExperimentManifest.Graph("graph", 11, 5, 0, 5,
+                    MpjGraphResult.Exchange.NONBLOCKING, 0, 2);
+            var alternateSocket = new ExperimentManifest.Socket("socket", 11, 5, 3,
+                    DistributedBatch.Scheduling.ROUND_ROBIN, List.of(workerPort), 3, WorkerProtocol.LEGACY, 0, 1);
+            var variant = ExperimentArchive.run(project, relativeClasses, relativeArchive,
+                    ExperimentManifest.capture("unknown", List.of(alternateGraph, alternateSocket)));
+            check(variant.completed() == 2 && variant.failed() == 0, "Equivalent configuration experiment failed");
+            check(ExperimentArchive.compare(project, project.relativize(original.directory()),
+                    project.relativize(variant.directory())).size() == 2, "Equivalent executed configurations did not compare");
+            check(process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0, "Worker did not finish all runs");
 
             var failure = ExperimentArchive.run(project, relativeClasses, relativeArchive,
                     ExperimentManifest.capture("unknown", List.of(socket)));
