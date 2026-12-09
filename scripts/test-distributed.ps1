@@ -42,7 +42,8 @@ try {
     $coreClasspath = $testClasses + [IO.Path]::PathSeparator + $core
     $suites = @("SimulationChecks", "CoordinatorRetryChecks", "DistributedBatchChecks", "WorkerProtocolChecks",
         "WorkerBatchChecks", "WorkerConfigurationChecks", "WorkerMonitorChecks", "WorkerHealthIntegrationChecks",
-        "SocketBatchBenchmarkChecks", "GraphCheckpointChecks", "CheckpointRecoveryProcessChecks")
+        "SocketBatchBenchmarkChecks", "GraphCheckpointChecks", "CheckpointRecoveryProcessChecks",
+        "WorkerSessionDeadlineChecks")
     foreach ($suite in $suites) {
         Invoke-Verification $suite { & $java -cp $coreClasspath "cybershield.$suite" }
     }
