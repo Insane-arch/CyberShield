@@ -28,6 +28,10 @@ public final class WorkerBatchChecks {
         }
 
         Worker(Reply reply, CountDownLatch firstRequest, int... sessions) throws Exception {
+            this(reply, WorkerProtocol.LEGACY, firstRequest, sessions);
+        }
+
+        Worker(Reply reply, WorkerProtocol protocol, CountDownLatch firstRequest, int... sessions) throws Exception {
             server.setSoTimeout(3000);
             completed = new FutureTask<>(() -> {
                 for (int expected : sessions) {
@@ -35,9 +39,11 @@ public final class WorkerBatchChecks {
                         socket.setSoTimeout(3000);
                         var input = new DataInputStream(socket.getInputStream());
                         var output = new DataOutputStream(socket.getOutputStream());
-                        check(input.readInt() == expected, "Wrong number of tasks on the connection");
+                        var greeting = WorkerProtocol.accept(input, output);
+                        check(greeting.tasks() == expected && greeting.protocol() == protocol,
+                                "Wrong task count or protocol on the connection");
                         for (int id = 1; id <= expected; id++) {
-                            var message = WorkerTaskMessage.readFrom(input, id);
+                            var message = protocol.readTask(input, id);
                             if (reply == Reply.WAIT_FOR_CANCELLATION) {
                                 firstRequest.countDown();
                                 check(input.read() == -1, "Interrupted task connection was not closed");
@@ -51,7 +57,7 @@ public final class WorkerBatchChecks {
                                 break;
                             }
                             int returned = id == 2 && reply == Reply.WRONG_SECOND ? id + 1 : id;
-                            new WorkerResponse(returned, total).writeTo(output);
+                            protocol.writeResult(output, new WorkerResponse(returned, total));
                             output.flush();
                             if (returned != id) {
                                 check(input.read() == -1, "Sent another task after invalid response");
@@ -332,6 +338,42 @@ public final class WorkerBatchChecks {
         }
     }
 
+    private static void verifyFramedAmbiguousCheckpoint() throws Exception {
+        var tasks = DistributedBatch.chainWorkload(20, 19, 5);
+        var directory = Files.createTempDirectory("cybershield-framed-checkpoint-");
+        var start = new CheckpointedBatch.Configuration(directory, 1, false);
+        var resume = new CheckpointedBatch.Configuration(directory, 2, true);
+        var framed = WorkerProtocol.FRAMED_V1;
+        try (var first = new Worker(Reply.LOST_SECOND, framed, null, 3);
+                var replacement = new Worker(Reply.HEALTHY, framed, null, 4)) {
+            var initial = new DistributedBatch.Request(tasks, List.of(first.endpoint()),
+                    new DistributedBatch.Options(1000, 3000, 0, 3, framed));
+            var before = CheckpointedBatch.run(initial, start, result -> {});
+            first.verify();
+            check(before.getFirst().status() == DistributedBatch.Status.COMPLETED
+                    && before.get(1).status() == DistributedBatch.Status.TRANSPORT_FAILURE
+                    && before.get(1).failureKind() == DistributedBatch.FailureKind.CONNECTION_CLOSED
+                    && before.get(2).status() == DistributedBatch.Status.NO_WORKER,
+                    "The completed prefix, attempted task and unsent suffix were not distinguished");
+            var restart = new DistributedBatch.Request(tasks, List.of(replacement.endpoint()),
+                    new DistributedBatch.Options(1000, 3000, 0, 4, framed));
+            var callbacks = new ArrayList<Integer>();
+            var after = CheckpointedBatch.run(restart, resume, result -> callbacks.add(result.taskId()));
+            replacement.verify();
+            check(callbacks.equals(List.of(1, 2, 3, 4, 5)) && after.getFirst().restored()
+                    && after.subList(1, 5).stream().noneMatch(CheckpointedBatch.Progress::restored),
+                    "The framed checkpoint treated an ambiguous attempt as a durable completion");
+            for (int index = 0; index < tasks.size(); index++) {
+                check(after.get(index).compromisedCount() == tasks.get(index).sequentialTotal(),
+                        "The restarted framed batch changed a verified total");
+            }
+        } finally {
+            Files.deleteIfExists(start.checkpointFile());
+            Files.deleteIfExists(directory.resolve("tasks.cscp.lock"));
+            Files.delete(directory);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         for (int size : new int[] {0, 101}) {
             try {
@@ -347,6 +389,7 @@ public final class WorkerBatchChecks {
         verifyCancellation();
         verifyCheckpointRestart();
         verifySparseCheckpoint();
+        verifyFramedAmbiguousCheckpoint();
         System.out.println("PASS: Multi-task prefixes, lost replies, retry limits and invalid response handling");
     }
 }
