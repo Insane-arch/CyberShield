@@ -299,3 +299,92 @@ Units 652–741 are complete, one verified local commit per unit. No third-plan 
 The remote advertised Sultan at `194dec5e851b8e5894211c8955a3eaf958541c36`, Hamza at `b42ca26b09570716b9fb4014869ea8738e674efa`, and main at `f056db7c53c310ba58e3c39a43b3515c789290b3`. The 90 third-plan commits remain local. The isolated verification used the application source at unit 737 (`3861d53`). Units 738–741 record verification, compatibility, audit reconciliation, and handover.
 
 The implementation is ready for project-owned manual integration. Local verification passed 24 Java suites, 85 PowerShell TCP reliability checks, and 42 bounded MPJ launches. Hamza's read-only compatibility suite passed separately. Physical MPI placement and LAN tests, final application integration, evidence collection, and academic deliverables remain with the project members. [Regression results](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt) [Application compatibility](distributed-application-contract.md#december-9-compatibility-check) [Manual handover](sultan-manual-integration-handover.md#current-engineering-checkpoint)
+
+## Fourth development plan
+
+Baseline ef2588e3e3189c0def80273b4c8ae3cd54bd3bd6. The branch started with 284 reachable commits, 259 Sultan author-email matches, 756 unique commits across the recorded development tips and 90 unpushed commits.
+
+| Unit | Supporting commit | Verification or disposition |
+| --- | --- | --- |
+| 742 | `d8e01b5c1544b626c01e0131927ed831707a8d23` | Identities, duplicate rejection, missing endpoints, self-loop, isolated vertices and immutability verified |
+| 743 | `2c2662a4f4be013f0a81b65662d740e3ca5c1ebd` | Undirected incidence, self-loop, parallel edges, stable node indices and isolated rows verified |
+| 744 | `deacea8a3895829b073a70c96e677141b0a83cae` | 17-node ring has stable identities, degree two and repeatable edge ordering; size bounds rejected |
+| 745 | `541de5e0aa3f677c4e8f58b20fad9445b11448c2` | 23-node star has a 22-edge hub and 22 degree-one leaves; deterministic edge order and size bounds verified |
+| 746 | `89d9ccf2eb3d720ba2267d6d6954b05f46372905` | 4 by 7 grid verified 28 vertices, 45 edges, corner/interior degrees and deterministic layout; one-dimensional grids and bounds covered |
+| 747 | `d9a3ae8e07f7d1d929342f7f7d7b768d31730a6e` | Three-ary depth-four tree verified 121 vertices and 120 edges with root, internal and leaf degrees; depth zero and rejected limits tested |
+| 748 | `de48801aed7e97c2becc77609d994881ea72e8ed` | Seeded 80-node graph repeats edge list exactly; zero and complete probabilities, canonical edge ordering and invalid bounds tested |
+| 749 | `013171c626645b046cb1d8c90f6d060ead279ac4` | Four seeded clusters expose exactly five distinct inter-cluster edges and repeat identical edge lists; invalid parameters rejected |
+| 750 | `902922847744a095b2d6c19b09899fc8867b522c` | Versioned base64url UTF-8 round trip preserved identifiers and edges; node, edge and byte limits and dangling endpoints rejected |
+| 751 | `cc01ef76c024d3e81898ab2283aedcd2ecb2b493` | Connectivity verified for ring, star, rectangular grid and bounded tree; seeded random and clustered graphs verified reproducible, including allowed disconnected samples; prior identity and import/export checks retained |
+| 751 | `33066d842fd3a4e55b6858c47ba276d359263974` | Connectivity verified for ring, star, rectangular grid and bounded tree; seeded random and clustered edge sequences verified reproducible; prior identity and import/export checks retained |
+| 752 | `84d19a5dce03d7b2932c8bbc2c61b012f087e0f0` | Four-rank owner vector defensively copied; vertex and rank lookups and invalid ranges verified |
+| 753 | `9c19715e73198a61c2547296ceb747fd1843ae59` | Five-rank uneven assignment keeps vertex order, distributes 12 vertices 3/2/3/2/2 and regenerates deterministically |
+| 754 | `ec0cb8d97f47984521e1e0728623f174e82c73f9` | Uneven 12-vertex graph maps cyclically to five ranks with deterministic owner vector |
+| 755 | `b64fe878819533b38a18d015d30b0e5b6df9ac55` | Ring traversal order assigned in balanced deterministic chunks; all ranks received four vertices and isolated components were retained |
+| 756 | `8305b3177bc8bd8965099d299b32f00005bab57e` | Star hub ordered first and assigned to rank zero; four-way assignment reproducible and uses vertex-degree load |
+| 757 | `0efcca1f02dab30518e98a4d5368cd06b2a2c45c` | Greedy grid assignment is deterministic and did not increase cross-rank edge count over contiguous baseline |
+| 758 | `e94cc067a4ff938ba6b58c39ecd0aef38dcbe6d4` | Ring partition verified three cross-rank edges, correct boundary vertices and sorted neighboring rank IDs |
+| 759 | `b8794ce625ca4b1ff257210f82b702333eed40fa` | Three-rank ring fixture matched min/max vertex counts, degree sums and cross-partition edge count |
+| 760 | `4f377117a25cf6b60f0501029d586d18a76be96a` | All five strategies reused the same immutable 64-node grid and four-rank configuration; deterministic comparison CSV contained every strategy |
+| 761 | `d325cc0f52455ea9e12096503bae9231f79ab76f` | All five strategies passed vertex ownership and edge count invariants across six topology families and one to nine ranks |
+| 762 | `aaa99480c61d472b71fb4803f7f3e56edaefe3c8` | Multi-edge per-step propagation, isolation, protection, empty-state convergence, duplicate and range validation verified |
+| 763 | `ac890acf4e57fe9a6504fde9105df9e853bb82e3` | Three-rank contiguous ring state initialized only owned vertices, advanced with prior global snapshot, and rejected invalid rank/state inputs |
+| 764 | `680256f100820ae394a59534ee445bd9684ba005` | Versioned integer payload round-tripped grid topology size, owner vector and defenses; invalid header, truncation and duplicate nodes rejected |
+| 765 | `5b6e5311d3f7abf421ff45f3c2ba298b93ebf448` | 20-node grid plan identified only adjacent remote ranks and included only locally owned send vertices |
+| 766 | `d3d6a6ef13e50301aded9a3383754e6d815060ad` | Five-rank round-robin ring propagation matched independent sequential state at each of seven steps |
+| 767 | `504e15665769c79778a8df31086610c06a05e490` | Five uneven rank snapshots reconstructed node-for-node and matched compromised reduction; missing-rank vector rejected |
+| 768 | `afb353dfb2a6d72c4b598bb9ee118327070ba208` | Five-rank defended ring step matched sequential reference with isolated and protected vertices at cross-rank boundaries |
+| 769 | `964489a97e809f1f3cbdaf4bb00b09b413523bc3` | Final unchanged state counted as a fifth synchronized step after full nine-node ring propagation |
+| 770 | `07c19b58fd8f6cd2b956b3214d8c76d55a959528` | Five graph snapshots with isolation and protection matched reference; injected transient mismatch identified step three |
+| 771 | `ede57138df8404d428df42e367d4679d1e68f739` | All arbitrary topology, strategy, reference, rank-local state, config and collective-kernel suites run in the standard isolated verifier |
+| 772 | `efa722049d2752ce6463139712f27129f9b262a0` | Peer schedules include only cross-partition edges; logical edge and endpoint-reference totals match the partition boundary |
+| 736 | `6d88b16773ea24ed3ea282bb5a7a4292c2545fb0` | Fresh isolated archive checks confirmed durable interrupted and pending states after thread cancellation; assertions now verify persisted outcome rather than exception wrapper type |
+| 773 | `183c1b05f4df16023745d6e07fdb06f009e1392e` | Verified one sorted entry per vertex per destination, reciprocal order and exact payload sizes on grid and star |
+| 774 | `7d0de8b57c9356b0e4de9becf906988be6abad67` | Five live ranks passed variable-length exchanges and step validation on ring, star and idle-rank fixtures |
+| 775 | `f1c625c13f848e184193db4d401962fcc8a17202` | Live five-rank checks validated blocking and nonblocking payload parity, asymmetric peer sizes and idle ranks |
+| 776 | `8f8ca17d97582456464a78c7dad7242e958d0d0b` | Repeated live blocking and nonblocking sparse exchange verified buffer reuse with changing values and empty peers |
+| 777 | `deee390264fe896e8fffd91e77a35f45e1923d7e` | Five live ranks verified compact blocking and nonblocking messages including a star payload spanning multiple words |
+| 778 | `4f8817d33fcbce656344dc5263c0f1fbaec6257f` | Live ranks verified full initial synchronization followed by empty and populated deltas with persistent remote state |
+| 779 | `465a052670a5acf96a8a93e3b852d7331ed36e9c` | Fresh launcher accepted a five-rank 171-node delta simulation with per-step verification and rejected an invalid strategy |
+| 780 | `87fc02d1d4ca9ae6656359ced19331f601b0c53e` | Bounded local launches verified identical step and final states for every exchange mode, idle-rank delta and invalid selection; legacy MPI cases also passed |
+| 781 | `4b106371a633e30b77d4561e72cccd380eadef9d` | Fifteen measured four-rank trials and five warmups verified identical final state; full isolated distributed regression passed |
+| 782 | `ffb810911913048c7692279419eb9c167cf4433d` | Checked repeatability across reconstructed tasks and independent execution, slot, size, step and scenario fields |
+| 783 | `0f7cc814d2865e220250476164b02f732f93f3b4` | Legacy bytes and framed validation passed; durable capability requires enablement and its identity frame round-trips |
+| 784 | `1d7c43d037323c64716d04c588b079ade6604e63` | Fresh checks verified durable encoding and storage, duplicate publication refusal, case totals, checksum and truncation |
+| 785 | `e626aa16fff6336733d069fc3738d4608c69f9b2` | Checked known and absent slots, corruption rejection and stored identity without relying on a filename alone |
+| 786 | `2f5e5537c8ee8b9061390d49f085918c48307bef` | Two identical requests returned the same verified total with one computation; a new store instance reused the saved result |
+| 787 | `a55c5d46534e6e4edcaafeb285d8186eb8a43f58` | Conflicting same-slot workload raises a typed refusal without computation or mutation of the completed record |
+| 788 | `0726e75dd44035b9c85ad706af63a11f160bd835` | Verified restart recovery, intact existing results, and refusal to treat an interrupted staging file as completed |
+| 789 | `bbcaa6fbf376229ebc07fb9d683b774510a48b77` | Two-record capacity refused new work publication, preserved existing retry records and removed abandoned staging files |
+| 790 | `c58edec4c3139061769c85089c44148b06c0aad9` | Loopback subprocesses preserved a lost-response result, reused it after restart, refused a conflicting slot and served legacy traffic |
+| 791 | `a9710345d5308c61f3c3edd378d5a0d84aacef63` | Two loopback scheduler invocations after worker restart avoided both recomputations; legacy and full isolated distributed regression passed |
+| 792 | `a5b7e63c1f96fa6fe96a713379c9ff5a447ce4a7` | Verified installed library hashes and inspected timing, request, message-status and multicore-device API signatures and overhead accessors |
+| 793 | `6984663fd496ef48639b3331dc3b51c1bc555117` | Five live ranks exposed unusable Wtick on this MPJ build; report identifies Java timing and marks internal traffic unavailable |
+| 794 | `e0fdcfdb6ba7f353dbbd994ee1bf9c137edcf847` | Live profiled delta graph kept verified outcomes and emitted logical words with transport and internal message fields unavailable |
+| 795 | `3d510c29cb1c6ed1a0070d82be5b9be30320c8ed` | Live five-rank star produced 64 Irecv, 64 Isend and 40 Waitall calls for eight delta steps |
+| 796 | `7df16f3f760bad582620c46bdaf926bcf76c38a6` | Live delta run preserved exact invocation counts and emitted separate nanosecond sums for posting and completion |
+| 797 | a5b7e63, 6984663 | UNSUPPORTED in installed multicore runtime: no collective-internal message counters found in inspected APIs |
+| 798 | a5b7e63, 6984663 | UNSUPPORTED in installed multicore runtime: public message status reports application elements; actual transport byte counts unavailable |
+| 799 | `d7ea55ca09db67d437a7611f2d3323fe5984a607` | Twelve verified two-rank samples found first query completion in 0 of 6 immediate and 5 of 6 compute-first trials |
+| 800 | `7723be1afb409696ee998b7a239cd52822b84d7c` | Eight retained alternating runs verified identical final state and logical payload, exact enabled counts and blank disabled counts |
+| 801 | `300457d8be7b7be7b88bf118d03d24e8775fee28` | Full isolated regression passed with the live capability report and application profiling checks; all three runtime limitations remain partial |
+| 802 | `5fa55f914b0052fd3762bf7fda07b379b0068554` | Five local ranks verified the copy control with one warmup and three retained samples |
+| 803 | `2adccd7abfabd2a8f0563f81b9502e3e65b85ef9` | Two local ranks sent and echoed 17 known words across warmup and measured round trips |
+| 804 | `d18c764f749023a27b0be257c10a1514b8787bb1` | Live two-rank 16,384-word transfer verified every received word and recorded the maximum endpoint interval |
+| 805 | `b05d908d56f02c2c418c4bb905a03c49716c45ec` | Five local ranks verified exact broadcast payloads in all measured and warmup iterations |
+| 806 | `ae22d9ad009e22bcefb9aea08d19893b5e3b6add` | Five live ranks verified distributed rank-specific scatter blocks and ordered gathered data |
+| 807 | `a4790f58122d85751f2d270d8b4b0eeab72c1858` | Five live ranks checked the full vector sum for both root-only reduction and all-reduction |
+| 808 | `f71fa024682c71746e23f355a4e9ebfd23c8097a` | Five live ranks timed barrier calls with an untimed rank-token reduction to verify participation |
+| 809 | `7aa188e108e262b6bafe8eaaefbb8f57e59a8c8d` | Two local ranks verified identical 17-word payloads in blocking and nonblocking observations |
+| 810 | `c0670f04d13b48e8e749fb91b5efceeb90526d93` | Known median, p95, byte-rate and zero-duration formulas passed before a live MPI measurement |
+| 811 | `cd80b0a0431926a2423c484c116550b83a79f4c2` | Ninety-six payload-verified samples across twelve cases with two warmups each; full isolated regression and formula checks passed |
+| 812 | `b90d38f7f6a5156d5bf43b08178791980736ab7b` | Five live ranks verified one step from two nonadjacent seeds against the sequential reference |
+| 813 | `c56e9ee1985ba2bbd1b6b9ff989bf5519c823ee3` | Five local ranks verified that two protected vertices rejected new state across partition edges |
+| 814 | `4d1e4236ecf212d8985b517460382b9da0a08fac` | Five local ranks verified that isolation blocks incoming and outgoing state while retaining existing compromises |
+| 815 | `6700754d6fbe0e306515ba15b4ee6041c4f7a1c2` | Five live ranks matched the sequential reference as two infected frontier vertices were isolated before the second step |
+| 816 | `156a041011d973cdb427dd4c46f434dbf4cac376` | A five-rank delta run verified that two scheduled protections blocked the second ring wave without clearing prior state |
+| 817 | `69c62ab7c0d9fc5f50084ca0fc05427eee3d2851` | Five live ranks verified the seeded ring scenario at each step and reported the scenario seed |
+| 818 | `af308c5acd7b148313b6420e8af7abe4e7882d4c` | Five ranks emitted the expected post-step compromise and scheduled defense counts alongside differential verification |
+| 819 | `eed533a203870b65a36dc3f1d1de54fa1179d7a3` | Live scheduled protection prevented six of eight new compromises on a nine-vertex ring against the verified baseline |
+| 820 | `276316bfb5d9fae057c7745862d6406217095244` | Live cases verified scheduled defenses with three strategies, repeatable seeded state with two strategies and final-only reference agreement |
+| 821 | `03178d655665f74dac4a3f9b718c2edba2a3220e` | Six verified runs reproduced matched undefended, scheduled isolation and protected wall totals; full isolated regression passed |
