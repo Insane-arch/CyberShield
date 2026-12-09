@@ -143,13 +143,14 @@ public final class ExperimentArchive {
                 case ExperimentManifest.Socket value -> value.trials();
             };
             String csv = csvName(entry);
-            comparisons.add(new Comparison(entry.name(), mean(first.resolve(csv), field, trials, graph),
-                    mean(second.resolve(csv), field, trials, graph)));
+            comparisons.add(new Comparison(entry.name(), mean(first.resolve(csv), field, trials, entry),
+                    mean(second.resolve(csv), field, trials, entry)));
         }
         return List.copyOf(comparisons);
     }
 
-    private static double mean(Path csv, String field, int expectedTrials, boolean graph) throws IOException {
+    private static double mean(Path csv, String field, int expectedTrials, ExperimentManifest.Case entry)
+            throws IOException {
         if (!Files.isRegularFile(csv, LinkOption.NOFOLLOW_LINKS) || Files.size(csv) > 65_536) {
             throw new IOException("Missing or oversized completed-case CSV: " + csv.getFileName());
         }
@@ -159,15 +160,17 @@ public final class ExperimentArchive {
         }
         var header = List.of(lines.getFirst().split(",", -1));
         int index = header.indexOf(field);
-        int verified = header.indexOf("verified");
-        if (index < 0 || (graph && verified < 0)) {
+        if (index < 0) {
             throw new IOException("Archive CSV schema does not match the benchmark.");
         }
         double sum = 0;
         for (String line : lines.subList(1, lines.size())) {
             var columns = line.split(",", -1);
-            if (columns.length != header.size() || (graph && !"true".equals(columns[verified]))) {
+            if (columns.length != header.size()) {
                 throw new IOException("Archive has an invalid or unverified measurement.");
+            }
+            if (entry instanceof ExperimentManifest.Graph graph) {
+                validateGraphRow(header, columns, graph);
             }
             try {
                 long nanos = Long.parseLong(columns[index]);
@@ -180,6 +183,39 @@ public final class ExperimentArchive {
             }
         }
         return sum / expectedTrials;
+    }
+
+    private static void validateGraphRow(List<String> header, String[] row, ExperimentManifest.Graph graph)
+            throws IOException {
+        requireField(header, row, "verified", true);
+        requireField(header, row, "physical_machines", 1);
+        requireField(header, row, "ranks", graph.ranks());
+        requireField(header, row, "computers", graph.computers());
+        requireField(header, row, "requested_steps", graph.steps());
+        requireField(header, row, "simulated_steps", graph.steps());
+        requireField(header, row, "scenario", graph.scenario());
+        requireField(header, row, "exchange", graph.exchange());
+        requireField(header, row, "convergence", false);
+        requireField(header, row, "warmups", graph.warmups());
+        int active = Math.min(graph.computers(), graph.ranks());
+        requireField(header, row, "edges", graph.computers() - 1);
+        requireField(header, row, "boundary_edges", active - 1);
+        var sizes = new java.util.StringJoiner("|");
+        for (int rank = 0; rank < graph.ranks(); rank++) {
+            sizes.add(Integer.toString(graph.computers() / graph.ranks()
+                    + (rank < graph.computers() % graph.ranks() ? 1 : 0)));
+        }
+        requireField(header, row, "partition_sizes", sizes);
+        var task = new DistributedBatch.Task(graph.computers(), graph.steps(), graph.scenario());
+        requireField(header, row, "compromised", task.expectedTotal());
+    }
+
+    private static void requireField(List<String> header, String[] row, String field, Object expected)
+            throws IOException {
+        int position = header.indexOf(field);
+        if (position < 0 || !row[position].equals(expected.toString())) {
+            throw new IOException("Archive CSV field " + field + " does not match the manifest.");
+        }
     }
 
     private static String csvName(ExperimentManifest.Case entry) {
