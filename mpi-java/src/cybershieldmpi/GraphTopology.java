@@ -147,6 +147,26 @@ public final class GraphTopology {
         return new GraphTopology(nodes, edges);
     }
 
+    public static GraphTopology random(int size, double probability, long seed) {
+        if (size < 1 || size > 1_000 || !Double.isFinite(probability) || probability < 0 || probability > 1) {
+            throw new IllegalArgumentException("Random graph requires 1 to 1000 nodes and edge probability in [0,1].");
+        }
+        var nodes = new java.util.ArrayList<Node>(size);
+        var edges = new java.util.ArrayList<Edge>();
+        var random = new java.util.SplittableRandom(seed);
+        for (int index = 0; index < size; index++) {
+            nodes.add(new Node("n" + index));
+        }
+        for (int first = 0; first < size; first++) {
+            for (int second = first + 1; second < size; second++) {
+                if (random.nextDouble() < probability) {
+                    edges.add(new Edge("e" + first + "_" + second, "n" + first, "n" + second));
+                }
+            }
+        }
+        return new GraphTopology(nodes, edges);
+    }
+
     public List<Node> nodes() {
         return nodes;
     }

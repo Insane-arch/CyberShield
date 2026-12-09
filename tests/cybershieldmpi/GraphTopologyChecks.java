@@ -65,6 +65,15 @@ public final class GraphTopologyChecks {
         check(GraphTopology.tree(1, 0, 1).nodes().size() == 1, "Depth-zero tree must contain only its root");
         rejects(() -> GraphTopology.tree(4, 5, 100));
         rejects(() -> GraphTopology.tree(0, 3, 100));
+        var random = GraphTopology.random(80, 0.08, 731L);
+        check(random.nodes().size() == 80 && random.edges().equals(GraphTopology.random(80, 0.08, 731L).edges())
+                && random.edges().stream().allMatch(edge -> random.indexOf(edge.sourceNodeId())
+                        < random.indexOf(edge.targetNodeId())), "Seeded random topology was not reproducible or canonical");
+        check(GraphTopology.random(8, 0, 731L).edges().isEmpty()
+                && GraphTopology.random(8, 1, 731L).edges().size() == 28,
+                "Random edge probability endpoints are incorrect");
+        rejects(() -> GraphTopology.random(0, 0.5, 1));
+        rejects(() -> GraphTopology.random(8, Double.NaN, 1));
         System.out.println("PASS: arbitrary topology identities, endpoint validation, self-loop, isolation, and immutability");
     }
 
