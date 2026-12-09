@@ -92,3 +92,7 @@ Sultan's advanced build, including independent MPI at 1, 3, 5 and 12 ranks.
 See [graph configuration](mpj-graph-simulation.md),
 [checkpoint configuration](distributed-checkpoints.md) and
 [diagnostic integration](distributed-diagnostics.md).
+
+### December 9 compatibility check
+
+The advertised `origin/hamza-parallel-cuda` tip was `b42ca26b09570716b9fb4014869ea8738e674efa`. The check exported that revision's `src` tree and compiled its 176 Java sources separately from Sultan's fresh build at `3861d539c32104a946ed3b724e8877376e9b18fa`. Hamza's `DistributedIntegrationChecks --mpi` passed the loopback worker and coordinator contracts and independent MPI runs on 1, 3, 5, and 12 local ranks. The test used separate class directories and changed no Hamza source or branch. [Sultan regression record](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt)
