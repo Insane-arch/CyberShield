@@ -131,6 +131,11 @@ Physical checks remain with the project members.
 
 ## Advanced extension checkpoint
 
+The [December 9 completion audit](sultan-advanced-development-audit.md) and its
+[milestone matrix](sultan-advanced-milestone-audit.md) supersede the historical
+grouped completion claims below. The grouped entries retain the original
+implementation and handover record.
+
 - Verified starting revision `236374b6a452e097f9bf5a7f6ed3a6636a14a739`, synchronized with origin on `sultan-distributed-mpi`.
 - Starting counts were 178 reachable branch commits, 153 matching Sultan's authorized author email, and 650 unique across both development tips.
 - Milestone 385's implementation was pushed at `e259f84`, with 180 branch commits and 155 Sultan-authored commits. Batching tests and verified connection savings are recorded above.
@@ -163,3 +168,134 @@ The verified engineering revision is `21cbe6c8cfd54196e693a563aae16befaf0fc2e8`.
 - Fresh Java and MPJ builds passed. The full suite passed nine core Java regression suites, all 85 PowerShell worker/coordinator checks, 22 bounded MPJ launcher cases, both Java adapters, experiment replay/comparison, the cross-backend verification, the MPJ result and partition suites, and live cancellation cleanup. The separately compiled read-only Hamza snapshot passed its TCP and 1-, 3-, 5- and 12-rank MPI integration checks.
 - Benchmark evidence includes ten batching trials, twelve boundary exchange trials and 27 verified graph trials. The 12-task batching comparison reduced established connections from 12 to 3 per trial. At four ranks, the 96-node comparison measured mean propagation times of 493.941 ms non-blocking, 511.061 ms blocking, and 1,005.864 ms collective. Each MPI process took longer end to end than its sequential reference.
 - The source is ready for the agreed local interfaces. The project members own physical verification, final branch integration, evidence and submission. The exact settings and commands are in the [manual handover](sultan-manual-integration-handover.md).
+
+## December 9, 2026 PKT completion audit
+
+Audited `194dec5e851b8e5894211c8955a3eaf958541c36`, directly verified as the
+remote tip of `origin/sultan-distributed-mpi`. The branch contains 194
+reachable commits, 169 matching Sultan's author email, and 666 unique
+commits across the Sultan and Hamza branch tips. The advanced range
+contains 16 existing commits. The audit staged and committed zero
+changes. The audit report, milestone matrix and this checkpoint are
+local working-tree changes.
+
+- **151 completed, 4 previously satisfied, 13 partially implemented, and 2 deferred.** Zero milestones are blocked or classified as not implemented. Previously satisfied items are 556, 559, 560 and 562. Partial items are 516, 518, 564, 574, 575, 579, 585, 594, 595, 602, 604, 627 and 650. Deferred items are 533 and 543. Milestone 385 remains complete.
+- The fresh full suite passed. Additional audit probes checked a real cross-partition transition and boundary defence in all three MPI modes, restarted an independent TCP batch across separate JVMs and real workers, reran Hamza's isolated compatibility suite, and recomputed performance formulas from the archived trial data.
+- The experiment comparator accepted contradictory workload metadata in a scratch copy of a CSV. MPI also has terminal rank measurements only. Its message and byte totals are calculated application payloads, and measured runtime overlap remains open.
+- Separate future engineering responsibilities include verified result identity, step-level consistency, durable MPI snapshots and restart, worker safeguards, and bounded rank observability. The earlier commit groups for these distinct responsibilities were too broad in several places. The audit preserves the existing history.
+- Physical checks, final integration, evidence and submission remain user-owned. The audit ends at this checkpoint.
+
+See the [full audit and commit ledger](sultan-advanced-development-audit.md)
+and [remaining requirements by milestone](sultan-advanced-milestone-audit.md).
+
+## Third development plan
+
+Baseline `194dec5e851b8e5894211c8955a3eaf958541c36` had 194 reachable commits, 169 attributed to Sultan and 666 unique commits with Hamza. All new commits are local under the third-plan instructions.
+
+| Unit | Local commit | Verification |
+| --- | --- | --- |
+| 652 | `f3de5e70ffe6539f74f04a427a1ce81e2a1a0b83` | Fresh Java and MPJ build and mixed live archive/replay checks passed |
+| 653 | `eb47bdbbf190a5d0350763a1720f51460bb4f7bb` | Fresh build, socket export and live framed archive/replay passed |
+| 654 | `227c5d21d79db9f0c5f22f31869e24ebdfa76650` | Live archive checks rejected duplicate, missing and out-of-range trials and duplicate execution UUIDs |
+| 655 | `2f452070b0f47f45413bc6800fcae7c660e185b4` | Live archive accepted complete journals and rejected failed, missing and extra terminal records |
+| 656 | `a8aa4e5190722ee11cb930a74f906f7b16bfacd7` | Live archive and replay passed with verified fingerprints and rejected changed CSV timings, commands and archive identity |
+| 657 | `b50630d3c9ca339e1b931ffc888856ee0b686f24` | Verified compatible MPI and TCP deployment variants, incompatible graph scenarios and cross-backend rejection; mixed replay passed |
+| 658 | `158eda6678815f748f323d86f2bc425395b8d3ad` | Real graph archive mutations for computers 11 to 999, partition sizes and compromised total were rejected |
+| 659 | `73d767919346e8561437c5c0c11dee79f1511fe3` | Live archive rejected changed TCP ordering, scheduling, protocol, ports and workload; equivalent alternate backend settings compared successfully |
+| 660 | `6b78889e8ff05caecaf851c73a7e62b870246a15` | Live checks asserted the newer CSV side, file, column, expected/found values and incompatible manifest field |
+| 661 | `e8d93fb904701ee45408770463b68209fe7c7b73` | Full isolated distributed suite passed, including historical V1 compatibility and rejection of V2 with missing evidence; resolves audit milestone 627 |
+| 662 | `d63deea7cb8d9a19c0e58c00a00e9a68135ed4cd` | Fresh MPJ build, reference state tests and verified cross-rank graph passed |
+| 663 | `7a6b2de1d46555324d4e5496cbb2de76bef67749` | Fresh MPJ build and live global state assembly matched the reference across uneven and idle rank partitions |
+| 664 | `a461a776b8f3619f86b17892b0be1276f263e1d9` | Real MPI verified initial state and each step, including uneven partitions, idle ranks and convergence |
+| 665 | `97d9e525e296224039337e5182871ea56ade299a` | Diagnostic assertion checked exact step, owner, computer and state fields; live intermediate verification passed |
+| 666 | `a8f550b0241094158f500479630690be1f8cc355` | Process-level fixture passed final-only mode but opt-in verification rejected the transient step-4 rank-1 observation |
+| 667 | `df88933e312fa4ae6ece90ba8e92ef4e9d482dfe` | Tested the shared production validation on both valid states, stale/future steps and invalid activation values; live collective passed |
+| 668 | `6ceda5b99f046a6f54ee15864134165af5ce0a8d` | All 31 bounded launcher cases passed, including nine new uneven, idle-rank and boundary-defence cases across every exchange mode |
+| 669 | `398d31961d60646470229eb77724db0b2db21d26` | Four live cases passed: initial-only, immediate isolation convergence, boundary protection convergence and all 1001 snapshots at maximum steps |
+| 670 | `6cbcef6cc91e8f1d12f472ddc199520b73179897` | Fresh build and eight verified alternating trials; propagation means 143.693 ms final-only and 269.829 ms with step checks |
+| 671 | `35a388d234e70762b2826eeaf5607789c604f7e3` | Full isolated distributed regression passed, including adapter snapshot count, fault fixture and 35 bounded launch cases; resolves audit milestone 518 |
+| 672 | `ec68d4f46d599b31ad91d4e61a0b3b202b71954c` | Fresh isolated build and known format bytes verified metadata, defensive copying and SHA-256 coverage |
+| 673 | `2d69752403ca219ca90c880bbda9315e9a82989b` | Real MPJ completed-step snapshots matched the full reference for idle ranks, convergence and uneven boundaries |
+| 674 | `85b849bdeb698695be9bdd675549bb7f4fd4b15b` | Round trip passed; rejected truncated, corrupt, unsupported, wrong-workload and internally inconsistent state records |
+| 675 | `6b8a5ac0c02d755aa672a20ccbe5cc7dd1df1f49` | Verified create and atomic replacement, rejected overwrite of an unrelated file and preserved the newer graph snapshot |
+| 676 | `21dc1a8dcc7bf5377c189e66ec866604502d35e0` | Live three-rank jobs saved at steps 2, 4 and 5, and another stopped only after persisting step 4 |
+| 677 | `a5123ace7c7f60fddd4a0fb51d0c6560178cc59e` | Real three-rank checkpoint restored at step 4 by a fresh five-rank MPJ process; every restored node matched the reference |
+| 678 | `06d46b0deb75f2633fc24da2d67aeeecb437403b` | Separate three-rank save and five-rank restart matched the uninterrupted final graph; checked snapshots and payload accounting covered only the resumed interval |
+| 679 | `eb761534a08e3be3b6b9f4fa92573e8c47a28529` | Typed save-and-stop and restore passed with verified snapshot counts; PowerShell launcher verified stop/restart with a space in the path |
+| 680 | `7601c8b1f1a5340478e5b3a52390d45830d0cdee` | Restart across rank counts matched uninterrupted state and counted only new payloads; real MPJ rejected wrong workload and altered digest |
+| 681 | `98ccaf2bdd804b44e0f1e6ca5823aeea26d313e8` | Full isolated suite passed, including restart with changed ranks and exchange, checksum/config refusal and zero repeated steps after saved convergence; resolves audit milestones 533 and 543 |
+| 682 | `bd2717c820dd81b0f5deaedb046791c9c6dabc6b` | Fresh core build and three independent clients with real framed loopback workers persisted one result, resumed four, then reread all five without a worker |
+| 683 | `d51b09ea49152d71ed76940338851c4bb88ba598` | Existing owner lock from 989fd2d refused a second live client, preserved the checkpoint and was released for a subsequent client |
+| 684 | `bd03ec589eb9e571089d48f4b423307fbc00b7d6` | Rejected missing/trailing bytes, negative declared counts and invalid re-signed slots while preserving normal cross-JVM recovery |
+| 685 | `005f594cbef0bfb0ab31763e1d3dd6ed2c2e7c89` | Partial and interrupted writes preserved prior bytes; a new JVM restored them with an abandoned temporary file present |
+| 686 | `d6e76055fef296f554b9fcd6fcd416148b7cb150` | Injected unsupported atomic move after complete staging, preserved exact prior bytes, cleaned staging and restored them in a new JVM |
+| 687 | `1b9bd84ddf18ce15323cd62d2c800fd084261527` | Two loopback workers deterministically saved task 2 before blocked task 1; a replacement replayed 1, 3, 4 and 5 with original identities |
+| 688 | `99e5ae09da635d712b39bd0fb697cd9c7ba69d28` | A real client JVM halted during an unfinished staged write with its lock held; a new JVM restored one durable result and executed only four pending tasks |
+| 689 | `460114e168528337de1c28b899a9142e4d783204` | Framed fixture computed then lost the second reply; checkpoint restored only the verified first task, and one replacement session completed the four pending tasks |
+| 690 | `c00ff98e5cab4d8d502bfe0ec66cb8571d84518d` | Framed loss, resumed and restore-only cases verified terminal, persisted, attempt and possibly executed counts; legacy API tests passed |
+| 691 | `5142697616cbdff1500c6d616cadbc8f3c468966` | Full isolated suite passed including cross-JVM interruption and ownership, partial staging, atomic failure, sparse restore and ambiguous framed retries |
+| 692 | `55efc1efa44becfe18d600380b0e68f4ce83c80d` | Core and live legacy/framed checks passed; a 180 ms configured duration closed a local session before its 10-second idle limit |
+| 693 | `499c91df0b91a4388771a65e0ec7afa5a75488c0` | Real loopback sessions applied the earlier limit in both configurations and emitted the corresponding diagnostic |
+| 694 | `114ab022e05765483778bb946e40ed25b5611b7a` | Live regression verified both timeout orders and two successful framed sessions separated by a wait longer than the absolute limit |
+| 695 | `4d99cc9c13e0ededc921770a8ce71a5ebe9ff752` | Live sessions verified accepted/completed, denied, expired, idle and invalid events with compatible summary counters |
+| 696 | `ea9ba66c896e5d6ad283bfa78447f62f69c26c8b` | Real worker reported one active slot, requested backlog and session-budget shutdown; invalid backlog was rejected before listening |
+| 697 | `3f9b3333440068ceb63dfbc34cc1bdf763c2be36` | Local worker fixtures verified wrong result type/length, premature EOF, failure classification and that no following task was sent |
+| 698 | `2948d56cc71ef4e0f91dc41bf62bc1a78d359940` | Compiled historical 236374b in isolation; its real worker served legacy and refused framed opt-in. Current worker returned structured unsupported-version rejection |
+| 699 | `c02c87f9e2604d7875c8350c9d46784ea907b937` | Live IPv4-mapped address and expanded IPv6 loopback allowlists accepted their matching framed clients; prior denied-peer check passed |
+| 700 | `4edbc23711af04b0eed595c19e3f4b33e810c4d7` | Two real local clients showed one active processing slot, queued handoff, exact session-budget closure and unreachable health endpoint after exit |
+| 701 | `dbad70aee020446bf63736c99d5900ae9bc6b7a4` | Full isolated suite passed with 85 PowerShell reliability checks, IPv4/IPv6 live workers, resource limits and protocol regression; resolves audit milestone 564 |
+| 702 | `c8d09b9e7a4e0770bc943e6915284e61f3c1b028` | Bounded raw-byte line scanning and recent line/byte limits passed; both real MPJ adapters verified results with the default window |
+| 703 | `ca1d7558284bdc755a92c3775b83caa743596653` | Both adapters verified real results; a zero-diagnostics buffer preserved required rows, latest checkpoint evidence and rank failure markers |
+| 704 | `99a6c966d196107cc2e3f97483f592d4274a9884` | Verified exact UTF-8 input byte, line and truncation counts; both real adapters and checkpoint runs passed |
+| 705 | `b296cdf912bb7f63c8670a31e3eddd841af32048` | High-output child retained only the latest bounded diagnostic and verified records with exact counters; both actual MPJ adapters passed with zero ordinary retention |
+| 706 | `725c891309b20222e840dc178a2538f1a64fcee3` | High-output subprocess drained without blocking, stopped invoking a failed observer and returned its original exception as the cause |
+| 707 | `7d62ac426f3b53a77072e591da88489595931180` | A stalled observer was interrupted while high-output child verified successfully; dropped notices were counted and ordinary live adapter callbacks still matched |
+| 708 | `265688ac824cbf6f1158e21ffdcb69e2c6674d6b` | Timed-out child fixture verified both parent and child exited; bounded output and real MPJ batch remained operational |
+| 709 | `2c7baa238a818bf903fb31de10faab21bfdb3718` | Local child fixtures covered timeout with incomplete stdout, exited parent retaining an inherited pipe and caller cancellation; real MPJ backend matrix passed |
+| 710 | `114bc80a31a55d196dcb568a08ba6db814751336` | Verified typed timeout, exit code and bounded output, observer failure cause and real MPJ checkpoint refusal through compatible IOException paths |
+| 711 | `8bcbb84564d73576974fb6fa954a94547703ef31` | Full isolated suite passed both adapters, zero-retention results, high-output and slow/failed observers, plus timeout and process-tree cleanup; resolves audit milestone 585 |
+| 712 | `1980b2d9b6b4259126233089a8b19703e272730f` | Runtime trace recorded all six selected task IDs and retained independently visible reassignment and terminal events |
+| 713 | `56a9082f73d737ff2892ba9d48c527b7176d52b3` | Live worker trace saw request-write starts and flushed requests for tasks 1 and 2 but no dispatch for selected unsent task 3 |
+| 714 | `8937ffc73f3091e920cf906452605dbf3069f869` | Runtime fixtures distinguished unsent task 3 from the possibly executed task 2 and preserved existing charge/retry accounting |
+| 715 | `571b0a207d86acce2bcf30f7fbd4636cd072e922` | Live retry regressions verified write and flush ordering, uncertain outcome/retry/redispatch, retained monotonic sequence and uncharged unsent work |
+| 716 | `ae1303a55ab7145231109f83b62a352de5b7992c` | Real MPJ run emitted distinct start and completed-step records from all three ranks and verified the graph |
+| 717 | `376e3b3662588356765662d20907c8a2ba1ca13f` | Three live ranks each published one progress record in 120 steps, with separate start and final records; no progress is emitted until both time and step gaps are met |
+| 718 | `defe3d1f01e905db51de028f4bb1cc14152ba9be` | Live typed callbacks and retained records agreed for all ranks with zero ordinary diagnostic retention; result verification passed |
+| 719 | `856085b721eca3f182a0b43c5bea4d00c9a3edff` | Real idle ranks completed their lifecycle, injected failures published FAILED on all ranks, malformed/duplicate/incomplete traces were rejected and live cancellation emitted no completion |
+| 720 | `aacb77a693c6bada0897a430540308f361970106` | TCP and MPI CSV schema/identity, filtering and existing-file preservation verified against runtime traces |
+| 721 | `34129dfddeea2dba101f0270590d81995030d1ff` | Full isolated suite and 16 measured verified local trials passed; documented TCP transmission boundaries and live rank semantics, resolving audit milestones 574, 575 and 579 |
+| 722 | `d66316ceb1be00a42ebcf20c6d9922037394325c` | Live non-blocking ranks reconciled both timed regions to exchange wall time; metrics CSV and bounded result parser passed |
+| 723 | `19c8daf62ae9e0dd656dd74c63f2d6b914e1aa92` | Eight verified matched four-rank trials; mean propagation 329.029 ms before wait and 294.749 ms after wait; no runtime-overlap claim |
+| 724 | `0497f1dad8604f60ffbde011be4d48d0e2ebf092` | Versioned rank rows and CSV verified call counts for active/idle ranks, each exchange mode and resumed intervals |
+| 725 | `925513e0d896e61fe8ae028ec93843c2df91b0ad` | Live graph CSV verified logical counts and an empty runtime transport field; documented measurement boundary |
+| 726 | `d5b6cfcc4464d54fd4e96394cf07213f32121012` | Known fractions and zero-duration handling verified together with live graph CSV and idle ranks |
+| 727 | `72079c1a500e38ea0a6da48b93eabc8d4fa130ac` | Nine measured and three warmup four-rank runs verified full final state and boundary calls; retained raw CSV |
+| 728 | `4aa97710aa04c87f8bc4e7c1c92016632f30d613` | Live valid trial accepted; duplicate execution identities and mismatched strategy rejected |
+| 729 | `6af7c8dfebf2bc3879aa25e0970c30c05230e71b` | Formula edge cases and live four-rank CLI output with explicit 0.25 serial fraction verified |
+| 730 | `a0728816c0e0513d302793bbdef7ca95e7f012a6` | Fresh mixed archive and replay verified checkout fallback, compiled bundle and runtime jar fingerprints and archive integrity |
+| 731 | `9ab45feffb3b83054669396b3bb90f9af17e88fb` | Six comparable measured launches and full S31 isolated suite passed; logging and documentation distinguish local exchange timing from MPI wire activity |
+| 732 | `4e469bb6d71b347e65745fab02c988e94827e240` | All 11976 valid graph and rank combinations plus invalid bounds and empty rank indices passed from a fresh build |
+| 733 | `b9d542765d90b8d759efd4c7df1ed2f3ff944bd4` | Forty-two bounded MPI launches passed, including zero-step, converged isolation and twelve-rank whole-chain checks for every exchange mode |
+| 734 | `cc19152452c71ebb9f490efe33077f3159b5cddf` | Historical homogeneous rank versions, resumed jobs and bounded output passed; ambiguous markers, unsupported/mixed versions and invalid timing were rejected |
+| 735 | `f7701968fba97af49235b79c110f8dd17b41f68a` | Live isolated graph deployment succeeded without batch entry points; batch refused that deployment and passed from the full build |
+| 736 | `522770cde92db402e9fa97d76ce91beec68d8cbd` | Round-trip, noncanonical token rejection, actual interrupted graph archive and byte-preserving torn terminal record recovery passed |
+| 737 | `3861d539c32104a946ed3b724e8877376e9b18fa` | Unchanged archived TCP and graph arguments worked in a temporary project with spaces; refused TCP case left trace and later verified MPI case finished |
+| 738 | `907c12dd44af0da1f758a725626755064694a409` | Full fresh build, 24 Java suites, 85 TCP reliability checks, 42 bounded MPJ launches and all 11976 layouts passed |
+| 739 | `669a09f8de6d5956948c561f991548cb73019f11` | Remote Hamza tip confirmed, 176 snapshot sources compiled separately, TCP and 1/3/5/12-rank MPI application checks passed |
+| 740 | `fd17d61e2b311c053cd8e81f5c2cb75f1236d52a` | Original 170-row order and classifications and 16-commit coverage verified; 15 findings reconciled against third-plan evidence |
+| 741 | Commit containing this row, with subject `docs(distributed): close the third plan at the verified handover (unit 741)` | Checked the handover links, all 90 milestone mappings, remote branch tips, local attribution, and working-tree state |
+
+### Final third-plan checkpoint
+
+Units 652–741 are complete, one verified local commit per unit. No third-plan unit was classified as previously satisfied. Four original audit milestones retain that classification (556, 559, 560 and 562). The [original audit reconciliation](sultan-advanced-milestone-audit.md#third-plan-reconciliation) closes twelve of the fifteen original findings and records the scope of the three remaining partial measurements (516, 594 and 595).
+
+| Measure | Starting checkpoint | Final third-plan checkpoint |
+| --- | ---: | ---: |
+| Reachable on `sultan-distributed-mpi` | 194 | 284 |
+| Author-email matches for Sultan | 169 | 259 |
+| Combined unique reachable on Sultan and Hamza's recorded tips | 666 | 756 |
+| Local commits ahead of `origin/sultan-distributed-mpi` | 0 | 90 |
+
+The remote advertised Sultan at `194dec5e851b8e5894211c8955a3eaf958541c36`, Hamza at `b42ca26b09570716b9fb4014869ea8738e674efa`, and main at `f056db7c53c310ba58e3c39a43b3515c789290b3`. The 90 third-plan commits remain local. The isolated verification used the application source at unit 737 (`3861d53`). Units 738–741 record verification, compatibility, audit reconciliation, and handover.
+
+The implementation is ready for project-owned manual integration. Local verification passed 24 Java suites, 85 PowerShell TCP reliability checks, and 42 bounded MPJ launches. Hamza's read-only compatibility suite passed separately. Physical MPI placement and LAN tests, final application integration, evidence collection, and academic deliverables remain with the project members. [Regression results](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt) [Application compatibility](distributed-application-contract.md#december-9-compatibility-check) [Manual handover](sultan-manual-integration-handover.md#current-engineering-checkpoint)

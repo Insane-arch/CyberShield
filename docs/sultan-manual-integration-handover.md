@@ -1,5 +1,15 @@
 # Sultan's manual integration handover
 
+## Current engineering checkpoint
+
+The December 9 third plan is complete locally on `sultan-distributed-mpi`. The runtime and test source at `3861d539c32104a946ed3b724e8877376e9b18fa` passed a fresh isolated build and the full regression suite. Hamza's separate application snapshot `b42ca26b09570716b9fb4014869ea8738e674efa` passed its existing TCP and MPI integration paths against that build. The 90 local commits are ready for Sultan's manual push and the team's integration work. [Development checkpoint and commit ledger](sultan-development-progress.md#third-development-plan) [Verification record](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt)
+
+- For TCP, configure legacy or framed mode for the deployed workers, set the connection batch size and optional absolute session deadline, and resume an interrupted batch with the same ordered workload. An ambiguous task can be retried, so use independent tasks that tolerate replay. [Worker protocol](distributed-worker-protocol.md) [Checkpoint configuration](distributed-checkpoints.md)
+- For a partitioned graph, use `--verify-steps` for step-level reference checks. Use `--checkpoint DIR INTERVAL` and `--resume DIR` for new-process recovery. Restart can use a different rank count and exchange mode on the same saved workload. `MpjGraphExecution.runWithRankProgress` exposes bounded typed lifecycle events. [MPI graph configuration](mpj-graph-simulation.md)
+- Benchmark timing and application call counts describe the local MPJ workload. Runtime overlap, collective-internal traffic and wire bytes remain unmeasured. Physical rank placement and inter-host performance remain for the project members, along with physical LAN integration and final evidence. [Performance evidence](mpi-graph-performance.md)
+
+## Earlier local checkpoint
+
 Local engineering verification was completed on December 8, 2026 PKT. The
 project members own the December 10 physical tests, final integration, evidence,
 report, presentation, and submission.
@@ -254,9 +264,9 @@ The optional `BatchDiagnostics` interface exposes TCP lifecycle events
 and the graph adapter exposes per-rank metrics. The experiment archive
 stores verified benchmark CSVs and supports replay. Hamza's tested
 dashboard continues to use the fixed TCP and independent MPJ launchers.
-Select framed TCP only when the deployed workers support it. MPJ graph
-state persistence and restoration were deferred, and transparent rank
-recovery was not verified. See the [application contract](distributed-application-contract.md),
+Select framed TCP only when the deployed workers support it. The earlier
+checkpoint deferred MPJ graph state persistence and restoration. The current
+checkpoint above covers the verified new-process recovery path. See the [application contract](distributed-application-contract.md),
 [protocol guide](distributed-worker-protocol.md), and
 [experiment guide](distributed-experiments.md).
 

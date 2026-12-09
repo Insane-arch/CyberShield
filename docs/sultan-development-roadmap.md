@@ -1332,3 +1332,19 @@ Acceptance criteria:
 Do not create a competing primary GUI.
 
 Do not automatically merge branches.
+
+## Third development plan
+
+The December 9 plan was completed as 90 local commits, with a targeted check for each unit and a complete isolated regression at the final stage. The [development checkpoint](sultan-development-progress.md#third-development-plan) contains the unit-to-commit and verification ledger. The [audit reconciliation](sultan-advanced-milestone-audit.md#third-plan-reconciliation) records the revised status of the earlier findings.
+
+| Stage | Units | Scope |
+| --- | --- | --- |
+| S24 | 652–661 | Experiment integrity and result validation |
+| S25 | 662–671 | Step-by-step MPI correctness verification |
+| S26 | 672–681 | Distributed graph checkpoint and restart |
+| S27 | 682–691 | Checkpoint durability and crash recovery |
+| S28 | 692–701 | Protocol robustness and service protection |
+| S29 | 702–711 | MPI process lifecycle and diagnostic limits |
+| S30 | 712–721 | Distributed execution observability |
+| S31 | 722–731 | Performance analysis and experiment provenance |
+| S32 | 732–741 | Extended verification and stabilization |
