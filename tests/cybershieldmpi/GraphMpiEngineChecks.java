@@ -49,6 +49,16 @@ public final class GraphMpiEngineChecks {
         defendedReference.runStep();
         check(java.util.Arrays.equals(defended, defendedReference.state()),
                 "Distributed graph defense semantics disagree with sequential reference");
+        var stopped = new GraphReference(GraphTopology.ring(9), List.of(0), List.of(), List.of());
+        int completed = 0;
+        while (completed < 20) {
+            int[] prior = stopped.state();
+            stopped.runStep();
+            completed++;
+            if (GraphMpiEngine.converged(prior, stopped.state())) break;
+        }
+        check(completed == 5 && stopped.compromisedCount() == 9,
+                "Distributed convergence did not include the final unchanged synchronization step");
         System.out.println("PASS: five-rank collective kernel matches the sequential ring reference each step");
     }
     private static void check(boolean condition, String message) {

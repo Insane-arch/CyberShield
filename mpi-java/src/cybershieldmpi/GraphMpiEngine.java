@@ -50,4 +50,8 @@ public final class GraphMpiEngine {
         }
         return changed;
     }
+
+    public static boolean converged(int[] previous, int[] current) {
+        return changedCount(previous, current) == 0;
+    }
 }
