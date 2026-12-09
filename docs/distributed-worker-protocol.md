@@ -28,9 +28,38 @@ The optional health listener retains its separate configuration. The
 address allowlist provides filtering only. Use these plaintext protocols
 on the project network.
 
-The simulation listener processes one session at a time, requests a
-bounded pending connection backlog, caps each batch at 100 tasks and
-applies the configured idle-read timeout. Every accepted simulation
-connection counts against the existing session limit. This includes
-disallowed or malformed connections. The worker reports a stable
-violation category and closes the affected session.
+## Session limits and deployment
+
+The simulation listener processes one session at a time and accepts
+at most the configured session count. Every accepted simulation
+connection uses one slot in that budget, including disallowed or
+malformed connections. Each batch has at most 100 tasks. The worker
+requests a pending connection backlog of 16 by default. Set
+`-Dcybershield.connectionBacklog=N` for a requested backlog from 1 to 64.
+The operating system controls the effective pending queue.
+
+The positional read timeout still limits how long an individual blocking
+read may wait. Set `-Dcybershield.sessionTimeoutMs=N` before the class name
+to add an absolute deadline measured from acceptance on the simulation
+listener. The default value of zero disables it. The absolute timer
+closes the affected socket when its limit elapses. Simulation checks the
+same deadline between steps. New sessions start their own timers, and
+the health listener has a separate configuration.
+
+```powershell
+java '-Dcybershield.sessionTimeoutMs=5000' '-Dcybershield.connectionBacklog=4' '-Dcybershield.allowedPeers=127.0.0.1' -cp out cybershield.WorkerServer 127.0.0.1 5000 1000 10
+```
+
+Structured `CS_WORKER_SESSION_V1` lines show the session ordinal, event
+and verified tasks in a completed session. A session has an `ACCEPTED`
+event and one terminal event. Terminal outcomes are `COMPLETED`,
+`DENIED`, `EXPIRED`, `IDLE_TIMEOUT`, `INVALID` and `TRANSPORT_FAILURE`.
+The `CS_WORKER_SESSIONS_V1` line aggregates the counts. Admission
+diagnostics give the configured limits and the final admitted count.
+Existing human-readable summaries are still emitted.
+
+Local tests verified IPv4 and IPv6 peer selection, the order of the
+absolute and idle limits, serial admission, session-budget shutdown,
+and malformed framed replies. A worker built at `236374b` accepted
+legacy mode and closed an explicitly framed connection. The current
+worker returns a structured rejection for unsupported framed versions.
