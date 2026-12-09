@@ -1,7 +1,5 @@
 package cybershieldmpi;
 
-import java.util.Arrays;
-
 /** MPI collective graph propagation kernel. All ranks hold validated immutable topology metadata. */
 public final class GraphMpiEngine {
     private GraphMpiEngine() {
