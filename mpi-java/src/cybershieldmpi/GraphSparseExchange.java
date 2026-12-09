@@ -9,22 +9,32 @@ import mpi.Request;
 final class GraphSparseExchange {
     private static final int TAG = 711;
     private final List<GraphCommunicationPlan.Peer> peers;
+    private final int[][] sending;
+    private final int[][] receiving;
+    private final Request[] requests;
 
     GraphSparseExchange(GraphCommunicationPlan plan, int rank) {
         peers = plan.peers(rank);
+        sending = new int[peers.size()][];
+        receiving = new int[peers.size()][];
+        requests = new Request[peers.size() * 2];
+        for (int index = 0; index < peers.size(); index++) {
+            sending[index] = new int[peers.get(index).sendVertices().size() + 1];
+            receiving[index] = new int[peers.get(index).receiveVertices().size() + 1];
+        }
     }
 
     void blocking(int step, int[] state) throws MPIException {
         // The smallest rank with work left and its first peer choose each other.
-        for (var peer : peers) {
-            int[] sending = packet(step, state, peer.sendVertices());
-            int[] receiving = new int[peer.receiveVertices().size() + 1];
-            var status = MPI.COMM_WORLD.Sendrecv(sending, 0, sending.length, MPI.INT, peer.rank(), TAG,
-                    receiving, 0, receiving.length, MPI.INT, peer.rank(), TAG);
-            if (status.Get_count(MPI.INT) != receiving.length) {
+        for (int index = 0; index < peers.size(); index++) {
+            var peer = peers.get(index);
+            pack(step, state, peer.sendVertices(), sending[index]);
+            var status = MPI.COMM_WORLD.Sendrecv(sending[index], 0, sending[index].length, MPI.INT, peer.rank(), TAG,
+                    receiving[index], 0, receiving[index].length, MPI.INT, peer.rank(), TAG);
+            if (status.Get_count(MPI.INT) != receiving[index].length) {
                 throw new IllegalStateException("Sparse boundary message length mismatch.");
             }
-            apply(step, state, peer.receiveVertices(), receiving);
+            apply(step, state, peer.receiveVertices(), receiving[index]);
         }
     }
 
@@ -33,13 +43,9 @@ final class GraphSparseExchange {
         if (count == 0) {
             return;
         }
-        var requests = new Request[count * 2];
-        int[][] sending = new int[count][];
-        int[][] receiving = new int[count][];
         for (int index = 0; index < count; index++) {
             var peer = peers.get(index);
-            sending[index] = packet(step, state, peer.sendVertices());
-            receiving[index] = new int[peer.receiveVertices().size() + 1];
+            pack(step, state, peer.sendVertices(), sending[index]);
             requests[index] = MPI.COMM_WORLD.Irecv(receiving[index], 0, receiving[index].length,
                     MPI.INT, peer.rank(), TAG);
         }
@@ -57,13 +63,11 @@ final class GraphSparseExchange {
         }
     }
 
-    private static int[] packet(int step, int[] state, List<Integer> vertices) {
-        int[] packet = new int[vertices.size() + 1];
+    private static void pack(int step, int[] state, List<Integer> vertices, int[] packet) {
         packet[0] = step;
         for (int index = 0; index < vertices.size(); index++) {
             packet[index + 1] = state[vertices.get(index)];
         }
-        return packet;
     }
 
     private static void apply(int step, int[] state, List<Integer> vertices, int[] packet) {
