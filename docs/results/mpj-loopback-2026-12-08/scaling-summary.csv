@@ -1,0 +1,4 @@
+"ranks","trials","sequential_mean_ms","mpj_mean_ms","speedup_vs_sequential","relative_mpj_speedup","relative_scaling_efficiency","trials_csv"
+"1","6","286.7494","281.65195","1.01809840123599","1","1","mpj-1-ranks.csv"
+"3","6","298.935816666667","128.947283333333","2.31827929165368","2.18424105354682","0.728080351182273","mpj-3-ranks.csv"
+"5","6","283.84235","99.7823","2.84461622953169","2.82266444048694","0.564532888097388","mpj-5-ranks.csv"

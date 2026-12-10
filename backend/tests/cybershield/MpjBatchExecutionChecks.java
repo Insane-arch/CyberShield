@@ -1,0 +1,50 @@
+package cybershield;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MpjBatchExecutionChecks {
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
+        var configuration = new MpjBatchExecution.Configuration(environment, 5, 8, 7, 2, true, Duration.ofSeconds(30));
+        List<String> streamed = new ArrayList<>();
+        var run = MpjBatchExecution.run(configuration, streamed::add);
+        check(run.result().ranks() == 5 && run.result().roundRobin() && run.result().compromisedTotal() == 9,
+                "MPJ result did not match the requested run");
+        check(run.output().equals(streamed) && !run.processElapsed().isZero(), "MPJ diagnostics or timing were lost");
+        var expected = DistributedBatch.chainWorkload(8, 7, 2).stream()
+                .map(DistributedBatch.Task::sequentialTotal).toList();
+        check(run.result().tasks().stream().map(MpjBatchResult.Task::workerTotal).toList().equals(expected),
+                "Structured MPI totals disagree with the common sequential workload");
+        check(MpjBatchResult.parse(run.result().toLines()).equals(run.result()), "Structured result round trip failed");
+        try {
+            MpjBatchResult.parse(run.result().toLines().subList(0, 2));
+            throw new AssertionError("Accepted incomplete structured output");
+        } catch (IllegalArgumentException expectedFailure) {
+            check(expectedFailure.getMessage().contains("complete batch"), "Wrong incomplete-result diagnostic");
+        }
+        try {
+            var tooShort = new MpjBatchExecution.Configuration(environment, 5, 8, 7, 2, true, Duration.ofNanos(1));
+            MpjBatchExecution.run(tooShort, line -> {});
+            throw new AssertionError("MPJ process did not honor its deadline");
+        } catch (IOException expectedFailure) {
+            check(expectedFailure.getMessage().contains("timeout"), "Wrong process timeout diagnostic");
+        }
+        var essentialsOnly = new MpjBatchExecution.Configuration(environment, 3, 8, 7, 2, false,
+                Duration.ofSeconds(30), new MpjOutputLimits(0, 0, 256));
+        var compact = MpjBatchExecution.run(essentialsOnly, line -> {});
+        check(compact.result().compromisedTotal() == 9 && compact.outputStats().droppedLines() > 0
+                && compact.output().stream().allMatch(MpjBatchResult::requiredOutput),
+                "Low retention evicted a required batch result");
+        System.out.println("PASS: Configurable MPJ execution, structured results, progress and process deadline");
+    }
+}

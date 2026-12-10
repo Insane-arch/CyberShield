@@ -21,3 +21,6 @@ build/
 # Windows metadata
 Thumbs.db
 Desktop.ini
+
+# MPJ Express generated runtime logs
+mpjrun.log*

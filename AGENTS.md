@@ -1,9 +1,62 @@
-# CyberShield development
+# CyberShield — Integrated Project
 
-- The engineering deadline is December 9, 2026 at 11:59 PM Pakistan Standard Time. December 10 is reserved for the user's physical integration and submission.
-- Work in `D:\pdc-lab-project - Copy (2)` on `hamza-parallel-cuda`. Treat `main` and `sultan-distributed-mpi` as read-only. Keep discarded history untouched.
-- Follow [the development roadmap](docs/development-roadmap.md) in milestone order and resume from [the progress tracker](docs/development-progress.md). Keep milestone numbers distinct from actual commit counts.
-- Preserve existing outputs and benchmark evidence. Compile Java into a fresh temporary class directory. Run targeted verification before committing and phase regressions after integration. Record observed test and hardware results.
-- Keep all propagation inside the synthetic network model. Distributed workers execute simulator workloads on configured project peers.
-- Create meaningful local commits, stage specific files, and verify the branch, workspace, diff, commit hash, and commit count. Push only with authorization.
-- Prepare the software and handover instructions for physical verification by the user. Milestones 422, 515, and 516 belong to the user.
+## Project Members
+
+- Muhammad Hamza Naseer — 247121
+- Sultan Majeed — 247187
+
+Air University, Kharian Campus
+Parallel and Distributed Computing — Fall 2026
+
+## Implementation Ownership
+
+Hamza:
+- Sequential and parallel CPU execution
+- CUDA GPU implementation
+- Desktop GUI
+- Performance comparison
+- Application integration
+
+Sultan:
+- TCP distributed execution
+- MPI and MPJ Express
+- Worker management and scheduling
+- Distributed reliability and diagnostics
+- Distributed performance measurements
+
+## Repository Architecture
+
+- src/: Desktop application and CPU implementation
+- cuda/: Native CUDA implementation
+- scripts/: Desktop and CUDA automation
+- backend/: Distributed TCP and MPI implementation
+- docs/: Documentation and verification evidence
+
+The desktop and distributed backend must be compiled into
+separate class directories. Do not combine incompatible
+classes into a single classpath.
+
+## Development Rules
+
+- Preserve both members' implementation history.
+- Verify functionality before committing changes.
+- Create independently useful commits.
+- Stage and review relevant changes.
+- Do not commit generated binaries or temporary files.
+- Preserve genuine experimental measurements.
+- Clearly distinguish verified and unverified results.
+- Keep all attack propagation within the synthetic model.
+- Use only authorized network endpoints for distributed tests.
+
+## Release Verification
+
+- Build the desktop application.
+- Build CUDA executables.
+- Build the distributed backend.
+- Verify local TCP and MPI compatibility.
+- Verify physical distributed deployment where available.
+- Confirm history and report export.
+- Review documentation and release instructions.
+
+The original development branches remain available as
+historical records of the individual implementations.

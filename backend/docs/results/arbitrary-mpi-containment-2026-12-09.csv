@@ -1,0 +1,7 @@
+trial,case,parameters,ranks,vertices,steps,baseline,defended,prevented,propagation_reduction
+1,undefended,"",4,144,12,89,89,0,0.000000
+1,isolate-frontier,"--isolate-at=2:1,2:12",4,144,12,89,3,86,0.977273
+1,protect-wall,"--protect=3,15,27,39,51,63,75,87,99,111,123,135",4,144,12,89,35,54,0.613636
+2,undefended,"",4,144,12,89,89,0,0.000000
+2,isolate-frontier,"--isolate-at=2:1,2:12",4,144,12,89,3,86,0.977273
+2,protect-wall,"--protect=3,15,27,39,51,63,75,87,99,111,123,135",4,144,12,89,35,54,0.613636

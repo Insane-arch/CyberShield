@@ -1,0 +1,4 @@
+trial,execution_id,physical_machines,ranks,computers,edges,boundary_edges,partition_sizes,requested_steps,simulated_steps,scenario,exchange,convergence,warmups,sequential_ns,max_rank_propagation_ns,process_ns,rank_propagation_ns,rank_compute_ns,rank_exchange_ns,rank_convergence_ns,application_payloads,application_payload_bytes,compromised,verified
+1,f65b56ce-453d-48a1-9ef9-479a8ecc1fd6,1,2,48,47,1,24|24,50,50,0,NONBLOCKING,false,1,3864900,160806100,736153000,160806100|158819300,389400|314800,160214500|158307600,0|0,100,800,48,true
+2,9229d668-0920-49e9-b44f-7b2ab26a0004,1,2,48,47,1,24|24,50,50,0,NONBLOCKING,false,1,3442100,151111800,839929700,151111800|150819400,358800|349400,150547700|150255500,0|0,100,800,48,true
+3,23b85e80-ebce-4781-96c9-23d70d4762c5,1,2,48,47,1,24|24,50,50,0,NONBLOCKING,false,1,3480400,143925000,701011900,143925000|143700800,364900|349100,143391700|143147700,0|0,100,800,48,true
