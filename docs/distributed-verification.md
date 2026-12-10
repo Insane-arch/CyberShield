@@ -13,6 +13,12 @@ The build writes core classes to `out` and MPI classes to `out/mpi`.
 The combined test runs in an isolated temporary workspace with a fresh build.
 It retains logs after a failure. Pass `-KeepArtifacts` to retain successful logs
 and classes. Pass `-CoreOnly` to either command for TCP-only work without MPJ.
+The build validates that `javac` is Java 17 or newer before compiling. Override
+the minimum only when validating a compatible toolchain explicitly:
+
+```powershell
+& ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 21
+```
 
 ## Alternate build output
 

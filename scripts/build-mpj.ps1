@@ -6,7 +6,9 @@
 
 param(
     [string]$OutputDirectory = "out",
-    [switch]$CoreOnly
+    [switch]$CoreOnly,
+    [ValidateRange(8, 99)]
+    [int]$MinimumJavaMajor = 17
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,6 +36,26 @@ try {
     if ($null -eq $compiler) {
         throw "javac was not found. Add your JDK bin directory to PATH."
     }
+
+    $versionOutput = & $compiler.Source -version 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to determine the javac version."
+    }
+    $versionText = ($versionOutput | Out-String).Trim()
+    $versionMatch = [regex]::Match($versionText, '(?:javac\s+|java version\s+|openjdk version\s+)(?<version>\d+)')
+    if (!$versionMatch.Success) {
+        throw "Unable to parse javac version output: $versionText"
+    }
+    $versionParts = $versionMatch.Groups['version'].Value.Split('.')
+    $javaMajor = if ($versionParts[0] -eq '1' -and $versionParts.Count -gt 1) {
+        [int]$versionParts[1]
+    } else {
+        [int]$versionParts[0]
+    }
+    if ($javaMajor -lt $MinimumJavaMajor) {
+        throw "Java $MinimumJavaMajor or newer is required; found javac $versionText."
+    }
+    Write-Host "Using javac $versionText (major $javaMajor)."
 
     if (!$CoreOnly) {
         if ([string]::IsNullOrWhiteSpace($env:MPJ_HOME)) {
