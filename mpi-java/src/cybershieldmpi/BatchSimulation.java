@@ -279,7 +279,12 @@ public class BatchSimulation {
                 System.out.println(
                         "Collectives: Broadcast, Scatterv, Gatherv, Reduce.");
                 System.out.println(
-                        "Execution mode: local multicore; no speedup measured.");
+                        "Execution mode: " + (args.length < 3 ? "unknown" : switch (args[2]) {
+                            case "multicore", "smpdev" -> "local multicore";
+                            case "niodev" -> "niodev cluster configuration";
+                            default -> args[2];
+                        }) + "; no speedup measured."
+                    );
             }
         } finally {
             MPI.Finalize();
