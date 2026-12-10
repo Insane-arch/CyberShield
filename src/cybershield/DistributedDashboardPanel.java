@@ -1,729 +1,207 @@
 package cybershield;
 
-import java.awt.BorderLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
-import java.nio.file.Path;
+import java.awt.*;
+import java.nio.file.*;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JFileChooser;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
-import javax.swing.JTabbedPane;
-import javax.swing.JTable;
-import javax.swing.JTextArea;
-import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
-import javax.swing.SpinnerNumberModel;
+import java.util.Locale;
+import java.util.function.Consumer;
+import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
+/** Unified TCP and MPI desktop workspace. */
 final class DistributedDashboardPanel extends JPanel {
-
-    private final JButton run =
-            new JButton("Run distributed comparison");
-
-    private final JButton runMpi =
-            new JButton("Run local MPI batch");
-
-    private final JButton runCluster =
-            new JButton("Run physical MPI batch");
-
-    private final JButton cancel =
-            new JButton("Cancel run");
-
-    private final JSpinner ranks = new JSpinner(
-            new SpinnerNumberModel(
-                    3,
-                    MpjConfiguration.MIN_RANKS,
-                    MpjConfiguration.MAX_RANKS,
-                    1));
-
-    private final JLabel timing =
-            new JLabel("Timing appears after a verified run.");
-
-    private final DistributedPerformancePanel performance =
-            new DistributedPerformancePanel();
-
+    private final JButton run = new JButton("Run distributed comparison"),
+            runMpi = new JButton("Run local MPI batch"), runCluster = new JButton("Run physical MPI batch"),
+            cancel = new JButton("Cancel run"), networkSetup = new JButton("Update network…");
+    private final JSpinner ranks = new JSpinner(new SpinnerNumberModel(3, MpjConfiguration.MIN_RANKS, MpjConfiguration.MAX_RANKS, 1));
+    private final JSpinner connectTimeout = new JSpinner(new SpinnerNumberModel(5000, 1, 3_600_000, 500)),
+            readTimeout = new JSpinner(new SpinnerNumberModel(10000, 1, 3_600_000, 500));
+    private final JLabel status = new JLabel("Workers have not been contacted."),
+            timing = new JLabel("Timing appears after a verified run."), networkStatus = new JLabel("No physical network profile selected.");
+    private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
-
-    private final DefaultTableModel workerRows =
-            resultModel("Worker endpoint");
-
-    private final DefaultTableModel mpiRows =
-            resultModel("Rank");
-
-    private final JTextArea output =
-            new JTextArea(12, 65);
-
-    private final JPanel configuration =
-            new JPanel(new GridBagLayout());
-
-    private final JCheckBox localWorkers = new JCheckBox(
-            "Launch three local loopback workers for this run");
-
-    private final JLabel status =
-            new JLabel("Workers have not been contacted.");
-
-    private final JTextField classes =
-            new JTextField(28);
-
-    private final JTextField machines =
-            new JTextField(28);
-
-    private final List<JTextField> hosts =
-            new ArrayList<>();
-
-    private final List<JSpinner> ports =
-            new ArrayList<>();
-
-    private final JSpinner connectTimeout =
-            new JSpinner(new SpinnerNumberModel(
-                    5000, 1, 3_600_000, 500));
-
-    private final JSpinner readTimeout =
-            new JSpinner(new SpinnerNumberModel(
-                    10000, 1, 3_600_000, 500));
-
+    private final DefaultTableModel workerRows = resultModel("Worker endpoint"), mpiRows = resultModel("Rank");
+    private final JTextArea output = new JTextArea(12, 65);
+    private final JCheckBox localWorkers = new JCheckBox("Launch three local loopback workers for this run");
+    private final JTextField classes = new JTextField(24), machines = new JTextField(12);
+    private final List<JTextField> hosts = new ArrayList<>();
+    private final List<JSpinner> ports = new ArrayList<>();
+    private final Consumer<HistoryRecord> history;
     private Thread active;
+    private boolean activeCluster, cancellationRequested;
+    private final Path root;
+    private DesktopNetwork.Profile profile;
 
-    private final java.util.function.Consumer<HistoryRecord>
-            history;
+    DistributedDashboardPanel() { this(ignored -> {}); }
+    DistributedDashboardPanel(Consumer<HistoryRecord> history) {
+        super(new BorderLayout(10,10)); this.history = history;
+        Path project = Path.of(".").toAbsolutePath().normalize();
+        try { project = ProjectPaths.discover().getProjectRoot(); } catch (RuntimeException ignored) {}
+        root = project;
+        setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
 
-    DistributedDashboardPanel() {
-        this(ignored -> {});
-    }
+        JPanel top = new JPanel(new BorderLayout(0,10));
+        JPanel heading = new JPanel(new BorderLayout(8,5));
+        JLabel title = new JLabel("Distributed computing"); title.setFont(title.getFont().deriveFont(Font.BOLD,25f));
+        JLabel description = new JLabel("TCP workers  /  Local MPI  /  Physical MPI"); description.setForeground(DesktopAppearance.MUTED);
+        JPanel titles = new JPanel(new GridLayout(0,1,0,3)); titles.add(title); titles.add(description);
+        heading.add(titles,BorderLayout.CENTER); JPanel headActions=new JPanel(new FlowLayout(FlowLayout.RIGHT,0,2)); headActions.add(networkSetup); heading.add(headActions,BorderLayout.EAST);
+        top.add(heading,BorderLayout.NORTH);
 
-    DistributedDashboardPanel(
-            java.util.function.Consumer<HistoryRecord> history) {
+        JPanel config = new JPanel(); config.setLayout(new BoxLayout(config,BoxLayout.Y_AXIS));
+        JPanel backend = section("COMPILED BACKEND"); backend.setLayout(new BorderLayout(8,5));
+        JLabel classLabel = new JLabel("Sultan’s compiled classes"); classLabel.setLabelFor(classes);
+        classes.getAccessibleContext().setAccessibleName(classLabel.getText());
+        backend.add(classLabel, BorderLayout.WEST); backend.add(browser(classes,true),BorderLayout.CENTER);
+        Path found = DesktopNetwork.findBackend(root); if (found != null) classes.setText(found.toString());
+        config.add(backend); config.add(Box.createVerticalStrut(8));
 
-        super(new BorderLayout(8, 8));
-
-        this.history = history;
-
-        JLabel classLabel =
-                new JLabel("Sultan’s compiled classes");
-
-        classes.getAccessibleContext().setAccessibleName(
-                classLabel.getText());
-
-        addField(
-                classLabel,
-                browser(classes, true),
-                0, 0);
-
-        classLabel.setLabelFor(classes);
-
-        classes.setToolTipText(
-                "Select the distributed backend out directory.");
-
-        for (int index = 0;
-                index < DistributedConfiguration.WORKER_COUNT;
-                index++) {
-
-            JTextField host =
-                    new JTextField("127.0.0.1", 20);
-
-            JSpinner port = new JSpinner(
-                    new SpinnerNumberModel(
-                            5001 + index, 1, 65535, 1));
-
-            IntegerInputs.preserveUncommittedText(port);
-
-            hosts.add(host);
-            ports.add(port);
-
-            JLabel label =
-                    new JLabel("Worker " + (index + 1) + " host");
-
-            label.setLabelFor(host);
-
-            JLabel portLabel = new JLabel("Port");
-
-            portLabel.setLabelFor(port);
-
-            port.getAccessibleContext().setAccessibleName(
-                    "Worker " + (index + 1) + " port");
-
-            addField(label, host, index + 1, 0);
-            addField(portLabel, port, index + 1, 2);
+        JPanel tcp = section("TCP WORKERS"); tcp.setLayout(new GridBagLayout());
+        for (int i=0;i<DistributedConfiguration.WORKER_COUNT;i++) {
+            JTextField host = new JTextField("127.0.0.1",10);
+            JSpinner port = new JSpinner(new SpinnerNumberModel(5001+i,1,65535,1));
+            IntegerInputs.preserveUncommittedText(port); port.setPreferredSize(new Dimension(80,28));
+            port.getAccessibleContext().setAccessibleName("Worker "+(i+1)+" port");
+            host.getAccessibleContext().setAccessibleName("Worker "+(i+1)+" host");
+            hosts.add(host); ports.add(port);
+            field(tcp,new JLabel("Worker "+(i+1)),host,i,0,true);
+            field(tcp,new JLabel("Port"),port,i,2,false);
         }
-
-        for (var input :
-                List.of(connectTimeout, readTimeout, ranks)) {
-
-            IntegerInputs.preserveUncommittedText(input);
+        for (var spinner : List.of(connectTimeout,readTimeout,ranks)) {
+            IntegerInputs.preserveUncommittedText(spinner); spinner.setPreferredSize(new Dimension(95,28));
         }
+        field(tcp,new JLabel("Connect (ms)"),connectTimeout,3,0,false);
+        field(tcp,new JLabel("Read (ms)"),readTimeout,3,2,false);
+        GridBagConstraints opt = constraints(0,4); opt.gridwidth=4; localWorkers.setOpaque(false); tcp.add(localWorkers,opt);
 
-        addField(
-                new JLabel("Connection timeout (ms)"),
-                connectTimeout, 4, 0);
+        JPanel mpi = section("MPI CLUSTER"); mpi.setLayout(new GridBagLayout());
+        field(mpi,new JLabel("Ranks"),ranks,0,0,false);
+        JLabel machinesLabel = new JLabel("Machines file"); machines.getAccessibleContext().setAccessibleName("MPI machines file");
+        field(mpi,machinesLabel,browser(machines,false),1,0,true); machinesLabel.setLabelFor(machines);
+        JTextArea hint = new JTextArea("Physical mode requires running daemons, matching paths and current LAN addresses. Local mode needs no machines file.",3,22);
+        hint.setEditable(false); hint.setOpaque(false); hint.setLineWrap(true); hint.setWrapStyleWord(true); hint.setForeground(DesktopAppearance.MUTED);
+        GridBagConstraints h = constraints(0,2); h.gridwidth=2; h.weightx=1; h.fill=GridBagConstraints.HORIZONTAL; mpi.add(hint,h);
+        GridBagConstraints filler = constraints(0,3); filler.weighty=1; mpi.add(Box.createVerticalGlue(),filler);
+        JPanel sides = new JPanel(new GridLayout(1,2,9,0)); sides.setAlignmentX(Component.LEFT_ALIGNMENT); sides.add(tcp); sides.add(mpi); config.add(sides);
+        networkStatus.setForeground(DesktopAppearance.MUTED); networkStatus.setAlignmentX(Component.LEFT_ALIGNMENT); config.add(Box.createVerticalStrut(5)); config.add(networkStatus);
+        top.add(config,BorderLayout.CENTER); add(top,BorderLayout.NORTH);
 
-        addField(
-                new JLabel("Read timeout (ms)"),
-                readTimeout, 4, 2);
+        output.setEditable(false); output.setFont(new Font("Consolas",Font.PLAIN,12)); output.setMargin(new Insets(8,8,8,8));
+        output.getAccessibleContext().setAccessibleName("Coordinator output");
+        results.addTab("Run output",new JScrollPane(output));
+        results.addTab("Worker results",resultTable(workerRows,"Worker results"));
+        results.addTab("MPI results",resultTable(mpiRows,"MPI rank results"));
+        results.addTab("Performance",performance); add(results,BorderLayout.CENTER);
 
-        GridBagConstraints workerOptions =
-                new GridBagConstraints();
-
-        workerOptions.gridy = 5;
-        workerOptions.gridwidth = 4;
-        workerOptions.anchor =
-                GridBagConstraints.LINE_START;
-
-        configuration.add(localWorkers, workerOptions);
-
-        addField(new JLabel("MPI ranks"), ranks, 6, 0);
-
-        JLabel machinesLabel =
-                new JLabel("MPI machines file");
-
-        machines.getAccessibleContext().setAccessibleName(
-                "MPI machines file");
-
-        machines.setToolTipText(
-                "Required only for physical MPI cluster execution.");
-
-        addField(
-                machinesLabel,
-                browser(machines, false),
-                7, 0);
-
-        machinesLabel.setLabelFor(machines);
-
-        JLabel clusterHint = new JLabel(
-                "Physical MPI requires running daemons and matching backend paths.");
-
-        GridBagConstraints hint =
-                new GridBagConstraints();
-
-        hint.gridx = 0;
-        hint.gridy = 8;
-        hint.gridwidth = 4;
-        hint.anchor = GridBagConstraints.LINE_START;
-        hint.insets = new Insets(4, 6, 4, 6);
-
-        configuration.add(clusterHint, hint);
-
-        add(configuration, BorderLayout.NORTH);
-
-        status.getAccessibleContext().setAccessibleName(
-                "Distributed execution status");
-
-        JPanel actions = new JPanel(
-                new java.awt.FlowLayout(
-                        java.awt.FlowLayout.LEADING));
-
-        actions.add(run);
-        actions.add(runMpi);
-        actions.add(runCluster);
-        actions.add(cancel);
-
-        runCluster.setToolTipText(
-                "Execute the MPI batch using niodev cluster mode.");
-
-        JPanel footer =
-                new JPanel(new BorderLayout());
-
-        footer.add(actions, BorderLayout.NORTH);
-        footer.add(status, BorderLayout.CENTER);
-
-        timing.setToolTipText(
-                "Process time includes startup, verification and "
-                + "communication. Separate communication time "
-                + "is unavailable.");
-
-        footer.add(timing, BorderLayout.SOUTH);
-
-        add(footer, BorderLayout.SOUTH);
-
-        output.setEditable(false);
-
-        output.getAccessibleContext().setAccessibleName(
-                "Coordinator output");
-
-        results.addTab(
-                "Run output", new JScrollPane(output));
-
-        results.addTab(
-                "Worker results",
-                resultTable(workerRows, "Worker results"));
-
-        results.addTab(
-                "MPI results",
-                resultTable(mpiRows, "MPI rank results"));
-
-        results.addTab("Performance", performance);
-
-        add(results, BorderLayout.CENTER);
-
-        cancel.setEnabled(false);
-
-        run.addActionListener(event -> start(false, false));
-
-        runMpi.addActionListener(event -> start(true, false));
-
-        runCluster.addActionListener(event -> start(true, true));
-
-        cancel.addActionListener(event -> cancelRun());
+        JPanel actions = new JPanel(new GridLayout(2,2,7,6)); actions.add(run); actions.add(runMpi); actions.add(runCluster); actions.add(cancel);
+        actions.addComponentListener(new java.awt.event.ComponentAdapter(){ @Override public void componentResized(java.awt.event.ComponentEvent e){ GridLayout layout=(GridLayout)actions.getLayout(); int rows=actions.getWidth()>=880?1:2; if(layout.getRows()!=rows){layout.setRows(rows);actions.revalidate();} } });
+        JPanel footer=section("EXECUTION STATUS"); footer.setLayout(new BorderLayout(0,6));
+        footer.add(actions,BorderLayout.NORTH); status.setFont(status.getFont().deriveFont(Font.BOLD,13f));
+        status.getAccessibleContext().setAccessibleName("Distributed execution status"); footer.add(status,BorderLayout.CENTER);
+        timing.setForeground(DesktopAppearance.MUTED); timing.setToolTipText("Process time includes launch, verification and communication; it is not compute-only time.");
+        footer.add(timing,BorderLayout.SOUTH); add(footer,BorderLayout.SOUTH);
+        runCluster.setToolTipText("Launch the configured MPI cluster with niodev."); cancel.setEnabled(false);
+        run.addActionListener(e -> start(false,false)); runMpi.addActionListener(e -> start(true,false));
+        runCluster.addActionListener(e -> start(true,true)); cancel.addActionListener(e -> cancelRun());
+        networkSetup.addActionListener(e -> openNetworkSetup());
+        DesktopAppearance.polishTables(this);
     }
 
-    private JPanel browser(
-            JTextField field, boolean directory) {
-
-        JPanel panel = new JPanel(new BorderLayout(5, 0));
-
-        JButton browse = new JButton("Browse");
-
-        browse.setToolTipText(directory
-                ? "Select compiled backend directory"
-                : "Select MPI machines file");
-
-        browse.addActionListener(event -> {
-
-            JFileChooser chooser = new JFileChooser();
-
-            chooser.setFileSelectionMode(directory
-                    ? JFileChooser.DIRECTORIES_ONLY
-                    : JFileChooser.FILES_ONLY);
-
-            if (!field.getText().isBlank()) {
-                try {
-                    chooser.setSelectedFile(
-                            Path.of(field.getText().strip()).toFile());
-                } catch (IllegalArgumentException ignored) {
-                    // Open the default browser location.
-                }
-            }
-
-            if (chooser.showOpenDialog(this)
-                    == JFileChooser.APPROVE_OPTION) {
-
-                field.setText(
-                        chooser.getSelectedFile().getAbsolutePath());
-            }
-        });
-
-        panel.add(field, BorderLayout.CENTER);
-        panel.add(browse, BorderLayout.EAST);
-
-        return panel;
+    private static JPanel section(String name) {
+        JPanel panel = new JPanel(); panel.setBackground(DesktopAppearance.WHITE);
+        panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(DesktopAppearance.BORDER),
+                BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(BorderFactory.createEmptyBorder(),name),
+                        BorderFactory.createEmptyBorder(5,7,7,7))));
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT); return panel;
     }
-
-    private void cancelRun() {
-
-        if (active != null) {
-
-            cancel.setEnabled(false);
-
-            status.setText("Cancelling distributed run…");
-
-            active.interrupt();
-        }
+    private static GridBagConstraints constraints(int col,int row) {
+        GridBagConstraints c=new GridBagConstraints(); c.gridx=col;c.gridy=row;c.anchor=GridBagConstraints.LINE_START;c.insets=new Insets(3,3,3,3);return c;
     }
-
-    @Override
-    public void removeNotify() {
-        cancelRun();
-        super.removeNotify();
+    private static void field(JPanel parent,JLabel label,Component control,int row,int column,boolean stretch) {
+        label.setLabelFor(control); GridBagConstraints c=constraints(column,row);parent.add(label,c);
+        c.gridx++; if(stretch){c.fill=GridBagConstraints.HORIZONTAL;c.weightx=1;}parent.add(control,c);
     }
+    private JPanel browser(JTextField field,boolean directory) {
+        JPanel p=new JPanel(new BorderLayout(4,0));p.setOpaque(false); JButton button=new JButton("Browse");
+        button.setToolTipText(directory?"Choose backend out directory":"Choose MPI machines file");
+        button.addActionListener(e -> {
+            JFileChooser chooser=new JFileChooser();chooser.setFileSelectionMode(directory?JFileChooser.DIRECTORIES_ONLY:JFileChooser.FILES_ONLY);
+            if(!field.getText().isBlank()) try{chooser.setSelectedFile(Path.of(field.getText().strip()).toFile());}catch(IllegalArgumentException ignored){}
+            if(chooser.showOpenDialog(this)==JFileChooser.APPROVE_OPTION)field.setText(chooser.getSelectedFile().getAbsolutePath());
+        });p.add(field,BorderLayout.CENTER);p.add(button,BorderLayout.EAST);return p;
+    }
+    void openNetworkSetup() {
+        if(active!=null){JOptionPane.showMessageDialog(this,"Finish or cancel the current execution first.");return;}
+        DesktopNetwork.Profile chosen=DesktopNetwork.choose(this,root,hosts.getFirst().getText());
+        if(chosen==null)return;
+        profile=chosen;
+        for(JTextField host:hosts)host.setText(profile.peer());
+        localWorkers.setSelected(false);ranks.setValue(2);machines.setText(profile.machines().toString());
+        networkStatus.setText("Local: "+profile.local()+"  |  Peer: "+profile.peer()+"  |  Profile applied; verify connectivity.");
+        status.setForeground(DesktopAppearance.MUTED);status.setText("Endpoints updated. Restart workers/daemons if required and run a test.");
+    }
+    private void cancelRun(){if(active!=null){cancellationRequested=true;cancel.setEnabled(false);status.setText("Cancelling distributed run…");active.interrupt();}}
+    @Override public void removeNotify(){cancelRun();super.removeNotify();}
 
-    private void start(boolean mpi, boolean cluster) {
-
-        final DistributedConfiguration selected;
-        final MpjConfiguration mpiConfig;
-
+    private void start(boolean mpi,boolean cluster) {
+        if(active!=null)return;
+        final DistributedConfiguration tcp; final MpjConfiguration mpj;
         try {
-
-            selected = mpi
-                    ? null
-                    : selectedConfiguration();
-
-            mpiConfig = mpi
-                    ? (cluster
-                        ? selectedClusterConfiguration()
-                        : selectedMpiConfiguration())
-                    : null;
-
-        } catch (IllegalArgumentException failure) {
-
-            status.setText(failure.getMessage());
-            return;
-        }
-
-        boolean manageWorkers = localWorkers.isSelected();
-
-        (mpi ? mpiRows : workerRows).setRowCount(0);
-
-        results.setSelectedIndex(0);
-
-        performance.clear();
-
-        output.setText("");
-
-        timing.setText("Measuring…");
-
-        status.setText(cluster
-                ? "Launching physical MPI cluster…"
-                : mpi
-                    ? "Launching local MPI ranks…"
-                    : "Contacting the configured workers…");
-
-        run.setEnabled(false);
-        runMpi.setEnabled(false);
-        runCluster.setEnabled(false);
-        cancel.setEnabled(true);
-
-        cancel.setToolTipText(cluster
-                ? "Cancels the launcher; remote ranks may require manual cleanup."
-                : "Cancel the active execution.");
-
-        String mode = cluster
-                ? "MPI cluster"
-                : mpi ? "MPI" : "Coordinator";
-
-        active = Thread.ofPlatform()
-                .daemon(false)
-                .name("CyberShield-distributed")
-                .start(() -> {
-
-            String message;
-            String diagnostics = "";
-
-            DistributedComparison comparison = null;
-
+            if(profile!=null && (cluster && machines.getText().strip().equals(profile.machines().toString()) || !mpi && !localWorkers.isSelected() && hosts.stream().anyMatch(h->h.getText().strip().equals(profile.peer())))) {
+                try { if(DesktopNetwork.addresses().stream().noneMatch(a->a.ip().equals(profile.local()))) throw new IllegalArgumentException("Local IP changed. Use Update network before running."); }
+                catch(java.net.SocketException failure){throw new IllegalArgumentException("Cannot verify local network adapters.",failure);}
+            }
+            tcp=mpi?null:selectedConfiguration(); mpj=mpi?(cluster?selectedClusterConfiguration():selectedMpiConfiguration()):null; }
+        catch(IllegalArgumentException e){status.setForeground(DesktopAppearance.ERROR);status.setText(e.getMessage());return;}
+        boolean managed=localWorkers.isSelected();
+        (mpi?mpiRows:workerRows).setRowCount(0);results.setSelectedIndex(0);performance.clear();output.setText("");
+        timing.setText("Measuring…"); status.setForeground(DesktopAppearance.PRIMARY);
+        status.setText(cluster?"Launching physical MPI cluster…":mpi?"Launching local MPI ranks…":"Contacting the configured workers…");
+        run.setEnabled(false);runMpi.setEnabled(false);runCluster.setEnabled(false);networkSetup.setEnabled(false);cancel.setEnabled(true);
+        activeCluster=cluster;cancellationRequested=false;cancel.setToolTipText(cluster?"Cancels local launcher; remote ranks may require cleanup.":"Cancel active execution.");
+        String mode=cluster?"MPI cluster":mpi?"MPI":"Coordinator";
+        active=Thread.ofPlatform().daemon(false).name("CyberShield-distributed").start(()->{
+            String message;String details="";DistributedComparison comparison=null;
             try {
-
-                java.util.function.Consumer<String> stream =
-                        chunk -> SwingUtilities.invokeLater(
-                                () -> output.append(chunk));
-
-                if (mpi) {
-
-                    var result =
-                            new MpjExecutionService()
-                                    .execute(mpiConfig, stream);
-
-                    comparison =
-                            DistributedComparison.verify(result);
-
-                    message = result.tasks().size()
-                            + " tasks verified across "
-                            + mpiConfig.ranks()
-                            + (cluster
-                                ? " cluster ranks."
-                                : " local ranks.");
-
-                } else {
-
-                    var coordinator =
-                            new DistributedCoordinatorService();
-
-                    DistributedResult result =
-                            manageWorkers
-                            ? coordinator.executeWithLoopbackWorkers(
-                                    selected, stream)
-                            : coordinator.execute(selected, stream);
-
-                    comparison =
-                            DistributedComparison.verify(result);
-
-                    message = result.tasks().size()
-                            + " worker results match the local reference.";
-                }
-
-            } catch (InterruptedException
-                    | java.util.concurrent.CancellationException failure) {
-
-                message = mode + " run cancelled.";
-
-                if (cluster) {
-                    diagnostics =
-                            "Remote ranks may require manual cleanup.";
-                }
-
-                Thread.currentThread().interrupt();
-
-            } catch (
-                    NativeProcessExecutor.NativeProcessException failure) {
-
-                message = mode + " exited with code "
-                        + failure.getExitCode()
-                        + ". See the run output.";
-
-                diagnostics = failure.getStandardError();
-
-            } catch (
-                    java.io.IOException
-                    | IllegalArgumentException failure) {
-
-                message = mode
-                        + " run failed. See the run output.";
-
-                diagnostics = failure.getMessage();
-
-            } catch (RuntimeException failure) {
-
-                message = mode + " encountered an unexpected error.";
-
-                diagnostics = failure.toString();
-            }
-
-            DistributedComparison verified = comparison;
-
-            String details = diagnostics;
-            String completion = message;
-
-            SwingUtilities.invokeLater(() -> {
-
+                Consumer<String> stream=chunk->SwingUtilities.invokeLater(()->output.append(chunk));
+                if(mpi){var result=new MpjExecutionService().execute(mpj,stream);comparison=DistributedComparison.verify(result);
+                    message=result.tasks().size()+" tasks verified across "+mpj.ranks()+(cluster?" cluster ranks.":" local ranks.");}
+                else {var service=new DistributedCoordinatorService();var result=managed?service.executeWithLoopbackWorkers(tcp,stream):service.execute(tcp,stream);
+                    comparison=DistributedComparison.verify(result);message=result.tasks().size()+" worker results match the local reference.";}
+            } catch(InterruptedException|java.util.concurrent.CancellationException e){message=mode+" run cancelled.";if(cluster)details="Remote ranks may require manual cleanup.";Thread.currentThread().interrupt();}
+            catch(NativeProcessExecutor.NativeProcessException e){message=mode+" exited with code "+e.getExitCode()+". See the run output.";details=e.getStandardError();}
+            catch(java.io.IOException|IllegalArgumentException e){message=mode+" run failed. See the run output.";details=e.getMessage();}
+            catch(RuntimeException e){message=mode+" encountered an unexpected error.";details=e.toString();}
+            var verified=comparison;String diagnostic=details, completion=message;
+            SwingUtilities.invokeLater(()->{
                 try {
-
-                    if (details != null && !details.isBlank()) {
-
-                        output.append(
-                                System.lineSeparator() + details);
-                    }
-
-                    status.setText(completion);
-
-                    if (verified != null) {
-
-                        populate(
-                                mpi ? mpiRows : workerRows,
-                                verified.result());
-
-                        history.accept(
-                                ExternalHistoryCapture.distributed(
-                                        verified,
-                                        selected,
-                                        mpiConfig,
-                                        manageWorkers));
-
-                        results.setSelectedIndex(mpi ? 2 : 1);
-
-                        performance.showComparison(mode, verified);
-                    }
-
-                    if (verified == null) {
-
-                        timing.setText(
-                                "Timing requires a verified run.");
-
-                    } else {
-
-                        String speedup =
-                                verified.speedup().isPresent()
-                                ? String.format(
-                                        java.util.Locale.ROOT,
-                                        "%.3f×",
-                                        verified.speedup().getAsDouble())
-                                : "Unavailable";
-
-                        timing.setText(String.format(
-                                java.util.Locale.ROOT,
-                                "Local computation %.3f ms   |   "
-                                + "%s process %.3f ms   |   "
-                                + "Speedup incl. launch %s",
-                                verified.localCompute().toNanos()
-                                        / 1_000_000.0,
-                                mode,
-                                verified.result().elapsed().toNanos()
-                                        / 1_000_000.0,
-                                speedup));
-                    }
-
-                } finally {
-
-                    active = null;
-
-                    run.setEnabled(true);
-                    runMpi.setEnabled(true);
-                    runCluster.setEnabled(true);
-                    cancel.setEnabled(false);
-                }
+                    // Cancellation may arrive after computation but before the EDT handles the result.
+                    boolean cancelled=cancellationRequested;
+                    if(diagnostic!=null&&!diagnostic.isBlank())output.append(System.lineSeparator()+diagnostic);
+                    status.setText(cancelled?mode+" run cancelled.":completion);status.setForeground(!cancelled&&verified!=null?DesktopAppearance.SUCCESS:DesktopAppearance.ERROR);
+                    if(!cancelled&&verified!=null){populate(mpi?mpiRows:workerRows,verified.result());history.accept(ExternalHistoryCapture.distributed(verified,tcp,mpj,managed));
+                        results.setSelectedIndex(mpi?2:1);performance.showComparison(mode,verified);
+                        String speedup=verified.speedup().isPresent()?String.format(Locale.ROOT,"%.3f×",verified.speedup().getAsDouble()):"Unavailable";
+                        timing.setText(String.format(Locale.ROOT,"Local computation %.3f ms  |  %s process %.3f ms  |  Speedup incl. launch %s",verified.localCompute().toNanos()/1_000_000.0,mode,verified.result().elapsed().toNanos()/1_000_000.0,speedup));
+                    }else{timing.setText("Timing requires a verified run.");if(cancelled&&activeCluster)output.append("\nRemote ranks may require manual cleanup.");}
+                }finally{active=null;activeCluster=false;cancellationRequested=false;run.setEnabled(true);runMpi.setEnabled(true);runCluster.setEnabled(true);networkSetup.setEnabled(true);cancel.setEnabled(false);}
             });
         });
     }
-
-    private static DefaultTableModel resultModel(
-            String executor) {
-
-        return new DefaultTableModel(
-                new String[]{
-                    "Task", executor, "Defence",
-                    "Local count", "Remote count", "Match"
-                }, 0) {
-
-            @Override
-            public boolean isCellEditable(
-                    int row, int column) {
-                return false;
-            }
-
-            @Override
-            public Class<?> getColumnClass(int column) {
-
-                return switch (column) {
-                    case 0, 3, 4 -> Integer.class;
-                    case 5 -> Boolean.class;
-                    default -> String.class;
-                };
-            }
-        };
-    }
-
-    private static JScrollPane resultTable(
-            DefaultTableModel model, String name) {
-
-        JTable table = new JTable(model);
-
-        table.getAccessibleContext().setAccessibleName(name);
-
-        table.setAutoCreateRowSorter(true);
-
-        table.getColumnModel()
-                .getColumn(1)
-                .setPreferredWidth(175);
-
-        return new JScrollPane(table);
-    }
-
-    private static void populate(
-            DefaultTableModel model,
-            DistributedResult result) {
-
-        model.setRowCount(0);
-
-        for (var row : result.tasks()) {
-
-            model.addRow(new Object[]{
-                row.id(),
-                row.executor(),
-                row.defence().toString(),
-                row.local(),
-                row.remote(),
-                row.matches()
-            });
-        }
-    }
-
-    private void addField(
-            JLabel label,
-            java.awt.Component control,
-            int row,
-            int column) {
-
-        label.setLabelFor(control);
-
-        GridBagConstraints cells =
-                new GridBagConstraints();
-
-        cells.gridy = row;
-        cells.gridx = column;
-
-        cells.anchor =
-                GridBagConstraints.LINE_START;
-
-        cells.insets = new Insets(4, 6, 4, 6);
-
-        configuration.add(label, cells);
-
-        cells.gridx++;
-
-        cells.fill =
-                GridBagConstraints.HORIZONTAL;
-
-        cells.weightx = column == 0 ? 1 : 0;
-
-        configuration.add(control, cells);
-    }
-
-    boolean managesLocalWorkers() {
-        return localWorkers.isSelected();
-    }
-
-    MpjConfiguration selectedMpiConfiguration() {
-
-        return new MpjConfiguration(
-                selectedClasses(),
-                number(ranks),
-                MpjConfiguration.DEFAULT_TIMEOUT);
-    }
-
-    MpjConfiguration selectedClusterConfiguration() {
-
-        if (machines.getText().isBlank()) {
-
-            throw new IllegalArgumentException(
-                    "Select an MPI machines file.");
-        }
-
-        return new MpjConfiguration(
-                selectedClasses(),
-                number(ranks),
-                Duration.ofSeconds(90),
-                Path.of(machines.getText().strip()));
-    }
-
-    private Path selectedClasses() {
-
-        if (classes.getText().isBlank()) {
-
-            throw new IllegalArgumentException(
-                    "Enter the collaborator class directory.");
-        }
-
-        return Path.of(classes.getText().strip());
-    }
-
-    DistributedConfiguration selectedConfiguration() {
-
-        List<DistributedConfiguration.Endpoint> endpoints =
-                new ArrayList<>();
-
-        for (int index = 0; index < hosts.size(); index++) {
-
-            endpoints.add(
-                    new DistributedConfiguration.Endpoint(
-                            hosts.get(index).getText(),
-                            number(ports.get(index))));
-        }
-
-        if (localWorkers.isSelected()
-                && endpoints.stream().anyMatch(
-                        endpoint -> !endpoint.host()
-                                .equals("127.0.0.1"))) {
-
-            throw new IllegalArgumentException(
-                    "Local workers require 127.0.0.1 "
-                    + "for all three hosts.");
-        }
-
-        return new DistributedConfiguration(
-                selectedClasses(),
-                endpoints,
-                number(connectTimeout),
-                number(readTimeout));
-    }
-
-    private static int number(JSpinner spinner) {
-
-        try {
-
-            spinner.commitEdit();
-
-            return (Integer) spinner.getValue();
-
-        } catch (java.text.ParseException failure) {
-
-            throw new IllegalArgumentException(
-                    "Enter a valid number for each setting.",
-                    failure);
-        }
-    }
+    private static DefaultTableModel resultModel(String executor){return new DefaultTableModel(new String[]{"Task",executor,"Defence","Local count","Remote count","Match"},0){
+        @Override public boolean isCellEditable(int r,int c){return false;}
+        @Override public Class<?> getColumnClass(int c){return switch(c){case 0,3,4->Integer.class;case 5->Boolean.class;default->String.class;};}
+    };}
+    private static JScrollPane resultTable(DefaultTableModel model,String name){JTable table=new JTable(model);table.getAccessibleContext().setAccessibleName(name);table.setAutoCreateRowSorter(true);table.getColumnModel().getColumn(1).setPreferredWidth(160);DesktopAppearance.polishTables(table);return new JScrollPane(table);}
+    private static void populate(DefaultTableModel model,DistributedResult result){model.setRowCount(0);for(var row:result.tasks())model.addRow(new Object[]{row.id(),row.executor(),row.defence().toString(),row.local(),row.remote(),row.matches()});}
+    boolean managesLocalWorkers(){return localWorkers.isSelected();}
+    MpjConfiguration selectedMpiConfiguration(){return new MpjConfiguration(selectedClasses(),number(ranks),MpjConfiguration.DEFAULT_TIMEOUT);}
+    MpjConfiguration selectedClusterConfiguration(){if(machines.getText().isBlank())throw new IllegalArgumentException("Select an MPI machines file.");return new MpjConfiguration(selectedClasses(),number(ranks),Duration.ofSeconds(90),Path.of(machines.getText().strip()));}
+    private Path selectedClasses(){if(classes.getText().isBlank())throw new IllegalArgumentException("Enter the collaborator class directory.");return Path.of(classes.getText().strip());}
+    DistributedConfiguration selectedConfiguration(){List<DistributedConfiguration.Endpoint> endpoints=new ArrayList<>();for(int i=0;i<hosts.size();i++)endpoints.add(new DistributedConfiguration.Endpoint(hosts.get(i).getText(),number(ports.get(i))));
+        if(localWorkers.isSelected()&&endpoints.stream().anyMatch(e->!e.host().equals("127.0.0.1")))throw new IllegalArgumentException("Local workers require 127.0.0.1 for all three hosts.");
+        return new DistributedConfiguration(selectedClasses(),endpoints,number(connectTimeout),number(readTimeout));}
+    private static int number(JSpinner s){try{s.commitEdit();return (Integer)s.getValue();}catch(java.text.ParseException e){throw new IllegalArgumentException("Enter a valid number for each setting.",e);}}
 }

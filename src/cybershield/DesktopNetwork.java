@@ -1,0 +1,110 @@
+package cybershield;
+
+import java.awt.*;
+import java.io.IOException;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
+
+/** Local network profile editor; never changes operating-system configuration. */
+final class DesktopNetwork {
+    private DesktopNetwork() {}
+    record Address(String ip, String adapter) {
+        @Override public String toString() { return ip + "  |  " + adapter; }
+    }
+    record Profile(String local, String peer, Path machines) {}
+
+    static List<Address> addresses() throws SocketException {
+        var result = new ArrayList<Address>();
+        var adapters = NetworkInterface.getNetworkInterfaces();
+        if (adapters == null) return result;
+        for (var adapter : Collections.list(adapters)) {
+            if (!adapter.isUp() || adapter.isLoopback()) continue;
+            for (var address : Collections.list(adapter.getInetAddresses())) {
+                if (address instanceof Inet4Address && !address.isLinkLocalAddress()
+                        && !address.isLoopbackAddress() && !address.isAnyLocalAddress())
+                    result.add(new Address(address.getHostAddress(), adapter.getDisplayName()));
+            }
+        }
+        result.sort(Comparator.comparingInt(a -> {
+            String name = a.adapter().toLowerCase(Locale.ROOT);
+            if (name.contains("vmware") || name.contains("virtual") || name.contains("vethernet")) return 2;
+            return name.contains("wi-fi") || name.contains("wireless") || name.contains("ethernet") ? 0 : 1;
+        }));
+        return List.copyOf(result);
+    }
+
+    static String ipv4(String text) {
+        String value = text.strip(); String[] parts = value.split("\\.", -1);
+        if (parts.length != 4) throw new IllegalArgumentException("Enter four IPv4 octets, for example 192.168.1.5.");
+        int[] octets = new int[4];
+        for (int i=0; i<4; i++) {
+            if (!parts[i].matches("[0-9]{1,3}")) throw new IllegalArgumentException("Invalid IPv4 address.");
+            octets[i] = Integer.parseInt(parts[i]);
+            if (octets[i] > 255) throw new IllegalArgumentException("IPv4 octets must be between 0 and 255.");
+        }
+        if (octets[0] == 0 || octets[0] == 127 || octets[0] >= 224 || (octets[0] == 169 && octets[1] == 254))
+            throw new IllegalArgumentException("Choose a usable LAN unicast address, not loopback or link-local.");
+        return octets[0]+"."+octets[1]+"."+octets[2]+"."+octets[3];
+    }
+
+    static Profile saveProfile(Path root, String local, String peer) throws IOException {
+        local = ipv4(local); peer = ipv4(peer);
+        if (local.equals(peer)) throw new IllegalArgumentException("Both devices must have different IPv4 addresses.");
+        String selected = local;
+        if (addresses().stream().noneMatch(a -> a.ip().equals(selected)))
+            throw new IllegalArgumentException("The selected local IP is no longer active. Refresh network setup.");
+        Path directory = root.toAbsolutePath().normalize().resolve("out").resolve("cluster-config");
+        Files.createDirectories(directory);
+        Path file = Files.createTempFile(directory, "machines-", ".txt");
+        Files.writeString(file, local + "\n" + peer + "\n", StandardCharsets.US_ASCII);
+        return new Profile(local, peer, file);
+    }
+
+    static Profile choose(Component parent, Path root, String previousPeer) {
+        JComboBox<Address> local = new JComboBox<>();
+        JTextField peer = new JTextField(previousPeer == null || previousPeer.equals("127.0.0.1") ? "" : previousPeer, 18);
+        JLabel error = new JLabel(" "); error.setForeground(DesktopAppearance.ERROR);
+        Runnable refresh = () -> {
+            try {
+                local.removeAllItems(); for (Address address : addresses()) local.addItem(address);
+                error.setText(local.getItemCount() == 0 ? "No active LAN IPv4 address found." : " ");
+            } catch (SocketException failure) { error.setText("Cannot inspect adapters: " + failure.getMessage()); }
+        };
+        JButton refreshButton = new JButton("Refresh adapters"); refreshButton.addActionListener(e -> refresh.run());
+        JPanel form = new JPanel(new GridLayout(0,1,4,6));
+        form.add(new JLabel("This laptop: select the actual Wi-Fi / Ethernet adapter")); form.add(local); form.add(refreshButton);
+        form.add(new JLabel("Other laptop: IPv4 address from ipconfig")); form.add(peer);
+        JTextArea note = new JTextArea("Applies the peer IP to all three TCP workers, sets MPI ranks to two, and creates a new local machines file.\n\nNo firewall, hosts file, daemon or network adapter is changed. Both machines must already be on the same authorized LAN. Use Help > Test guide for the setup commands.", 6, 42);
+        note.setWrapStyleWord(true); note.setLineWrap(true); note.setEditable(false); note.setOpaque(false);
+        form.add(note); form.add(error); refresh.run();
+        for (;;) {
+            int result = JOptionPane.showConfirmDialog(parent, form, "Update network endpoints", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (result != JOptionPane.OK_OPTION) return null;
+            try {
+                Address selected = (Address)local.getSelectedItem();
+                if (selected == null) throw new IllegalArgumentException("Select an active local adapter.");
+                return saveProfile(root, selected.ip(), peer.getText());
+            } catch (IOException | IllegalArgumentException failure) { error.setText(failure.getMessage()); }
+        }
+    }
+
+    static Path findBackend(Path root) {
+        Path sibling = root.resolveSibling("CyberShield").resolve("out");
+        if (!root.toAbsolutePath().normalize().resolve("out").equals(sibling.toAbsolutePath().normalize()) && isBackend(sibling)) return sibling;
+        Path out = root.resolve("out");
+        if (!Files.isDirectory(out)) return null;
+        try (var dirs = Files.list(out)) {
+            return dirs.filter(Files::isDirectory).filter(p -> p.getFileName().toString().startsWith("collaborator-"))
+                    .map(p -> p.resolve("out")).filter(DesktopNetwork::isBackend)
+                    .sorted(Comparator.comparing((Path p) -> Files.isRegularFile(p.resolve("mpi/cybershieldmpi/BatchSimulation.class"))).reversed()
+                            .thenComparing(Path::toString)).findFirst().orElse(null);
+        } catch (IOException e) { return null; }
+    }
+    private static boolean isBackend(Path p) {
+        return Files.isRegularFile(p.resolve("cybershield/WorkerServer.class")) && Files.isRegularFile(p.resolve("cybershield/MultiWorkerCoordinator.class"));
+    }
+}

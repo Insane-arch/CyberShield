@@ -15,6 +15,8 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
@@ -33,37 +35,54 @@ import javax.swing.Timer;
 import javax.swing.table.DefaultTableModel;
 
 public class CyberShieldGUI extends JFrame {
+
     private final JComboBox<String> topologyBox =
-            new JComboBox<>(new String[]{"Chain", "Ring", "Star"});
+            new JComboBox<>(new String[]{
+                "Chain", "Ring", "Star"
+            });
 
     private final JComboBox<String> defenceBox =
             new JComboBox<>(new String[]{
-                "No defence", "Isolate source", "Protect middle"
+                "No defence",
+                "Isolate source",
+                "Protect middle"
             });
 
     private final JComboBox<String> modeBox =
             new JComboBox<>(new String[]{
-                "Sequential", "Pooled Parallel"
+                "Sequential",
+                "Pooled Parallel"
             });
 
     private final JSpinner sizeSpinner =
-            new JSpinner(new SpinnerNumberModel(7, 3, 1000, 1));
+            new JSpinner(new SpinnerNumberModel(
+                    7, 3, 1000, 1));
 
     private final JSpinner workerSpinner =
-            new JSpinner(new SpinnerNumberModel(3, 1, 32, 1));
+            new JSpinner(new SpinnerNumberModel(
+                    3, 1, 32, 1));
 
     private final JButton initializeButton =
             new JButton("Initialize network");
-    private final JButton stepButton = new JButton("Next step");
-    private final JButton runButton = new JButton("Run");
-    private final JButton pauseButton = new JButton("Pause");
-    private final JButton resetButton = new JButton("Reset");
+
+    private final JButton stepButton =
+            new JButton("Next step");
+
+    private final JButton runButton =
+            new JButton("Run");
+
+    private final JButton pauseButton =
+            new JButton("Pause");
+
+    private final JButton resetButton =
+            new JButton("Reset");
 
     private final JLabel summaryLabel =
             new JLabel("No network initialized.");
 
     private final JLabel statusLabel =
-            new JLabel("Choose settings, then initialize the network.");
+            new JLabel(
+                    "Choose settings, then initialize the network.");
 
     private final NetworkDiagramPanel diagramPanel =
             new NetworkDiagramPanel();
@@ -71,10 +90,15 @@ public class CyberShieldGUI extends JFrame {
     private final DefaultTableModel tableModel =
             new DefaultTableModel(
                     new Object[]{
-                        "Computer", "State", "Isolated", "Protected"
+                        "Computer",
+                        "State",
+                        "Isolated",
+                        "Protected"
                     }, 0) {
+
                 @Override
-                public boolean isCellEditable(int row, int column) {
+                public boolean isCellEditable(
+                        int row, int column) {
                     return false;
                 }
             };
@@ -82,35 +106,44 @@ public class CyberShieldGUI extends JFrame {
     private final Timer runTimer;
 
     private SimulationSession session;
+
     private boolean busy;
     private boolean running;
     private boolean pauseRequested;
     private boolean stable;
     private boolean failed;
     private boolean closing;
+
     private int currentStep;
+
     private String activeDescription = "";
 
-    /*
-     * Owns one network and its selected simulator.
-     * Only background workers execute steps or close the pool.
-     */
-    private static final class SimulationSession implements AutoCloseable {
+    private static final class SimulationSession
+            implements AutoCloseable {
+
         private final Network network;
+
         private final String topology;
+
         private final CpuStepExecution execution;
 
         private SimulationSession(
-                Network network, String topology,
-                boolean pooled, int workers) {
+                Network network,
+                String topology,
+                boolean pooled,
+                int workers) {
 
             this.network = network;
             this.topology = topology;
 
-            execution = pooled ? CpuStepExecution.pooled(network, workers) : CpuStepExecution.sequential(network);
+            execution = pooled
+                    ? CpuStepExecution.pooled(network, workers)
+                    : CpuStepExecution.sequential(network);
         }
 
-        private int runStep() throws InterruptedException {
+        private int runStep()
+                throws InterruptedException {
+
             return execution.runStep();
         }
 
@@ -125,510 +158,907 @@ public class CyberShieldGUI extends JFrame {
     }
 
     CyberShieldGUI(HistoryStore historyStore) {
+
         super("CyberShield - Network Attack Containment Simulator");
 
         runTimer = new Timer(400, event -> {
+
             if (running && !closing) {
                 advanceStep();
             }
         });
+
         runTimer.setRepeats(false);
 
-        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        setDefaultCloseOperation(
+                JFrame.DO_NOTHING_ON_CLOSE);
+
         setSize(1280, 850);
-        setMinimumSize(new Dimension(950, 650));
+
+        setMinimumSize(
+                new Dimension(950, 650));
+
         setLocationRelativeTo(null);
 
-        JPanel root = new JPanel(new BorderLayout(12, 12));
-        root.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        JPanel root =
+                new JPanel(new BorderLayout(12, 12));
+
+        root.setBorder(
+                BorderFactory.createEmptyBorder(
+                        16, 16, 16, 16));
+
         JTabbedPane workspaces = new JTabbedPane();
-        var runHistory = new RunHistoryPanel(historyStore);
-        workspaces.addTab("Network simulation", root);
+
+        RunHistoryPanel runHistory =
+                new RunHistoryPanel(historyStore);
+
+        // Network simulation workspace.
+        workspaces.addTab(
+                "Network simulation", root);
+
+        // CUDA workspace.
         try {
-            workspaces.addTab("CUDA / GPU", new CudaSimulationPanel(ProjectPaths.discover(), runHistory::record));
+
+            workspaces.addTab(
+                    "CUDA / GPU",
+                    new CudaSimulationPanel(
+                            ProjectPaths.discover(),
+                            runHistory::record));
+
         } catch (IllegalStateException unavailable) {
-            var message = new JLabel("Launch CyberShield from its project directory to use CUDA.");
-            message.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-            workspaces.addTab("CUDA / GPU", message);
+
+            JLabel message = new JLabel(
+                    "Launch CyberShield from its project "
+                    + "directory to use CUDA.");
+
+            message.setBorder(
+                    BorderFactory.createEmptyBorder(
+                            16, 16, 16, 16));
+
+            workspaces.addTab(
+                    "CUDA / GPU", message);
         }
-        workspaces.addTab("CPU parallelism", new CpuDashboardPanel(runHistory::record));
-        DistributedDashboardPanel distributed = new DistributedDashboardPanel(runHistory::record);
-        workspaces.addTab("Distributed", distributed);
-        workspaces.addTab("Performance comparison", new ComparisonDashboardPanel(distributed, runHistory::record));
-        workspaces.addTab("History and reports", runHistory);
+
+        // CPU parallelism workspace.
+        workspaces.addTab(
+                "CPU parallelism",
+                new CpuDashboardPanel(
+                        runHistory::record));
+
+        // TCP and MPI workspace.
+        DistributedDashboardPanel distributed =
+                new DistributedDashboardPanel(
+                        runHistory::record);
+
+        workspaces.addTab(
+                "Distributed", distributed);
+
+        // Unified performance workspace.
+        workspaces.addTab(
+                "Performance comparison",
+                new ComparisonDashboardPanel(
+                        distributed,
+                        runHistory::record));
+
+        // History workspace.
+        workspaces.addTab(
+                "History and reports",
+                runHistory);
+
         runHistory.requestReload();
+
+        DesktopAppearance.configureNavigation(
+                workspaces);
+
         setContentPane(workspaces);
 
-        JPanel heading = new JPanel(new GridLayout(0, 1, 0, 5));
-        JLabel title = new JLabel("CyberShield");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 26f));
-        heading.add(title);
-        heading.add(new JLabel("Network Attack Containment Simulator"));
-        heading.add(new JLabel(
-                "Muhammad Hamza Naseer - 247121"
-                + "    |    Sultan Majeed - 247187"));
+        // Main heading.
+        JPanel heading = new JPanel();
 
+        heading.setLayout(
+                new BoxLayout(
+                        heading, BoxLayout.Y_AXIS));
+
+        JLabel title =
+                new JLabel("Network simulation");
+
+        title.setFont(
+                title.getFont().deriveFont(
+                        Font.BOLD, 26f));
+
+        title.setAlignmentX(LEFT_ALIGNMENT);
+
+        JLabel subtitle = new JLabel(
+                "Network Attack Containment Simulator");
+
+        subtitle.setAlignmentX(LEFT_ALIGNMENT);
+
+        JLabel authors = new JLabel(
+                "Muhammad Hamza Naseer - 247121"
+                + "    |    Sultan Majeed - 247187");
+
+        authors.setAlignmentX(LEFT_ALIGNMENT);
+
+        heading.add(title);
+        heading.add(Box.createVerticalStrut(4));
+        heading.add(subtitle);
+        heading.add(Box.createVerticalStrut(4));
+        heading.add(authors);
+
+        heading.add(Box.createVerticalStrut(8));
+
+        heading.add(
+                DesktopAppearance.capabilityStrip());
+
+        // Network configuration.
         JPanel configuration =
-                new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+                new JPanel(new FlowLayout(
+                        FlowLayout.LEFT, 10, 6));
+
         configuration.add(new JLabel("Topology:"));
         configuration.add(topologyBox);
+
         configuration.add(new JLabel("Computers:"));
         configuration.add(sizeSpinner);
+
         configuration.add(new JLabel("Defence:"));
         configuration.add(defenceBox);
 
+        // CPU execution configuration.
         JPanel execution =
-                new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+                new JPanel(new FlowLayout(
+                        FlowLayout.LEFT, 10, 6));
+
         execution.add(new JLabel("Execution:"));
         execution.add(modeBox);
+
         execution.add(new JLabel("Workers:"));
         execution.add(workerSpinner);
+
         execution.add(new JLabel(
                 "Settings apply when you initialize a network."));
 
+        // Simulation controls.
         JPanel actions =
-                new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+                new JPanel(new FlowLayout(
+                        FlowLayout.LEFT, 10, 4));
+
         actions.add(initializeButton);
         actions.add(stepButton);
         actions.add(runButton);
         actions.add(pauseButton);
         actions.add(resetButton);
 
-        JPanel controls = new JPanel(new GridLayout(0, 1));
+        JPanel controls =
+                new JPanel(new GridLayout(0, 1));
+
+        controls.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Simulation controls"));
+
         controls.add(configuration);
         controls.add(execution);
         controls.add(actions);
 
-        JPanel top = new JPanel(new BorderLayout(0, 12));
+        JPanel top =
+                new JPanel(new BorderLayout(0, 12));
+
         top.add(heading, BorderLayout.NORTH);
         top.add(controls, BorderLayout.CENTER);
+
         root.add(top, BorderLayout.NORTH);
 
+        // Network state table.
         JTable table = new JTable(tableModel);
-        table.setRowHeight(26);
+
+        table.setRowHeight(28);
         table.setFillsViewportHeight(true);
-        table.getTableHeader().setReorderingAllowed(false);
 
-        JScrollPane tableScroll = new JScrollPane(table);
+        table.getTableHeader()
+                .setReorderingAllowed(false);
+
+        JScrollPane tableScroll =
+                new JScrollPane(table);
+
         tableScroll.setBorder(
-                BorderFactory.createTitledBorder("Computer states"));
-        tableScroll.setMinimumSize(new Dimension(300, 200));
+                BorderFactory.createTitledBorder(
+                        "Computer states"));
 
-        JScrollPane diagramScroll = new JScrollPane(diagramPanel);
+        tableScroll.setMinimumSize(
+                new Dimension(240, 180));
+
+        // Network diagram.
+        JScrollPane diagramScroll =
+                new JScrollPane(diagramPanel);
+
         diagramScroll.setBorder(
-                BorderFactory.createTitledBorder("Network diagram"));
-        diagramScroll.setMinimumSize(new Dimension(300, 200));
+                BorderFactory.createTitledBorder(
+                        "Network diagram"));
 
-        JSplitPane splitPane = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT, tableScroll, diagramScroll);
+        diagramScroll.setMinimumSize(
+                new Dimension(240, 180));
+
+        JSplitPane splitPane =
+                new JSplitPane(
+                        JSplitPane.HORIZONTAL_SPLIT,
+                        tableScroll,
+                        diagramScroll);
+
         splitPane.setResizeWeight(0.36);
-        splitPane.setDividerLocation(420);
+        splitPane.setDividerLocation(340);
         splitPane.setContinuousLayout(true);
+        splitPane.setDividerSize(7);
+
         root.add(splitPane, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new GridLayout(0, 1, 0, 6));
+        // Execution status.
+        JPanel footer =
+                new JPanel(new GridLayout(0, 1, 0, 6));
+
+        footer.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Simulation status"));
+
         footer.add(summaryLabel);
         footer.add(statusLabel);
+
         root.add(footer, BorderLayout.SOUTH);
 
-        initializeButton.addActionListener(event -> initializeNetwork());
-        modeBox.addActionListener(event -> refreshControls());
+        // Button events.
+        initializeButton.addActionListener(
+                event -> initializeNetwork());
+
+        modeBox.addActionListener(
+                event -> refreshControls());
 
         stepButton.addActionListener(event -> {
+
             if (!running) {
                 advanceStep();
             }
         });
 
-        runButton.addActionListener(event -> startRunning());
-        pauseButton.addActionListener(event -> pauseRunning());
-        resetButton.addActionListener(event -> resetNetwork());
+        runButton.addActionListener(
+                event -> startRunning());
+
+        pauseButton.addActionListener(
+                event -> pauseRunning());
+
+        resetButton.addActionListener(
+                event -> resetNetwork());
 
         addWindowListener(new WindowAdapter() {
+
             @Override
             public void windowClosing(WindowEvent event) {
                 requestWindowClose();
             }
         });
 
+        DesktopAppearance.polishTables(workspaces);
+
         refreshControls();
     }
 
     private void refreshControls() {
-        boolean idle = !busy && !running && !closing;
-        boolean canStep = idle && session != null && !stable && !failed;
+
+        boolean idle =
+                !busy && !running && !closing;
+
+        boolean canStep =
+                idle
+                && session != null
+                && !stable
+                && !failed;
 
         topologyBox.setEnabled(idle);
         defenceBox.setEnabled(idle);
         sizeSpinner.setEnabled(idle);
         modeBox.setEnabled(idle);
-        workerSpinner.setEnabled(idle && modeBox.getSelectedIndex() == 1);
+
+        workerSpinner.setEnabled(
+                idle && modeBox.getSelectedIndex() == 1);
+
         initializeButton.setEnabled(idle);
 
         stepButton.setEnabled(canStep);
         runButton.setEnabled(canStep);
-        pauseButton.setEnabled(running && !closing);
-        resetButton.setEnabled(idle && session != null);
+
+        pauseButton.setEnabled(
+                running && !closing);
+
+        resetButton.setEnabled(
+                idle && session != null);
     }
 
     private Network createNetwork(
-            String topology, int size, int scenario) {
+            String topology,
+            int size,
+            int scenario) {
 
         switch (topology) {
+
             case "Chain":
-                return NetworkFactory.createChainScenario(size, scenario);
+                return NetworkFactory.createChainScenario(
+                        size, scenario);
+
             case "Ring":
-                return NetworkFactory.createRingScenario(size, scenario);
+                return NetworkFactory.createRingScenario(
+                        size, scenario);
+
             case "Star":
-                return NetworkFactory.createStarScenario(size, scenario);
+                return NetworkFactory.createStarScenario(
+                        size, scenario);
+
             default:
-                throw new IllegalArgumentException("Unknown topology.");
+                throw new IllegalArgumentException(
+                        "Unknown topology.");
         }
     }
 
     private void initializeNetwork() {
+
         if (busy || running || closing) {
             return;
         }
 
-        boolean pooled = modeBox.getSelectedIndex() == 1;
+        boolean pooled =
+                modeBox.getSelectedIndex() == 1;
 
         try {
+
             sizeSpinner.commitEdit();
+
             if (pooled) {
                 workerSpinner.commitEdit();
             }
+
         } catch (java.text.ParseException exception) {
-            showInputError("Enter whole numbers for computers and workers.");
+
+            showInputError(
+                    "Enter whole numbers for computers and workers.");
+
             return;
         }
 
-        int size = ((Number) sizeSpinner.getValue()).intValue();
-        int workers = ((Number) workerSpinner.getValue()).intValue();
+        int size =
+                ((Number) sizeSpinner.getValue())
+                        .intValue();
+
+        int workers =
+                ((Number) workerSpinner.getValue())
+                        .intValue();
 
         if (size < 3 || size > 1000) {
-            showInputError("Computers must be between 3 and 1000.");
+
+            showInputError(
+                    "Computers must be between 3 and 1000.");
+
             return;
         }
 
-        if (pooled && (workers < 1 || workers > 32 || workers > size)) {
+        if (pooled
+                && (workers < 1
+                    || workers > 32
+                    || workers > size)) {
+
             showInputError(
                     "Workers must be between 1 and "
-                    + Math.min(32, size) + " for this network.");
+                    + Math.min(32, size)
+                    + " for this network.");
+
             return;
         }
 
-        String topology = (String) topologyBox.getSelectedItem();
+        String topology =
+                (String) topologyBox.getSelectedItem();
 
         int scenario;
+
         switch (defenceBox.getSelectedIndex()) {
+
             case 1:
                 scenario = NetworkFactory.ISOLATION;
                 break;
+
             case 2:
                 scenario = NetworkFactory.PROTECTION;
                 break;
+
             default:
                 scenario = NetworkFactory.NO_DEFENCE;
         }
 
         SimulationSession previous = session;
+
         session = null;
+
         clearDisplay();
 
         runTimer.stop();
+
         busy = true;
+
         refreshControls();
-        statusLabel.setText("Preparing simulation and releasing old workers...");
+
+        statusLabel.setText(
+                "Preparing simulation and releasing old workers...");
 
         new SwingWorker<SimulationSession, Void>() {
+
             @Override
             protected SimulationSession doInBackground() {
+
                 if (previous != null) {
                     previous.close();
                 }
 
                 Network freshNetwork =
-                        createNetwork(topology, size, scenario);
+                        createNetwork(
+                                topology, size, scenario);
 
                 return new SimulationSession(
-                        freshNetwork, topology, pooled, workers);
+                        freshNetwork,
+                        topology,
+                        pooled,
+                        workers);
             }
 
             @Override
             protected void done() {
+
                 try {
+
                     session = get();
+
                     currentStep = 0;
+
                     stable = false;
                     failed = false;
                     pauseRequested = false;
 
                     String defence = "No defence";
+
                     if (scenario == NetworkFactory.ISOLATION) {
+
                         defence = "Computer 1 isolated";
-                    } else if (scenario == NetworkFactory.PROTECTION) {
-                        defence = "Computer " + (size / 2 + 1) + " protected";
+
+                    } else if (
+                            scenario == NetworkFactory.PROTECTION) {
+
+                        defence = "Computer "
+                                + (size / 2 + 1)
+                                + " protected";
                     }
 
                     String mode = pooled
-                            ? "Pooled Parallel (" + workers + " workers)"
+
+                            ? "Pooled Parallel ("
+                                + workers + " workers)"
+
                             : "Sequential";
 
                     activeDescription =
-                            topology + " | " + defence + " | " + mode;
+                            topology
+                            + " | " + defence
+                            + " | " + mode;
 
                     displayNetwork();
+
                     statusLabel.setText(
-                            activeDescription + " | Step 0 | Ready");
+                            activeDescription
+                            + " | Step 0 | Ready");
+
                 } catch (InterruptedException exception) {
+
                     Thread.currentThread().interrupt();
-                    statusLabel.setText("Initialization interrupted.");
+
+                    statusLabel.setText(
+                            "Initialization interrupted.");
+
                 } catch (ExecutionException exception) {
-                    statusLabel.setText("Initialization failed.");
-                    showError("Initialization error", exception.getCause());
+
+                    statusLabel.setText(
+                            "Initialization failed.");
+
+                    showError(
+                            "Initialization error",
+                            exception.getCause());
+
                 } finally {
                     finishOperation();
                 }
             }
+
         }.execute();
     }
 
     private void showInputError(String message) {
+
         JOptionPane.showMessageDialog(
-                this, message, "Invalid configuration",
+                this,
+                message,
+                "Invalid configuration",
                 JOptionPane.WARNING_MESSAGE);
     }
 
     private void startRunning() {
-        if (busy || running || closing
-                || session == null || stable || failed) {
+
+        if (busy
+                || running
+                || closing
+                || session == null
+                || stable
+                || failed) {
+
             return;
         }
 
         running = true;
+
         pauseRequested = false;
+
         refreshControls();
+
         advanceStep();
     }
 
     private void pauseRunning() {
+
         if (!running || closing) {
             return;
         }
 
         running = false;
+
         runTimer.stop();
+
         pauseRequested = busy;
 
         statusLabel.setText(
-                activeDescription + " | Step " + currentStep
+                activeDescription
+                + " | Step " + currentStep
                 + (busy
                         ? " | Pausing after current step..."
                         : " | Paused"));
+
         refreshControls();
     }
 
     private void advanceStep() {
-        if (busy || closing || session == null || stable || failed) {
+
+        if (busy
+                || closing
+                || session == null
+                || stable
+                || failed) {
+
             return;
         }
 
         SimulationSession activeSession = session;
+
         busy = true;
+
         refreshControls();
+
         statusLabel.setText(
-                activeDescription + " | Computing step " + (currentStep + 1));
+                activeDescription
+                + " | Computing step "
+                + (currentStep + 1));
 
         new SwingWorker<Integer, Void>() {
+
             @Override
-            protected Integer doInBackground() throws Exception {
+            protected Integer doInBackground()
+                    throws Exception {
+
                 return activeSession.runStep();
             }
 
             @Override
             protected void done() {
+
                 try {
+
                     int newlyCompromised = get();
 
                     currentStep++;
+
                     stable = newlyCompromised == 0;
+
                     displayNetwork();
 
                     if (stable) {
+
                         running = false;
+
                         runTimer.stop();
                     }
 
                     String state;
+
                     if (stable) {
-                        state = "Stopped: no further spread";
+
+                        state =
+                                "Stopped: no further spread";
+
                     } else if (pauseRequested) {
+
                         state = "Paused";
+
                     } else if (running) {
+
                         state = "Running";
+
                     } else {
+
                         state = "Ready";
                     }
 
                     statusLabel.setText(
                             activeDescription
                             + " | Step " + currentStep
-                            + " | Newly compromised: " + newlyCompromised
+                            + " | Newly compromised: "
+                            + newlyCompromised
                             + " | " + state);
+
                 } catch (InterruptedException exception) {
+
                     Thread.currentThread().interrupt();
-                    failStep("Step interrupted. Initialize a fresh network.");
+
+                    failStep(
+                            "Step interrupted. "
+                            + "Initialize a fresh network.");
+
                 } catch (ExecutionException exception) {
-                    failStep("Step failed. Initialize a fresh network.");
-                    showError("Simulation error", exception.getCause());
+
+                    failStep(
+                            "Step failed. "
+                            + "Initialize a fresh network.");
+
+                    showError(
+                            "Simulation error",
+                            exception.getCause());
+
                 } finally {
+
                     pauseRequested = false;
+
                     finishOperation();
 
-                    if (!closing && running && !stable && !failed) {
+                    if (!closing
+                            && running
+                            && !stable
+                            && !failed) {
+
                         runTimer.restart();
                     }
                 }
             }
+
         }.execute();
     }
 
     private void failStep(String message) {
+
         running = false;
+
         failed = true;
+
         runTimer.stop();
+
         statusLabel.setText(message);
     }
 
-    private void showError(String title, Throwable failure) {
+    private void showError(
+            String title,
+            Throwable failure) {
+
         if (!closing) {
+
             JOptionPane.showMessageDialog(
-                    this, String.valueOf(failure), title,
+                    this,
+                    String.valueOf(failure),
+                    title,
                     JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void displayNetwork() {
+
         Network network = session.network;
+
         tableModel.setRowCount(0);
+
         int compromised = 0;
 
-        for (int id = 1; id <= network.getSize(); id++) {
-            ComputerNode computer = network.getComputer(id);
+        for (int id = 1;
+                id <= network.getSize();
+                id++) {
+
+            ComputerNode computer =
+                    network.getComputer(id);
+
             if (computer.isCompromised()) {
                 compromised++;
             }
 
             tableModel.addRow(new Object[]{
+
                 computer.getId(),
-                computer.isCompromised() ? "COMPROMISED" : "HEALTHY",
-                computer.isIsolated() ? "Yes" : "No",
-                computer.isProtected() ? "Yes" : "No"
+
+                computer.isCompromised()
+                        ? "COMPROMISED"
+                        : "HEALTHY",
+
+                computer.isIsolated()
+                        ? "Yes"
+                        : "No",
+
+                computer.isProtected()
+                        ? "Yes"
+                        : "No"
             });
         }
 
-        diagramPanel.showNetwork(network, session.topology);
+        diagramPanel.showNetwork(
+                network,
+                session.topology);
+
         summaryLabel.setText(
                 "Computers: " + network.getSize()
                 + "    |    Compromised: " + compromised
-                + "    |    Healthy: " + (network.getSize() - compromised));
+                + "    |    Healthy: "
+                + (network.getSize() - compromised));
     }
 
     private void clearDisplay() {
+
         currentStep = 0;
+
         stable = false;
         failed = false;
         pauseRequested = false;
+
         activeDescription = "";
+
         tableModel.setRowCount(0);
+
         diagramPanel.clearNetwork();
-        summaryLabel.setText("No network initialized.");
+
+        summaryLabel.setText(
+                "No network initialized.");
     }
 
     private void resetNetwork() {
+
         if (busy || running || closing) {
             return;
         }
+
         releaseSession();
     }
 
-    /*
-     * Wait for any current operation before beginning shutdown.
-     * No thread-pool termination wait runs on the Swing event thread.
-     */
     private void requestWindowClose() {
+
         if (closing) {
             return;
         }
 
         closing = true;
+
         running = false;
+
         runTimer.stop();
+
         refreshControls();
-        statusLabel.setText("Closing after current work finishes...");
+
+        statusLabel.setText(
+                "Closing after current work finishes...");
 
         if (!busy) {
+
             if (session == null) {
+
                 dispose();
+
             } else {
+
                 releaseSession();
             }
         }
     }
 
     private void releaseSession() {
+
         SimulationSession previous = session;
+
         session = null;
+
         running = false;
+
         runTimer.stop();
+
         busy = true;
+
         clearDisplay();
+
         refreshControls();
 
         statusLabel.setText(
-                closing ? "Closing worker pool..." : "Releasing workers...");
+                closing
+
+                ? "Closing worker pool..."
+
+                : "Releasing workers...");
 
         new SwingWorker<Void, Void>() {
+
             @Override
             protected Void doInBackground() {
+
                 if (previous != null) {
                     previous.close();
                 }
+
                 return null;
             }
 
             @Override
             protected void done() {
+
                 try {
+
                     get();
+
                     statusLabel.setText(
                             "Choose settings, then initialize the network.");
+
                 } catch (InterruptedException exception) {
+
                     Thread.currentThread().interrupt();
-                    statusLabel.setText("Worker cleanup interrupted.");
+
+                    statusLabel.setText(
+                            "Worker cleanup interrupted.");
+
                 } catch (ExecutionException exception) {
-                    statusLabel.setText("Worker cleanup failed.");
-                    showError("Cleanup error", exception.getCause());
+
+                    statusLabel.setText(
+                            "Worker cleanup failed.");
+
+                    showError(
+                            "Cleanup error",
+                            exception.getCause());
+
                 } finally {
+
                     finishOperation();
                 }
             }
+
         }.execute();
     }
 
     private void finishOperation() {
+
         busy = false;
 
         if (closing) {
+
             running = false;
+
             runTimer.stop();
 
             if (session == null) {
+
                 dispose();
+
             } else {
+
                 releaseSession();
             }
+
             return;
         }
 
@@ -636,8 +1066,14 @@ public class CyberShieldGUI extends JFrame {
     }
 
     public static void main(String[] args) {
+
         SwingUtilities.invokeLater(() -> {
-            CyberShieldGUI window = new CyberShieldGUI();
+
+            DesktopAppearance.install();
+
+            CyberShieldGUI window =
+                    new CyberShieldGUI();
+
             window.setVisible(true);
         });
     }
