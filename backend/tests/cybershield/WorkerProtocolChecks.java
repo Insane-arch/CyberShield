@@ -202,6 +202,13 @@ public final class WorkerProtocolChecks {
         byte[] bytes = frame.toByteArray();
         check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1).equals(durable),
                 "Durable task frame did not preserve identity.");
+        try {
+            var truncated = new ByteArrayInputStream(bytes, 0, bytes.length - 1);
+            WorkerProtocol.readDurableTask(new DataInputStream(truncated), 1);
+            throw new AssertionError("Accepted a truncated durable fingerprint.");
+        } catch (EOFException expected) {
+            // A partial identity must be reported as a transport failure.
+        }
         bytes[bytes.length - 1] ^= 1;
         try {
             WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1);
