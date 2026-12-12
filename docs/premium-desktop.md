@@ -1,4 +1,4 @@
-﻿# CyberShield desktop interface
+# CyberShield desktop interface
 
 The sidebar opens the network simulation, CUDA, CPU, distributed, performance comparison, and history workspaces. Use Tab to reach the workspace selector and the arrow keys to change workspaces. Nested result tabs group each workspace’s outputs.
 
@@ -6,7 +6,9 @@ The sidebar opens the network simulation, CUDA, CPU, distributed, performance co
 | --- | --- |
 | F1 | Open the interactive test guide |
 | Ctrl+Shift+N | Open shared network configuration |
-| F11 | Maximize or restore the application window |
+| F11 | Enter or exit fullscreen |
+| Ctrl+B | Expand or collapse the sidebar |
+| Alt+1 through Alt+6 | Open a workspace directly |
 
 Use **View → Reduce motion** to suppress decorative transitions and propagation pulses. The JVM option `-Dcybershield.reduceMotion=true` starts the application with reduced motion.
 

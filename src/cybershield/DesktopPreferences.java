@@ -1,0 +1,57 @@
+package cybershield;
+
+import java.awt.Dimension;
+import java.awt.Frame;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.prefs.Preferences;
+import javax.swing.JFrame;
+
+final class DesktopPreferences {
+    private static final Preferences PREFERENCES = Preferences.userNodeForPackage(DesktopPreferences.class);
+
+    private DesktopPreferences() {}
+
+    static boolean flag(String key) {
+        return PREFERENCES.getBoolean(key, false);
+    }
+
+    static void putFlag(String key, boolean value) {
+        PREFERENCES.putBoolean(key, value);
+    }
+
+    static void restoreWindow(JFrame frame) {
+        Dimension minimum = frame.getMinimumSize();
+        Rectangle saved = new Rectangle(PREFERENCES.getInt("window.x", frame.getX()),
+                PREFERENCES.getInt("window.y", frame.getY()),
+                Math.max(minimum.width, PREFERENCES.getInt("window.width", frame.getWidth())),
+                Math.max(minimum.height, PREFERENCES.getInt("window.height", frame.getHeight())));
+        for (var device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            GraphicsConfiguration configuration = device.getDefaultConfiguration();
+            Rectangle screen = configuration.getBounds();
+            Rectangle titleBar = new Rectangle(saved.x, saved.y, Math.min(saved.width, 160), 40);
+            if (screen.contains(titleBar) && saved.width <= screen.width && saved.height <= screen.height) {
+                frame.setBounds(saved);
+                break;
+            }
+        }
+        if (flag("window.maximized")) frame.setExtendedState(Frame.MAXIMIZED_BOTH);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent event) {
+                if (frame.getGraphicsConfiguration().getDevice().getFullScreenWindow() == frame) return;
+                int state = frame.getExtendedState();
+                putFlag("window.maximized", (state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH);
+                if (state == Frame.NORMAL) {
+                    Rectangle bounds = frame.getBounds();
+                    PREFERENCES.putInt("window.x", bounds.x);
+                    PREFERENCES.putInt("window.y", bounds.y);
+                    PREFERENCES.putInt("window.width", bounds.width);
+                    PREFERENCES.putInt("window.height", bounds.height);
+                }
+            }
+        });
+    }
+}

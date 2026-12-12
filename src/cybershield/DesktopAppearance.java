@@ -90,6 +90,10 @@ public final class DesktopAppearance {
         tabs.setForeground(LIGHT);
         tabs.setFont(new Font("Segoe UI", Font.BOLD, 13));
         tabs.setUI(new NavigationUI());
+        for (int index = 0; index < tabs.getTabCount(); index++) {
+            tabs.setToolTipTextAt(index, tabs.getTitleAt(index) + " ? Alt+" + (index + 1));
+            tabs.setMnemonicAt(index, KeyEvent.VK_1 + index);
+        }
         tabs.getAccessibleContext().setAccessibleName("CyberShield workspace navigation");
         // Keep component identities and workspace order intact for DesktopGuide and tests.
         for (int index : new int[]{1, 2, 4, 5}) {
@@ -114,13 +118,33 @@ public final class DesktopAppearance {
         JCheckBoxMenuItem motion = new JCheckBoxMenuItem("Reduce motion", reducedMotion);
         motion.addActionListener(e -> { reducedMotion = motion.isSelected(); tabs.repaint(); });
         JMenuItem maximize = new JMenuItem("Maximize / restore");
-        maximize.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
         maximize.addActionListener(e -> {
             int state = frame.getExtendedState();
             frame.setExtendedState((state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH
                     ? state & ~Frame.MAXIMIZED_BOTH : state | Frame.MAXIMIZED_BOTH);
         });
-        view.add(motion); view.add(maximize); bar.add(view);
+        JCheckBoxMenuItem compact = new JCheckBoxMenuItem("Compact sidebar", DesktopPreferences.flag("compact"));
+        ((NavigationUI) tabs.getUI()).setCompact(compact.isSelected());
+        compact.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK));
+        compact.addActionListener(e -> {
+            ((NavigationUI) tabs.getUI()).setCompact(compact.isSelected());
+            DesktopPreferences.putFlag("compact", compact.isSelected());
+        });
+        view.add(compact);
+        view.add(motion);
+        JCheckBoxMenuItem fullscreen = new JCheckBoxMenuItem("Fullscreen");
+        fullscreen.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
+        fullscreen.addActionListener(event -> {
+            if (fullscreen.isSelected()) {
+                GraphicsDevice screen = frame.getGraphicsConfiguration().getDevice();
+                screen.setFullScreenWindow(frame);
+            } else {
+                frame.getGraphicsConfiguration().getDevice().setFullScreenWindow(null);
+            }
+        });
+        view.add(maximize);
+        view.add(fullscreen);
+        bar.add(view);
         bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER));
         bar.revalidate(); bar.repaint();
     }
@@ -144,6 +168,30 @@ public final class DesktopAppearance {
     private static final class NavigationUI extends BasicTabbedPaneUI {
         private Timer animator;
         private MouseAdapter pointer;
+        private HierarchyListener visibilityListener;
+        private Timer resizeTimer;
+        private int sidebarWidth = 218;
+        private int widthFrom = 218;
+        private int widthTarget = 218;
+        private long widthStarted;
+
+        private void setCompact(boolean compact) {
+            widthFrom = sidebarWidth;
+            widthTarget = compact ? 49 : 218;
+            widthStarted = System.nanoTime();
+            if (motionEnabled() && tabPane.isShowing() && widthFrom != widthTarget) {
+                resizeTimer.restart();
+            } else {
+                setSidebarWidth(widthTarget);
+            }
+        }
+
+        private void setSidebarWidth(int width) {
+            if (sidebarWidth == width) return;
+            sidebarWidth = width;
+            tabPane.revalidate();
+            tabPane.repaint();
+        }
         private int hover = -1, targetY = Integer.MIN_VALUE;
         private double fromY, currentY;
         private long started;
@@ -156,6 +204,23 @@ public final class DesktopAppearance {
                 tabPane.repaint();
             });
             animator.setCoalesce(true);
+            resizeTimer = new Timer(16, event -> {
+                double elapsed = (System.nanoTime() - widthStarted) / 210_000_000.0;
+                if (!motionEnabled() || elapsed >= 1) {
+                    resizeTimer.stop();
+                    setSidebarWidth(widthTarget);
+                } else {
+                    setSidebarWidth((int) Math.round(widthFrom + (widthTarget - widthFrom) * ease(elapsed)));
+                }
+            });
+            visibilityListener = event -> {
+                if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !tabPane.isShowing()) {
+                    animator.stop();
+                    resizeTimer.stop();
+                    setSidebarWidth(widthTarget);
+                }
+            };
+            tabPane.addHierarchyListener(visibilityListener);
             pointer = new MouseAdapter() {
                 @Override public void mouseMoved(MouseEvent e) {
                     int next = tabForCoordinate(tabPane, e.getX(), e.getY());
@@ -166,16 +231,34 @@ public final class DesktopAppearance {
             tabPane.addMouseListener(pointer); tabPane.addMouseMotionListener(pointer);
         }
         @Override protected void uninstallListeners() {
-            if (animator != null) animator.stop();
+            animator.stop();
+            resizeTimer.stop();
+            tabPane.removeHierarchyListener(visibilityListener);
             if (pointer != null) { tabPane.removeMouseListener(pointer); tabPane.removeMouseMotionListener(pointer); }
             super.uninstallListeners();
         }
         @Override protected Insets getTabAreaInsets(int placement) { return new Insets(108, 12, 12, 12); }
         @Override protected Insets getSelectedTabPadInsets(int placement) { return new Insets(0, 0, 0, 0); }
-        @Override protected Insets getContentBorderInsets(int placement) { return new Insets(0, 0, 0, 0); }
-        @Override protected void paintContentBorder(Graphics g, int placement, int selectedIndex) { }
+        @Override protected Insets getContentBorderInsets(int placement) { return new Insets(0, 0, 26, 0); }
+        @Override protected void paintContentBorder(Graphics graphics, int placement, int selectedIndex) {
+            if (selectedIndex < 0) return;
+            Graphics2D g = smooth(graphics);
+            try {
+                int x = calculateTabAreaWidth(placement, runCount, maxTabWidth);
+                int y = tabPane.getHeight() - 26;
+                g.setColor(WHITE);
+                g.fillRect(x, y, tabPane.getWidth() - x, 26);
+                g.setColor(BORDER);
+                g.drawLine(x, y, tabPane.getWidth(), y);
+                g.setColor(MUTED);
+                g.setFont(tabPane.getFont().deriveFont(Font.PLAIN, 12f));
+                g.drawString(tabPane.getTitleAt(selectedIndex), x + 12, y + 17);
+            } finally {
+                g.dispose();
+            }
+        }
         @Override protected int calculateTabWidth(int p, int i, FontMetrics fm) {
-            return Math.max(218, fm.stringWidth(tabPane.getTitleAt(i)) + 62);
+            return sidebarWidth;
         }
         @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return 53; }
 
@@ -203,12 +286,12 @@ public final class DesktopAppearance {
                 g.setColor(new Color(27, 65, 84)); g.fillRoundRect(x+16, y+19, 37, 37, 12, 12);
                 drawShield(g, x+25, y+26, 19, CYAN);
                 g.setFont(new Font("Segoe UI", Font.BOLD, 22)); g.setColor(WHITE);
-                g.drawString("CyberShield", x+62, y+36);
+                if (sidebarWidth >= 150) g.drawString("CyberShield", x+62, y+36);
                 g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(new Color(154, 179, 202));
-                g.drawString("PDC CONTROL CENTER", x+63, y+51);
+                if (sidebarWidth >= 160) g.drawString("PDC CONTROL CENTER", x+63, y+51);
                 g.setColor(new Color(48, 70, 91)); g.drawLine(x+16, y+72, x+w-16, y+72);
                 g.setFont(new Font("Segoe UI", Font.BOLD, 10)); g.setColor(new Color(137, 163, 187));
-                g.drawString("WORKSPACES", x+19, y+94);
+                if (sidebarWidth >= 110) g.drawString("WORKSPACES", x+19, y+94);
                 if (selectedIndex >= 0 && selectedIndex < rects.length) {
                     Rectangle b = rects[selectedIndex];
                     int animated = (int)Math.round(selectedY(b.y));
@@ -218,7 +301,7 @@ public final class DesktopAppearance {
                 super.paintTabArea(g, p, selectedIndex);
                 int footer = tabPane.getHeight()-62;
                 int bottom = rects.length == 0 ? 0 : rects[Math.max(0,tabPane.getTabCount()-1)].y + rects[Math.max(0,tabPane.getTabCount()-1)].height;
-                if (footer > bottom+18) {
+                if (sidebarWidth >= 190 && footer > bottom+18) {
                     g.setColor(new Color(48,70,91)); g.drawLine(x+16, footer, x+w-16, footer);
                     g.setFont(new Font("Segoe UI", Font.BOLD, 11)); g.setColor(LIGHT);
                     g.drawString("F1  ·  Test guide", x+19, footer+21);
@@ -237,7 +320,10 @@ public final class DesktopAppearance {
             Graphics2D g = smooth(graphics);
             try {
                 Rectangle b = rects[i]; Color color = selected ? CYAN : LIGHT;
-                drawNavIcon(g, i, b.x+14, b.y+(b.height-18)/2, color);
+                g.clip(b);
+                int iconX = sidebarWidth < 80 ? b.x + (b.width - 18) / 2 : b.x + 14;
+                drawNavIcon(g, i, iconX, b.y + (b.height - 18) / 2, color);
+                if (sidebarWidth < 80) return;
                 g.setFont(font); g.setColor(color);
                 BasicGraphicsUtils.drawStringUnderlineCharAt(g, title, tabPane.getDisplayedMnemonicIndexAt(i),
                         b.x+43, b.y+(b.height-fm.getHeight())/2+fm.getAscent());

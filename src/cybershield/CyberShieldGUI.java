@@ -1074,6 +1074,7 @@ public class CyberShieldGUI extends JFrame {
             CyberShieldGUI window =
                     new CyberShieldGUI();
 
+            DesktopPreferences.restoreWindow(window);
             window.setVisible(true);
         });
     }
