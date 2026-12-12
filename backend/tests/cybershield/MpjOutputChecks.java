@@ -137,6 +137,12 @@ public final class MpjOutputChecks {
         var capture = MpjOutput.collect(input, new MpjOutputLimits(1, 256, 256), ignored -> {});
         check(capture.lines().equals(List.of(prefix)) && capture.stats().equals(new MpjOutputStats(0, 2, 1)),
                 "The byte budget altered a complete UTF-8 character at the line boundary.");
+
+        String truncated = "x".repeat(255);
+        input = new ByteArrayInputStream((truncated + "\u00e9\n").getBytes(StandardCharsets.UTF_8));
+        capture = MpjOutput.collect(input, new MpjOutputLimits(1, 256, 256), ignored -> {});
+        check(capture.lines().equals(List.of(truncated)) && capture.stats().equals(new MpjOutputStats(0, 2, 1)),
+                "A partial UTF-8 character changed the diagnostic text or byte totals.");
     }
 
     private static void verifyEmptySubprocess() throws Exception {
