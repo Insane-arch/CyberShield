@@ -113,6 +113,7 @@ public final class WorkerProtocolChecks {
         var input = new DataInputStream(new ByteArrayInputStream(frame.toByteArray()));
         check(protocol.readTask(input, 1).equals(task) && input.read() == -1, "Framed task did not round trip");
         checkFrameRejection(integers(2, 16), 1, WorkerProtocol.Problem.UNEXPECTED_TYPE);
+        checkFrameRejection(integers(1, -1), 1, WorkerProtocol.Problem.INVALID_LENGTH);
         checkFrameRejection(integers(1, 17), 1, WorkerProtocol.Problem.INVALID_LENGTH);
         checkFrameRejection(integers(1, 16, 1, 10, 3, 0), 2, WorkerProtocol.Problem.INVALID_TASK);
         try {
