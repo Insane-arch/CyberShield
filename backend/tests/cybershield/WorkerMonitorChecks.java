@@ -18,6 +18,22 @@ public final class WorkerMonitorChecks {
         }
     }
 
+    private static void verifyIndependentWorkers(InetAddress loopback) throws Exception {
+        try (var first = WorkerSessionDeadlineChecks.start(loopback, 4000, 0, 1);
+                var second = WorkerSessionDeadlineChecks.start(loopback, 4000, 0, 1);
+                var client = new Socket()) {
+            client.connect(second.simulation(), 1000);
+            WorkerHealthIntegrationChecks.awaitHealth(second.health(), WorkerHealth.State.BUSY);
+            var monitor = new WorkerMonitor(List.of(new WorkerMonitor.Worker(first.simulation(), first.health()),
+                    new WorkerMonitor.Worker(second.simulation(), second.health())), 500);
+            var report = monitor.refresh();
+            check(report.respondingWorkers() == 2, "Expected two responding workers.");
+            check(report.workers().get(0).observation().state() == WorkerHealth.State.READY
+                    && report.workers().get(1).observation().state() == WorkerHealth.State.BUSY,
+                    "Monitor did not preserve independent worker states.");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         InetAddress loopback = InetAddress.getLoopbackAddress();
         try (ServerSocket health = new ServerSocket(0, 1, loopback);
@@ -67,6 +83,7 @@ public final class WorkerMonitorChecks {
                     "Monitor missed recovery during an active simulation");
             fixture.get(3, TimeUnit.SECONDS);
         }
+        verifyIndependentWorkers(loopback);
         System.out.println("PASS: Worker health version, timeout, recovery, and last-response history");
     }
 }
