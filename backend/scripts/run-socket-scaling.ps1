@@ -155,8 +155,24 @@ $summary = foreach ($baseTasks in $baseTaskCounts) {
             $processes = @($workers | ForEach-Object Process)
             if ($null -ne $benchmark) { $processes += $benchmark.Process }
             foreach ($process in $processes) {
-                if (!$process.HasExited) { $process.Kill() }
-                $process.Dispose()
+                if (!$process.HasExited) {
+                    try {
+                        $process.Kill()
+                    } catch [InvalidOperationException] {
+                        if (!$process.HasExited) { throw }
+                    }
+                }
+            }
+            $cleanup = [Diagnostics.Stopwatch]::StartNew()
+            foreach ($process in $processes) {
+                try {
+                    $remaining = [Math]::Max(0, 5000 - $cleanup.ElapsedMilliseconds)
+                    if (!$process.WaitForExit([int]$remaining)) {
+                        Write-Warning "Benchmark process $($process.Id) did not exit after termination."
+                    }
+                } finally {
+                    $process.Dispose()
+                }
             }
         }
     }
