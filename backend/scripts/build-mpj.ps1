@@ -8,7 +8,7 @@ param(
     [string]$OutputDirectory = "out",
     [switch]$CoreOnly,
     [ValidateRange(8, 99)]
-    [int]$MinimumJavaMajor = 17
+    [int]$MinimumJavaMajor = 22
 )
 
 $ErrorActionPreference = "Stop"

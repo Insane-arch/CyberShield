@@ -19,10 +19,9 @@ The examples below that start with ./scripts assume the working directory is bac
 The combined test runs in an isolated temporary workspace with a fresh build.
 It retains logs after a failure. Pass `-KeepArtifacts` to retain successful logs
 and classes. Pass `-CoreOnly` to either command for TCP-only work without MPJ.
-The script's default version check accepts javac 17, but this revision uses
-newer Java APIs. A javac --release 17 probe failed and javac --release 22
-compiled both backend source sets. Runtime verification used JDK 25. Use
--MinimumJavaMajor 25 to enforce that release toolchain explicitly.
+The backend build requires JDK 22 or newer by default. Both backend source
+sets compiled with javac targeting Java 22. Runtime verification used JDK 25.
+Use -MinimumJavaMajor 25 to enforce the verified release toolchain.
 
 ```powershell
 & ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 25
