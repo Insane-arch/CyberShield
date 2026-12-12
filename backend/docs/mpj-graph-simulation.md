@@ -80,6 +80,19 @@ The graph launcher and Java adapter also support save-and-stop, periodic
 snapshots, and restart in a new MPJ process. A resumed result gives the
 absolute completed step and reports the starting step separately. See
 [graph checkpoint commands and supported configurations](distributed-checkpoints.md#restarting-a-partitioned-mpi-graph).
+## Arbitrary topology ownership and exchange
+
+The arbitrary-graph partition API accepts one owner rank per vertex and
+between 1 and 1024 ranks. More ranks than vertices can leave some ranks with
+no assigned vertices. The local PowerShell launcher accepts 1 to 12 ranks.
+The chain launcher and arbitrary-graph kernel have separate configuration
+types.
+
+The sparse plan groups boundary vertices by neighbouring rank. Multiple
+cross-partition edges can share a boundary vertex, so each peer payload
+includes each relevant vertex once. Ranks with no boundary peers still
+participate in collective workload initialization and state reconstruction.
+
 ## Arbitrary graph containment
 
 `./scripts/run-mpj.ps1 -Program GraphMpiSimulation -Ranks 4 -ProgramArguments @('grid','12x12','12','DELTA','--isolate-at=2:1,2:12','--verify-steps','--containment')`
