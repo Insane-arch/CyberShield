@@ -54,9 +54,22 @@ public final class WorkerConfigurationChecks {
         }
     }
 
+    private static void verifyMissingValues() {
+        var defaults = WorkerServer.Configuration.fromArguments(new String[0]);
+        if (defaults.endpoint().getPort() != 5000 || defaults.readTimeoutMs() != 10000
+                || defaults.maxSessions() != 1 || defaults.healthPort() != 0) {
+            throw new AssertionError("Omitted optional worker options changed defaults: " + defaults);
+        }
+        expectInvalidArguments("Port must be a positive integer", "127.0.0.1", "");
+        expectInvalidArguments("Read timeout must be a positive integer", "127.0.0.1", "5000", "");
+        expectInvalidArguments("Maximum sessions must be a positive integer", "127.0.0.1", "5000", "1000", "");
+        expectInvalidArguments("Health port must be a positive integer", "127.0.0.1", "5000", "1000", "1", "");
+    }
+
     public static void main(String[] args) {
         verifyMalformedPeers();
         verifyDuplicatePeers();
+        verifyMissingValues();
         verifyEndpointWhitespace();
         expectInvalidArguments("Too many arguments", "127.0.0.1", "5000", "1000", "1", "5001", "extra");
         String overflow = "2147483648";
