@@ -137,6 +137,27 @@ Test-NetConnection -ComputerName $SultanIp -Port 5103
 Remove-NetFirewallRule -Name 'CyberShield-Lab-TCP'
 ```
 
+### Start all three TCP workers on one host
+
+On the authorized worker host, open the integrated backend directory.
+Use the address of its approved adapter and choose a session budget for the
+planned runs. Use 127.0.0.1 when the coordinator runs on the same host.
+
+    & ./scripts/start-lan-workers.ps1 -BindAddress 127.0.0.1 -Sessions 1
+    & ./scripts/check-lan-workers.ps1
+
+The launcher waits for its Java processes to listen on ports 5001, 5002
+and 5003. Record the three process IDs and log directory it prints. When
+checking a running group, compare the reported listener IDs with that
+launch record. Pass -ClassDirectory to the launcher when you compiled
+the backend into an alternate output directory.
+
+From a terminal with the same backend build, run the validator using the
+authorized worker address. The validator compares all three results with
+their sequential references.
+
+    & ./scripts/test-lan-coordinator.ps1 -WorkerAddress 127.0.0.1
+
 ## Physical MPJ requirements
 
 The verified MPJ mode is `multicore`. For a physical run, MPJ Express 0.44's
