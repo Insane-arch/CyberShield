@@ -40,7 +40,7 @@ public final class WorkerMonitorChecks {
                 ServerSocket simulation = new ServerSocket(0, 1, loopback)) {
             health.setSoTimeout(3000);
             var fixture = new FutureTask<Void>(() -> {
-                for (int reply : new int[] {-1, 1, 0, 2}) {
+                for (int reply : new int[] {-1, 1, 0, 0, 2}) {
                     try (Socket socket = health.accept()) {
                         socket.setSoTimeout(3000);
                         var input = new DataInputStream(socket.getInputStream());
@@ -78,6 +78,10 @@ public final class WorkerMonitorChecks {
             var timeout = monitor.refresh();
             check(timeout.unavailableWorkers() == 1 && timeout.workers().get(0).lastResponse().equals(lastResponse),
                     "Timeout must preserve the last successful response");
+            var stillUnavailable = monitor.refresh().workers().get(0);
+            check(stillUnavailable.observation().state() == WorkerHealth.State.UNREACHABLE
+                    && !stillUnavailable.recovered() && lastResponse.equals(stillUnavailable.lastResponse()),
+                    "Repeated timeout changed the worker's availability history.");
             var recovered = monitor.refresh().workers().get(0);
             check(recovered.observation().state() == WorkerHealth.State.BUSY && recovered.recovered(),
                     "Monitor missed recovery during an active simulation");
