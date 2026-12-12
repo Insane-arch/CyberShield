@@ -78,6 +78,8 @@ public final class DesktopAppearance {
         for (String type : new String[]{"TextField", "FormattedTextField", "TextArea", "ComboBox"}) {
             UIManager.put(type + ".background", SURFACE);
             UIManager.put(type + ".foreground", INK);
+            UIManager.put(type + ".inactiveForeground", MUTED);
+            UIManager.put(type + ".disabledForeground", MUTED);
             UIManager.put(type + ".selectionBackground", selected);
             UIManager.put(type + ".selectionForeground", INK);
         }
@@ -93,6 +95,7 @@ public final class DesktopAppearance {
         UIManager.put("List.selectionForeground", INK);
         UIManager.put("CheckBox.background", CANVAS);
         UIManager.put("CheckBox.foreground", INK);
+        UIManager.put("CheckBox.icon", new CheckBoxIcon());
         UIManager.put("Table.background", SURFACE);
         UIManager.put("Table.foreground", INK);
         UIManager.put("Table.gridColor", BORDER);
@@ -462,6 +465,30 @@ public final class DesktopAppearance {
                 g.setColor(MUTED);g.setFont(new Font("Segoe UI",Font.PLAIN,12));g.drawString(description,x+18,y+48);
                 g.setColor(BORDER);g.drawLine(x+16,y+59,x+w-16,y+59);
             }finally{g.dispose();}
+        }
+    }
+
+    private static final class CheckBoxIcon implements Icon, UIResource {
+        @Override public int getIconWidth() { return 16; }
+        @Override public int getIconHeight() { return 16; }
+
+        @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            AbstractButton box = (AbstractButton) component;
+            boolean checked = box.isSelected();
+            Graphics2D g = smooth(graphics);
+            try {
+                g.setColor(!box.isEnabled() ? disabled : checked ? PRIMARY : SURFACE);
+                g.fillRoundRect(x + 1, y + 1, 14, 14, 5, 5);
+                g.setColor(box.isEnabled() && checked ? PRIMARY : MUTED);
+                g.drawRoundRect(x + 1, y + 1, 14, 14, 5, 5);
+                if (checked) {
+                    g.setColor(!box.isEnabled() ? MUTED : dark ? NAVY : ON_ACCENT);
+                    g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.drawPolyline(new int[] {x + 4, x + 7, x + 12}, new int[] {y + 8, y + 11, y + 5}, 3);
+                }
+            } finally {
+                g.dispose();
+            }
         }
     }
 

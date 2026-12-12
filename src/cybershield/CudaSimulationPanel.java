@@ -59,8 +59,8 @@ final class CudaSimulationPanel extends JPanel {
 
     private void updateGeometry() {
         var config = configuration();
-        geometry.setText(String.format(Locale.ROOT, "%,d blocks × %d threads · %,d unused",
-                config.gpuBlocks(), config.blockSize(), config.unusedThreads()));
+        geometry.setText(String.format(Locale.ROOT, "%,d %s × %d threads · %,d unused",
+                config.gpuBlocks(), config.gpuBlocks() == 1 ? "block" : "blocks", config.blockSize(), config.unusedThreads()));
         geometry.setToolTipText("A partial final block may contain threads outside the simulated network.");
     }
 
