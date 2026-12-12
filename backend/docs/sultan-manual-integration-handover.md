@@ -64,6 +64,11 @@ twelve task rows, and the reduced sum of 604. See the
 
 ## Two-laptop TCP procedure
 
+In the integrated checkout, enter the backend directory on each laptop before
+running the commands below. Its scripts and compiled classes are under
+backend/scripts and backend/out, respectively. In the desktop application,
+select the absolute backend/out path on the coordinator laptop.
+
 1. Connect both laptops to the same authorized private network. Read the
    active LAN IPv4 addresses with `Get-NetIPConfiguration`. Enter each
    machine's actual LAN address in the commands below.
@@ -78,7 +83,7 @@ New-NetFirewallRule -Name 'CyberShield-Lab-TCP' -DisplayName 'CyberShield lab TC
 ```
 
 3. On Sultan's laptop, start the remote worker. On Hamza's laptop, start the
-   other two workers in separate terminals from Sultan's compiled checkout.
+   other two workers in separate terminals from the compiled backend directory.
 
 ```powershell
 # Sultan laptop
@@ -105,7 +110,7 @@ Test-NetConnection -ComputerName $SultanIp -Port 5103
 5. Confirm exit code 0 and matching local/worker totals of 100, 1 and 50.
    The last scenario uses Sultan's laptop. Run again to confirm persistent
    session reuse. An accepted TCP retry consumes a session even if it fails.
-6. In Hamza's Swing **Distributed** tab, select Sultan's absolute `out` path,
+6. In Hamza's Swing **Distributed** tab, select the absolute `backend/out` path,
    enter the same endpoints, and clear the option to launch local workers
    automatically. Run the comparison and confirm the same three rows.
 7. Stop the owned worker consoles after the lab run. Remove the scoped rule
