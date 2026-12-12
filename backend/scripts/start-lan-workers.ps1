@@ -78,27 +78,35 @@ try {
         Write-Host "Worker $port started. PID: $($process.Id)"
     }
 
-    Start-Sleep -Seconds 2
+    $startup = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object LocalAddress -eq $BindAddress)
+        $active = @()
+        $missing = @()
 
-    for ($index = 0; $index -lt $workers.Count; $index++) {
-        $worker = $workers[$index]
-        $worker.Refresh()
+        for ($index = 0; $index -lt $workers.Count; $index++) {
+            $worker = $workers[$index]
+            $port = $ports[$index]
+            $worker.Refresh()
 
-        if ($worker.HasExited) {
-            throw "Worker on port $($ports[$index]) exited with code $($worker.ExitCode) during startup."
+            if ($worker.HasExited) {
+                throw "Worker on port $port exited with code $($worker.ExitCode) during startup."
+            }
+
+            $listener = $listeners | Where-Object { $_.LocalPort -eq $port -and $_.OwningProcess -eq $worker.Id }
+            if ($listener) {
+                $active += $listener
+            } else {
+                $missing += $port
+            }
         }
-    }
 
-    $active = @(
-        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.LocalAddress -eq $BindAddress -and
-            $_.LocalPort -in $ports -and
-            $_.OwningProcess -in $workers.Id
+        if ($missing.Count -gt 0 -and $startup.ElapsedMilliseconds -lt 5000) {
+            Start-Sleep -Milliseconds 100
         }
-    )
+    } while ($missing.Count -gt 0 -and $startup.ElapsedMilliseconds -lt 5000)
 
-    $missing = @($ports | Where-Object { $_ -notin $active.LocalPort })
     if ($missing.Count -gt 0) {
         throw "Workers never listened on expected ports: $($missing -join ', ')."
     }
