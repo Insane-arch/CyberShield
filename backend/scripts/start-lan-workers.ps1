@@ -67,22 +67,25 @@ try {
             -FilePath $java `
             -ArgumentList $arguments `
             -WorkingDirectory $root `
+            -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $logDirectory "worker-$port.log") `
             -RedirectStandardError (Join-Path $logDirectory "worker-$port.err.log") `
             -PassThru
 
         $workers += $process
+        $null = $process.Handle
 
         Write-Host "Worker $port started. PID: $($process.Id)"
     }
 
     Start-Sleep -Seconds 2
 
-    foreach ($worker in $workers) {
+    for ($index = 0; $index -lt $workers.Count; $index++) {
+        $worker = $workers[$index]
         $worker.Refresh()
 
         if ($worker.HasExited) {
-            throw "Worker process exited during startup."
+            throw "Worker on port $($ports[$index]) exited with code $($worker.ExitCode) during startup."
         }
     }
 
@@ -95,8 +98,9 @@ try {
         }
     )
 
-    if ($active.Count -ne 3) {
-        throw "Not all workers are listening."
+    $missing = @($ports | Where-Object { $_ -notin $active.LocalPort })
+    if ($missing.Count -gt 0) {
+        throw "Workers never listened on expected ports: $($missing -join ', ')."
     }
 
     $active |
@@ -110,9 +114,9 @@ try {
 catch {
     foreach ($worker in $workers) {
         if (-not $worker.HasExited) {
-            Stop-Process -Id $worker.Id -ErrorAction SilentlyContinue
+            Stop-Process -InputObject $worker -ErrorAction SilentlyContinue
         }
     }
 
-    throw
+    throw [InvalidOperationException]::new("$($_.Exception.Message) Logs: $logDirectory", $_.Exception)
 }
