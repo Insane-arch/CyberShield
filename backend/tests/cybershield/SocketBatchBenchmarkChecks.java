@@ -47,6 +47,11 @@ public final class SocketBatchBenchmarkChecks {
         check(summary.speedup() == 2 && summary.efficiency() == 1 && summary.tasksPerSecond() == 40_000_000
                 && summary.averageCompletedTaskSpread() == 2, "Unexpected benchmark ratios or worker spread");
 
+        var zero = new SocketBatchBenchmark.Report(config,
+                List.of(new SocketBatchBenchmark.Trial(true, 100, 0, batch))).summarize();
+        check(Double.isNaN(zero.speedup()) && Double.isNaN(zero.efficiency())
+                && Double.isNaN(zero.tasksPerSecond()), "Zero TCP duration produced a defined ratio.");
+
         var directory = Files.createTempDirectory("cybershield-benchmark-check-");
         var csv = directory.resolve("result.csv");
         try {
