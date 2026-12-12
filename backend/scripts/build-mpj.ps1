@@ -62,8 +62,13 @@ try {
             throw "MPJ_HOME is not set. Set it to your MPJ Express folder."
         }
 
-        $mpjJar = Join-Path $env:MPJ_HOME "lib\mpj.jar"
-        $starterJar = Join-Path $env:MPJ_HOME "lib\starter.jar"
+        $mpjHome = Get-Item -LiteralPath $env:MPJ_HOME -ErrorAction SilentlyContinue
+        if (!$mpjHome -or $mpjHome.PSProvider.Name -ne 'FileSystem' -or !$mpjHome.PSIsContainer) {
+            throw "MPJ_HOME must point to an existing MPJ Express installation directory. Current value: $env:MPJ_HOME"
+        }
+
+        $mpjJar = Join-Path $mpjHome.FullName "lib\mpj.jar"
+        $starterJar = Join-Path $mpjHome.FullName "lib\starter.jar"
 
         if (-not (Test-Path -LiteralPath $mpjJar -PathType Leaf)) {
             throw "MPJ library not found: $mpjJar"
