@@ -51,6 +51,8 @@ function Assert-MpjRun {
 
 Assert-MpjRun -Name "Valid communicator size" -LauncherArguments "-Program RankDemo -Ranks 2" `
     -ShouldSucceed $true -ExpectedOutput @("Hello from rank 0 of 2", "Hello from rank 1 of 2")
+Assert-MpjRun -Name "Unsupported launcher program" -LauncherArguments "-Program UnknownSimulation -Ranks 2" `
+    -ShouldSucceed $false -ExpectedOutput @("UnknownSimulation", "Program")
 Assert-MpjRun -Name "Invalid rank range" -LauncherArguments "-Program RankDemo -Ranks 0" `
     -ShouldSucceed $false -ExpectedOutput @("Ranks")
 Assert-MpjRun -Name "Invalid rank count for point-to-point" -LauncherArguments "-Program PointToPointDemo -Ranks 3" `
