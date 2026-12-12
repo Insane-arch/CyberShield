@@ -13,21 +13,35 @@ try {
 
     $buildScript = Join-Path $workspace "scripts\build-mpj.ps1"
     $classes = Join-Path $workspace "compiled classes"
-    $buildArguments = @("-OutputDirectory", $classes)
-    if ($CoreOnly) {
-        $buildArguments += "-CoreOnly"
+    if (!$CoreOnly) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -OutputDirectory $classes
+        if ($LASTEXITCODE -ne 0) {
+            throw "Full build from a workspace containing spaces returned exit code $LASTEXITCODE."
+        }
+        foreach ($class in @("cybershield\WorkerServer.class", "mpi\cybershieldmpi\BatchSimulation.class")) {
+            if (!(Test-Path -LiteralPath (Join-Path $classes $class) -PathType Leaf)) {
+                throw "Class $class is missing after the full build."
+            }
+        }
     }
 
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript @buildArguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "Build from a workspace containing spaces returned exit code $LASTEXITCODE."
+    $coreClasses = Join-Path $workspace "core classes"
+    $mpjHome = $env:MPJ_HOME
+    try {
+        Remove-Item Env:MPJ_HOME -ErrorAction SilentlyContinue
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -CoreOnly -OutputDirectory $coreClasses
+        if ($LASTEXITCODE -ne 0) {
+            throw "Core-only build without MPJ_HOME returned exit code $LASTEXITCODE."
+        }
+    } finally {
+        $env:MPJ_HOME = $mpjHome
     }
-    if (!(Test-Path -LiteralPath (Join-Path $classes "cybershield\WorkerServer.class") -PathType Leaf)) {
-        throw "Core worker class is missing after the build."
+
+    if (!(Test-Path -LiteralPath (Join-Path $coreClasses "cybershield\WorkerServer.class") -PathType Leaf)) {
+        throw "Core worker class is missing after the core-only build."
     }
-    $mpjClass = Join-Path $classes "mpi\cybershieldmpi\BatchSimulation.class"
-    if (!$CoreOnly -and !(Test-Path -LiteralPath $mpjClass -PathType Leaf)) {
-        throw "MPJ batch class is missing after the build."
+    if (Test-Path -LiteralPath (Join-Path $coreClasses "mpi")) {
+        throw "Core-only build created an MPJ output directory."
     }
 } finally {
     $resolved = (Resolve-Path -LiteralPath $workspace).ProviderPath
