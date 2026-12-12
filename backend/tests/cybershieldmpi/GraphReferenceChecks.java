@@ -4,6 +4,10 @@ import java.util.List;
 
 public final class GraphReferenceChecks {
     public static void main(String[] args) {
+        var singleton = GraphTopology.tree(1, 0, 1);
+        var root = new GraphReference(singleton, List.of(0), List.of(), List.of());
+        check(root.run(3, true) == 1 && root.compromisedCount() == 1 && singleton.degree(0) == 0,
+                "Single-vertex topology did not converge with its initial state.");
         var line = GraphTopology.ring(7);
         var reference = new GraphReference(line, List.of(0), List.of(), List.of());
         check(reference.runStep() == 2 && reference.runStep() == 2 && reference.compromisedCount() == 5,
