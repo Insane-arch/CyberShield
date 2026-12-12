@@ -66,13 +66,18 @@ public final class WorkerSessionDeadlineChecks {
     }
 
     private static void verifyInvalidSession(InetAddress loopback) throws Exception {
-        try (var worker = start(loopback, 4000, 1000, 1); var client = new Socket()) {
+        try (var worker = start(loopback, 4000, 1000, 2); var client = new Socket()) {
             client.connect(worker.simulation(), 1000);
+            client.setSoTimeout(3000);
             var output = new DataOutputStream(client.getOutputStream());
             output.writeInt(0);
             output.flush();
-            check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
-                    "Worker did not classify a rejected task count as invalid");
+            check(client.getInputStream().read() == -1, "Worker kept the malformed session open.");
+            verifyHealthySession(worker);
+            String report = worker.await(1);
+            check(report.contains("CS_WORKER_SESSION_V1 1 INVALID 0")
+                    && report.contains("CS_WORKER_SESSION_V1 2 COMPLETED 3"),
+                    "Worker did not recover after a malformed session.");
         }
     }
 
