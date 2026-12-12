@@ -79,6 +79,11 @@ public final class MpjBatchExecutionChecks {
         var duplicate = new ArrayList<>(run.result().toLines());
         duplicate.set(2, duplicate.get(1));
         expectInvalidResult(duplicate, "Invalid MPI result for task 2");
+        var malformed = new ArrayList<>(run.result().toLines());
+        String[] fields = malformed.get(1).split(",", -1);
+        fields[3] = "invalid-rank";
+        malformed.set(1, String.join(",", fields));
+        expectInvalidResult(malformed, "invalid-rank");
         try {
             MpjBatchResult.parse(run.result().toLines().subList(0, 2));
             throw new AssertionError("Accepted incomplete structured output");
