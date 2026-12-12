@@ -28,6 +28,20 @@ Write-Host "Muhammad Hamza Naseer - 247121"
 Write-Host "Sultan Majeed - 247187"
 Write-Host ""
 
+function Invoke-Javac {
+    param([string]$Executable, [string[]]$CompilerArguments)
+
+    # Windows PowerShell represents native stderr as errors when redirecting it.
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    & $Executable @CompilerArguments 2>&1 | ForEach-Object {
+        $line = $_.ToString()
+        if ($line -notmatch '^(?:NOTE: )?Picked up (?:JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS):') {
+            $line
+        }
+    }
+}
+
 try {
     $compiler = Get-Command javac -CommandType Application `
         -ErrorAction SilentlyContinue |
@@ -37,12 +51,12 @@ try {
         throw "javac was not found. Add your JDK bin directory to PATH."
     }
 
-    $versionOutput = & $compiler.Source -version 2>&1
+    $versionOutput = Invoke-Javac $compiler.Source @("-version")
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to determine the javac version."
     }
     $versionText = ($versionOutput | Out-String).Trim()
-    $versionMatch = [regex]::Match($versionText, '(?:javac\s+|java version\s+|openjdk version\s+)(?<version>\d+)')
+    $versionMatch = [regex]::Match($versionText, '(?m)^javac\s+(?<version>\d+(?:\.\d+)*)')
     if (!$versionMatch.Success) {
         throw "Unable to parse javac version output: $versionText"
     }
@@ -115,7 +129,7 @@ try {
 
     Write-Host "Compiling core Java sources: $($coreSources.Count)"
 
-    & $compiler.Source -encoding UTF-8 -d $coreOutput @coreSources
+    Invoke-Javac $compiler.Source (@("-encoding", "UTF-8", "-d", $coreOutput) + $coreSources)
 
     if ($LASTEXITCODE -ne 0) {
         throw "Core Java compilation failed with exit code $LASTEXITCODE."
@@ -134,8 +148,9 @@ try {
 
     $compileClasspath = $mpjJar + [IO.Path]::PathSeparator + $coreOutput
 
-    & $compiler.Source -encoding UTF-8 `
-        -cp $compileClasspath -d $mpjOutput @mpjSources
+    Invoke-Javac $compiler.Source (
+        @("-encoding", "UTF-8", "-cp", $compileClasspath, "-d", $mpjOutput) + $mpjSources
+    )
 
     if ($LASTEXITCODE -ne 0) {
         throw "MPJ Java compilation failed with exit code $LASTEXITCODE."
