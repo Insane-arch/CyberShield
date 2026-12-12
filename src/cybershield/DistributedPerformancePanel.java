@@ -6,7 +6,6 @@ import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 
 final class DistributedPerformancePanel extends JPanel {
@@ -30,12 +29,17 @@ final class DistributedPerformancePanel extends JPanel {
         timing.setBorder(BorderFactory.createTitledBorder("Elapsed time (ms)"));
         addBar(timing, "Local computation", local, maximum, String.format(Locale.ROOT, "%.3f ms", local));
         addBar(timing, mode + " process", process, maximum, String.format(Locale.ROOT, "%.3f ms", process));
+        timing.add(new JLabel("Speedup including launch"));
+        var speedup = comparison.speedup();
+        timing.add(new JLabel(speedup.isPresent()
+                ? String.format(Locale.ROOT, "%.3f?", speedup.getAsDouble()) : "Unavailable"));
 
         var tasks = comparison.tasksByExecutor();
-        int maxTasks = tasks.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        int totalTasks = comparison.result().tasks().size();
         JPanel allocation = new JPanel(new GridLayout(0, 2, 8, 4));
         allocation.setBorder(BorderFactory.createTitledBorder("Verified tasks by executor"));
-        tasks.forEach((executor, count) -> addBar(allocation, executor, count, maxTasks, count.toString()));
+        tasks.forEach((executor, count) ->
+                addBar(allocation, executor, count, totalTasks, count + " of " + totalTasks));
 
         JPanel sections = new JPanel(new BorderLayout(0, 10));
         sections.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -50,12 +54,7 @@ final class DistributedPerformancePanel extends JPanel {
     }
 
     private static void addBar(JPanel panel, String label, double value, double maximum, String text) {
-        var bar = new JProgressBar(0, 1000);
-        bar.setValue(maximum == 0 ? 0 : (int) Math.round(value / maximum * 1000));
-        bar.setStringPainted(true);
-        bar.setString(text);
-        bar.getAccessibleContext().setAccessibleName(label + " " + text);
         panel.add(new JLabel(label));
-        panel.add(bar);
+        panel.add(new MetricBar(label, text, value, maximum, DesktopAppearance.PRIMARY));
     }
 }

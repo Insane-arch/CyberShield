@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.OptionalDouble;
 import javax.swing.JLabel;
+import javax.swing.BorderFactory;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 
 final class ComparisonChart extends JPanel {
@@ -25,7 +25,7 @@ final class ComparisonChart extends JPanel {
         }
     }
 
-    private record Bar(String mode, double value) {}
+    private record Bar(String mode, OptionalDouble value) {}
 
     private final ComparisonTiming scope;
     private final Metric metric;
@@ -44,36 +44,51 @@ final class ComparisonChart extends JPanel {
     void update(ComparisonRun run) {
         var bars = new ArrayList<Bar>();
         for (var row : run.rows()) {
-            if (!row.verified()) {
-                continue;
-            }
-            var measured = value(run, row);
-            measured.ifPresent(value -> bars.add(new Bar(row.mode().toString(), value)));
+            bars.add(new Bar(row.mode().toString(), row.verified() ? value(run, row) : OptionalDouble.empty()));
         }
         if (bars.isEmpty()) {
-            refresh(new JLabel("No verified " + metric.title.toLowerCase(Locale.ROOT) + " values for this scope."));
+            clear();
             return;
         }
 
         JPanel grid = new JPanel(new GridBagLayout());
-        double maximum = bars.stream().mapToDouble(Bar::value).max().orElseThrow();
+        double maximum = bars.stream().flatMapToDouble(item -> item.value().stream()).max().orElse(0);
+        if (metric == Metric.SPEEDUP) maximum = Math.max(1, maximum);
+        if (metric == Metric.EFFICIENCY) maximum = Math.max(100, maximum);
         for (int index = 0; index < bars.size(); index++) {
             Bar item = bars.get(index);
             var label = new JLabel(item.mode());
-            var bar = new JProgressBar(0, 1000);
-            bar.setValue(maximum == 0 ? 0 : (int) Math.round(item.value() / maximum * 1000));
-            bar.setStringPainted(true);
-            bar.setString(String.format(Locale.ROOT, metric.format, item.value()));
-            bar.getAccessibleContext().setAccessibleName(item.mode() + " " + scope + " " + metric.title + " " + bar.getString());
+            javax.swing.JComponent reading;
+            if (item.value().isPresent()) {
+                double number = item.value().getAsDouble();
+                reading = new MetricBar(item.mode() + " " + scope + " " + metric.title,
+                        String.format(Locale.ROOT, metric.format, number), number, maximum, DesktopAppearance.PRIMARY);
+            } else {
+                var unavailable = new JLabel("Unavailable");
+                unavailable.setForeground(DesktopAppearance.MUTED);
+                reading = unavailable;
+            }
             addCell(grid, label, index, 0);
-            addCell(grid, bar, index, 1);
+            addCell(grid, reading, index, 1);
         }
-        JPanel content = new JPanel(new BorderLayout());
-        content.add(grid, BorderLayout.NORTH);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        content.add(new JLabel(scope + " ? " + metricDescription()), BorderLayout.NORTH);
+        content.add(grid, BorderLayout.CENTER);
+        JPanel aligned = new JPanel(new BorderLayout());
+        aligned.add(content, BorderLayout.NORTH);
         removeAll();
-        add(new JScrollPane(content), BorderLayout.CENTER);
+        add(new JScrollPane(aligned), BorderLayout.CENTER);
         revalidate();
         repaint();
+    }
+
+    private String metricDescription() {
+        return switch (metric) {
+            case TIME -> "Elapsed time in milliseconds";
+            case SPEEDUP -> "Sequential time ? mode time (1? is equal)";
+            case EFFICIENCY -> "Speedup ? recorded parallelism";
+        };
     }
 
     private OptionalDouble value(ComparisonRun run, ComparisonRun.Row row) {
@@ -91,6 +106,7 @@ final class ComparisonChart extends JPanel {
 
     private void refresh(JLabel message) {
         removeAll();
+        message.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         add(message, BorderLayout.NORTH);
         revalidate();
         repaint();

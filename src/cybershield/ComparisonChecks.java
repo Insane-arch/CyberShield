@@ -12,6 +12,7 @@ public final class ComparisonChecks {
         workloads();
         metrics();
         archivedResults();
+        chartRendering();
         System.out.println("Comparison checks passed.");
     }
 
@@ -70,6 +71,34 @@ public final class ComparisonChecks {
         require(ComparisonMetrics.fastest(new ComparisonRun(request, reference, rows, ""), scope)
                 .equals(List.of(ComparisonMode.THREAD_POOL_CPU, ComparisonMode.CUDA_GPU)), "Verified ties preserve both winners");
         require(ComparisonTiming.fromMilliseconds(1.25).equals(Duration.ofNanos(1_250_000)), "Milliseconds to nanoseconds");
+    }
+
+    private static void chartRendering() throws Exception {
+        var workload = new ComparisonWorkload(CpuWorkload.Topology.CHAIN, 3, 2, 1);
+        var source = new ComparisonCpuService().sequential(workload);
+        var scope = ComparisonTiming.COMPUTE;
+        var reference = timed(source, source.mode(), scope, 8, 1);
+        var zero = timed(source, ComparisonMode.THREAD_POOL_CPU, scope, 0, 2);
+        var checked = ComparisonCorrectness.verify(reference, zero);
+        var request = new ComparisonRequest(workload, java.util.Set.of(), 1, 128, null, false, null);
+        var run = new ComparisonRun(request, reference,
+                List.of(new ComparisonRun.Row(zero.mode(), zero, checked, "")), "");
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var timeChart = new ComparisonChart(scope, ComparisonChart.Metric.TIME);
+            timeChart.update(run);
+            require(hasLabel(timeChart, "0.000 ms"), "Zero timing is shown as a measurement");
+            var speedupChart = new ComparisonChart(scope, ComparisonChart.Metric.SPEEDUP);
+            speedupChart.update(run);
+            require(hasLabel(speedupChart, "Unavailable"), "Zero timing does not produce a speedup");
+        });
+    }
+
+    private static boolean hasLabel(java.awt.Container container, String text) {
+        for (var child : container.getComponents()) {
+            if (child instanceof javax.swing.JLabel label && text.equals(label.getText())) return true;
+            if (child instanceof java.awt.Container nested && hasLabel(nested, text)) return true;
+        }
+        return false;
     }
 
     private static void archivedResults() throws java.io.IOException {

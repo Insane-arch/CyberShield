@@ -13,14 +13,12 @@ import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
 final class CudaPerformancePanel extends JPanel {
     private static final Color CPU = new Color(47, 91, 159);
     private static final Color GPU = new Color(12, 125, 115);
-    private static final int BAR_SCALE = 1000;
 
     private final JTabbedPane charts = new JTabbedPane();
 
@@ -92,13 +90,9 @@ final class CudaPerformancePanel extends JPanel {
             return new JLabel("Unavailable");
         }
         double number = value.getAsDouble();
-        var bar = new JProgressBar(0, BAR_SCALE);
-        bar.setForeground(metric.color());
-        bar.setValue(maximum == 0 ? 0 : (int) Math.round(BAR_SCALE * number / maximum));
-        bar.setString(String.format(Locale.ROOT, "%." + metric.decimalPlaces() + "f", number));
-        bar.setStringPainted(true);
-        bar.getAccessibleContext().setAccessibleName(scenario + " " + metric.title() + ": " + bar.getString());
-        return bar;
+        return new MetricBar(scenario + " " + metric.title(),
+                String.format(Locale.ROOT, "%." + metric.decimalPlaces() + "f", number),
+                number, maximum, metric.color());
     }
 
     private static void addCell(JPanel rows, Component cell, int column, int row) {
