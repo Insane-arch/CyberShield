@@ -2,7 +2,6 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.awt.event.KeyEvent;
 import javax.swing.JButton;
 import java.util.Locale;
@@ -60,8 +59,9 @@ final class CudaSimulationPanel extends JPanel {
 
     private void updateGeometry() {
         var config = configuration();
-        geometry.setText(String.format(Locale.ROOT, "%d blocks, %d unused threads",
-                config.gpuBlocks(), config.unusedThreads()));
+        geometry.setText(String.format(Locale.ROOT, "%,d blocks ? %d threads ? %,d unused",
+                config.gpuBlocks(), config.blockSize(), config.unusedThreads()));
+        geometry.setToolTipText("A partial final block may contain threads outside the simulated network.");
     }
 
     private final java.util.function.Consumer<HistoryRecord> history;
@@ -83,6 +83,7 @@ final class CudaSimulationPanel extends JPanel {
         JLabel computerLabel = new JLabel("Computers");
         computerLabel.setLabelFor(computers);
         computerLabel.setDisplayedMnemonic(KeyEvent.VK_C);
+        controls.setBorder(javax.swing.BorderFactory.createTitledBorder("Network workload and launch"));
         controls.add(computerLabel);
         controls.add(computers);
         JLabel stepLabel = new JLabel("Steps");
@@ -113,9 +114,12 @@ final class CudaSimulationPanel extends JPanel {
         run.addActionListener(event -> runSimulation());
         cancel.addActionListener(event -> cancelSimulation());
         updateControls(true);
-        var header = new JPanel(new GridLayout(0, 1));
-        header.add(controls);
-        header.add(actions);
+        if (!java.nio.file.Files.isRegularFile(paths.getCudaContainmentExecutable())) {
+            status.setText("CUDA build missing. See Help ? Test guide for build commands.");
+        }
+        var header = new JPanel(new BorderLayout(0, 4));
+        header.add(controls, BorderLayout.NORTH);
+        header.add(actions, BorderLayout.CENTER);
         add(header, BorderLayout.NORTH);
         output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("CUDA process output");

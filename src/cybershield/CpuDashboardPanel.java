@@ -2,7 +2,7 @@ package cybershield;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import javax.swing.BoxLayout;
 import java.nio.file.Path;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -68,7 +68,8 @@ final class CpuDashboardPanel extends JPanel {
         getAccessibleContext().setAccessibleName("CPU parallelism workspace");
         addLabeled(controls, "Execution mode", mode);
         addLabeled(controls, "Simulation workers", workers);
-        addLabeled(controls, "Benchmark worker counts", benchmarkWorkers);
+        controls.setBorder(BorderFactory.createTitledBorder("Interactive execution"));
+        workloadControls.setBorder(BorderFactory.createTitledBorder("Shared workload"));
         benchmarkWorkers.setToolTipText("Enter distinct worker counts separated by commas.");
         mode.addActionListener(event -> updateWorkers());
         updateWorkers();
@@ -87,9 +88,16 @@ final class CpuDashboardPanel extends JPanel {
             }
             workerModel.setMaximum(maximum);
         });
-        var header = new JPanel(new GridLayout(0, 1));
+        var header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.add(workloadControls);
         header.add(controls);
+        var benchmarkInputs = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
+        benchmarkInputs.setBorder(BorderFactory.createTitledBorder("Benchmark configuration"));
+        addLabeled(benchmarkInputs, "Worker counts", benchmarkWorkers);
+        addLabeled(benchmarkInputs, "Benchmark warm-ups", warmups);
+        addLabeled(benchmarkInputs, "Measured trials", trials);
+        header.add(benchmarkInputs);
         var actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 6));
         actions.add(run);
         actions.add(benchmark);
@@ -97,8 +105,6 @@ final class CpuDashboardPanel extends JPanel {
         actions.add(export);
         export.setEnabled(false);
         export.addActionListener(event -> chooseExport());
-        addLabeled(actions, "Benchmark warm-ups", warmups);
-        addLabeled(actions, "Measured trials", trials);
         header.add(actions);
         run.addActionListener(event -> startSimulation());
         benchmark.addActionListener(event -> startBenchmark());
@@ -108,7 +114,10 @@ final class CpuDashboardPanel extends JPanel {
         views.addTab("Simulation steps", historyView);
         views.addTab("Final states", statesView);
         diagram.getAccessibleContext().setAccessibleName("CPU final network diagram");
-        views.addTab("Network diagram", diagramView);
+        JPanel topologyView = new JPanel(new BorderLayout(0, 4));
+        topologyView.add(diagram.createControls(), BorderLayout.NORTH);
+        topologyView.add(diagramView, BorderLayout.CENTER);
+        views.addTab("Network diagram", topologyView);
         views.addTab("Step benchmark", timingView);
         views.addTab("Scheduling benchmark", new JScrollPane(scheduling));
         add(views, BorderLayout.CENTER);
@@ -139,13 +148,18 @@ final class CpuDashboardPanel extends JPanel {
         for (var state : result.states()) {
             states.addRow(new Object[]{state.id(), state.compromised(), state.isolated(), state.protectedNode()});
         }
-        var network = result.workload().createNetwork();
-        for (var state : result.states()) {
-            if (state.compromised()) {
-                network.getComputer(state.id()).compromise();
+        String topologyName = result.workload().topology().toString();
+        if (result.workload().computers() > NetworkDiagramPanel.MAX_VISIBLE_COMPUTERS) {
+            diagram.showOversized(result.workload().computers(), topologyName);
+        } else {
+            var network = result.workload().createNetwork();
+            for (var state : result.states()) {
+                if (state.compromised()) network.getComputer(state.id()).compromise();
             }
+            diagram.showNetwork(network, topologyName);
         }
-        diagram.showNetwork(network, result.workload().topology().toString());
+        historyView.setBorder(BorderFactory.createTitledBorder(result.mode() + " ? "
+                + result.compromisedCount() + " of " + result.workload().computers() + " compromised"));
         views.setSelectedComponent(historyView);
     }
 

@@ -167,9 +167,8 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         this.topology = topology;
         computerCount = size;
         if (size > MAX_VISIBLE_COMPUTERS) {
-            clearSnapshot();
-            getAccessibleContext().setAccessibleDescription("Diagram limit: " + MAX_VISIBLE_COMPUTERS + " computers. Use the table for larger networks.");
-            repaint(); return;
+            showOversized(size, topology);
+            return;
         }
         compromised = new boolean[size]; isolated = new boolean[size]; protectedNodes = new boolean[size];
         connections = new boolean[size][size]; pulses = new long[size];
@@ -194,6 +193,16 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         if (isShowing() && hasPulse(now)) animation.start(); else animationStop();
         repaint();
     }
+    void showOversized(int count, String name) {
+        requireEventThread();
+        computerCount = count;
+        topology = name;
+        clearSnapshot();
+        getAccessibleContext().setAccessibleDescription("Diagram limit: " + MAX_VISIBLE_COMPUTERS
+                + " computers. Use the table for larger networks.");
+        repaint();
+    }
+
     private boolean hasPulse(long now) { for (long pulse : pulses) if (pulse != 0 && now-pulse < PULSE_NANOS) return true; return false; }
     private void animationStop() { animation.stop(); }
     @Override public void removeNotify() { animationStop(); super.removeNotify(); }
