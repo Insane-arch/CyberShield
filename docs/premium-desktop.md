@@ -19,3 +19,5 @@ The network diagram displays a copied simulation snapshot. A pulse marks a newly
 ![Network simulation workspace at launch](premium-desktop-baseline.png)
 
 The screenshot shows the initial desktop upgrade running on Windows with 125% display scaling.
+
+Choose **View ? Dark theme on next launch** to save the theme preference. Reopen CyberShield to apply the selected palette to all workspaces. **Reduce motion** takes effect immediately and is remembered between launches.

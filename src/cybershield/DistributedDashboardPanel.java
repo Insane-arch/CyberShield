@@ -110,7 +110,7 @@ final class DistributedDashboardPanel extends JPanel {
     }
 
     private static JPanel section(String name) {
-        JPanel panel = new JPanel(); panel.setBackground(DesktopAppearance.WHITE);
+        JPanel panel = new JPanel(); panel.setBackground(DesktopAppearance.SURFACE);
         panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(DesktopAppearance.BORDER),
                 BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(BorderFactory.createEmptyBorder(),name),
                         BorderFactory.createEmptyBorder(5,7,7,7))));

@@ -12,6 +12,21 @@ import javax.swing.table.TableCellRenderer;
 public final class DesktopAppearanceChecks {
     private DesktopAppearanceChecks() {}
     private static void require(boolean pass,String description){if(!pass)throw new AssertionError(description);}
+    private static double contrast(Color first, Color second) {
+        double a = luminance(first);
+        double b = luminance(second);
+        return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    }
+
+    private static double luminance(Color color) {
+        return .2126 * linear(color.getRed()) + .7152 * linear(color.getGreen()) + .0722 * linear(color.getBlue());
+    }
+
+    private static double linear(int channel) {
+        double value = channel / 255.0;
+        return value <= .04045 ? value / 12.92 : Math.pow((value + .055) / 1.055, 2.4);
+    }
+
     public static void main(String[] args) throws Exception {
         if(GraphicsEnvironment.isHeadless())throw new IllegalStateException("A desktop display is required.");
         Path root=Files.createTempDirectory("cybershield-integrated-backend-");
@@ -25,7 +40,20 @@ public final class DesktopAppearanceChecks {
             require(expected.equals(DesktopNetwork.findBackend(root)),"Integrated backend discovered");
         } finally {try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
         SwingUtilities.invokeAndWait(()->{
-            DesktopAppearance.install();
+            for (boolean dark : new boolean[] {false, true}) {
+                DesktopAppearance.install(dark);
+                require(contrast(new JLabel().getForeground(), new JPanel().getBackground()) >= 4.5,
+                        "Panel text readability");
+                JTextField field = new JTextField("Keyboard input");
+                require(contrast(field.getForeground(), field.getBackground()) >= 4.5,
+                        "Field text readability");
+                JTable sample = new JTable(1, 1);
+                require(contrast(sample.getSelectionForeground(), sample.getSelectionBackground()) >= 4.5,
+                        "Table selection readability");
+                require(contrast(DesktopAppearance.MUTED, DesktopAppearance.SURFACE) >= 4.5,
+                        "Secondary text readability");
+            }
+            DesktopAppearance.install(false);
             JTabbedPane tabs=new JTabbedPane();
             String[] names={"Network simulation","CUDA / GPU","CPU parallelism","Distributed","Performance comparison","History and reports"};
             JPanel[] panels=new JPanel[names.length];

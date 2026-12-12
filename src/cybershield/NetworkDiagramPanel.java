@@ -11,7 +11,7 @@ import javax.swing.*;
 public class NetworkDiagramPanel extends JPanel implements Scrollable {
     static final int MAX_VISIBLE_COMPUTERS = 40;
     private static final Color HEALTHY = new Color(4, 120, 87), COMPROMISED = new Color(190, 42, 55),
-            CONNECTION = new Color(164, 181, 199), TEXT = new Color(30, 41, 59),
+            CONNECTION = new Color(164, 181, 199),
             PROTECTED = new Color(8, 145, 178), ISOLATED = new Color(180, 115, 16), GRID = new Color(233, 240, 247);
     private static final long PULSE_NANOS = 560_000_000L;
     private boolean[] compromised = new boolean[0], isolated = new boolean[0], protectedNodes = new boolean[0];
@@ -22,7 +22,7 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
     private final Timer animation;
 
     public NetworkDiagramPanel() {
-        setBackground(Color.WHITE);
+        setBackground(DesktopAppearance.SURFACE);
         setPreferredSize(new Dimension(760, 560));
         setToolTipText("");
         getAccessibleContext().setAccessibleName("Network diagram");
@@ -95,7 +95,7 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setColor(TEXT); g.setFont(getFont().deriveFont(Font.BOLD,14f));
+            g.setColor(DesktopAppearance.INK); g.setFont(getFont().deriveFont(Font.BOLD,14f));
             if (computerCount == 0) {
                 g.drawString("Network topology",16,28);g.setFont(getFont().deriveFont(Font.PLAIN,13f));
                 g.setColor(DesktopAppearance.MUTED);g.drawString("Initialize a network to view connections.",16,53);return;
@@ -104,8 +104,8 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
             g.setFont(getFont().deriveFont(Font.PLAIN,12f));
             if(computerCount>MAX_VISIBLE_COMPUTERS){g.drawString("Diagram limit: "+MAX_VISIBLE_COMPUTERS+" computers.",16,53);g.drawString("Use the table for this larger network.",16,75);return;}
             drawLegend(g);
-            if(getWidth()<280||getHeight()<240){g.setColor(TEXT);g.drawString("Enlarge the panel to view the diagram.",16,135);return;}
-            g.setColor(GRID);
+            if(getWidth()<280||getHeight()<240){g.setColor(DesktopAppearance.INK);g.drawString("Enlarge the panel to view the diagram.",16,135);return;}
+            g.setColor(DesktopAppearance.isDark() ? DesktopAppearance.BORDER : GRID);
             for(int x=16;x<getWidth()-8;x+=19)for(int y=125;y<getHeight()-12;y+=19)g.fillOval(x,y,2,2);
             Point[] positions=createPositions();int radius=nodeRadius(positions);
             long now=System.nanoTime();
@@ -122,8 +122,8 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
     private void drawLegend(Graphics2D g) {
         int count=0; for(boolean c:compromised)if(c)count++;
         g.setColor(DesktopAppearance.MUTED);g.drawString((computerCount-count)+" healthy  /  "+count+" compromised",16,47);
-        g.setColor(HEALTHY);g.fillOval(16,62,10,10);g.setColor(TEXT);g.drawString("Healthy",31,72);
-        g.setColor(COMPROMISED);g.fillOval(105,62,10,10);g.setColor(TEXT);g.drawString("Compromised",120,72);
+        g.setColor(HEALTHY);g.fillOval(16,62,10,10);g.setColor(DesktopAppearance.INK);g.drawString("Healthy",31,72);
+        g.setColor(COMPROMISED);g.fillOval(105,62,10,10);g.setColor(DesktopAppearance.INK);g.drawString("Compromised",120,72);
         g.setColor(DesktopAppearance.MUTED);g.drawString("P = protected  |  I = isolated",16,94);
         g.drawString("Dashed links: blocked by isolation",16,111);
     }

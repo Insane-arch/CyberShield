@@ -157,7 +157,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
                 "CyberShield | Live CUDA hardware inspection"
         );
 
-        footer.setForeground(Color.GRAY);
+        footer.setForeground(DesktopAppearance.MUTED);
 
         add(footer, BorderLayout.SOUTH);
 
