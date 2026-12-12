@@ -43,6 +43,30 @@ try {
     if (Test-Path -LiteralPath (Join-Path $coreClasses "mpi")) {
         throw "Core-only build created an MPJ output directory."
     }
+
+    $incompleteMpj = Join-Path $workspace "incomplete mpj"
+    $lib = Join-Path $incompleteMpj "lib"
+    $failureClasses = Join-Path $workspace "failed build"
+    $null = New-Item -ItemType Directory -Path $lib
+    try {
+        $env:MPJ_HOME = $incompleteMpj
+        foreach ($jar in @("mpj.jar", "starter.jar")) {
+            $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -OutputDirectory $failureClasses
+            $code = $LASTEXITCODE
+            $output | Write-Host
+            $diagnostic = [regex]::Escape((Join-Path $lib $jar))
+            if ($code -ne 1 -or ($output -join [Environment]::NewLine) -notmatch "BUILD FAIL: MPJ (library|launcher) not found: $diagnostic") {
+                throw "Expected exit code 1 and a missing $jar diagnostic. Exit code: $code."
+            }
+            if (Test-Path -LiteralPath $failureClasses) {
+                throw "Build created output even though $jar is missing."
+            }
+            # Satisfy the existence check so the next missing library is diagnosed.
+            $null = New-Item -ItemType File -Path (Join-Path $lib $jar)
+        }
+    } finally {
+        $env:MPJ_HOME = $mpjHome
+    }
 } finally {
     $resolved = (Resolve-Path -LiteralPath $workspace).ProviderPath
     if ($resolved -ne $workspace) {
