@@ -105,6 +105,11 @@ final class DesktopNetwork {
         }
     }
 
+    static Path preferredBackend(Path root) {
+        Path preferred = DesktopPreferences.backendDirectory();
+        return preferred == null ? findBackend(root) : preferred;
+    }
+
     static Path findBackend(Path root) {
         Path integrated = root.resolve("backend").resolve("out");
         if (isBackend(integrated)) return integrated;
@@ -119,7 +124,7 @@ final class DesktopNetwork {
                             .thenComparing(Path::toString)).findFirst().orElse(null);
         } catch (IOException e) { return null; }
     }
-    private static boolean isBackend(Path p) {
+    static boolean isBackend(Path p) {
         return Files.isRegularFile(p.resolve("cybershield/WorkerServer.class")) && Files.isRegularFile(p.resolve("cybershield/MultiWorkerCoordinator.class"));
     }
 }

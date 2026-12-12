@@ -39,7 +39,7 @@ public final class DesktopAppearance {
     static boolean isDark() { return dark; }
 
     static void setReducedMotion(boolean reduced) {
-        reducedMotion = reduced;
+        reducedMotion = reduced || Boolean.getBoolean("cybershield.reduceMotion");
         DesktopPreferences.putFlag("reducedMotion", reduced);
     }
 
@@ -172,8 +172,6 @@ public final class DesktopAppearance {
         if (bar == null || Boolean.TRUE.equals(bar.getClientProperty("cybershield.view"))) return;
         bar.putClientProperty("cybershield.view", true);
         JMenu view = new JMenu("View");
-        JCheckBoxMenuItem motion = new JCheckBoxMenuItem("Reduce motion", reducedMotion);
-        motion.addActionListener(e -> { setReducedMotion(motion.isSelected()); tabs.repaint(); });
         JMenuItem maximize = new JMenuItem("Maximize / restore");
         maximize.addActionListener(e -> {
             int state = frame.getExtendedState();
@@ -188,10 +186,7 @@ public final class DesktopAppearance {
             DesktopPreferences.putFlag("compact", compact.isSelected());
         });
         view.add(compact);
-        JCheckBoxMenuItem darkMode = new JCheckBoxMenuItem("Dark theme on next launch", DesktopPreferences.flag("dark"));
-        darkMode.addActionListener(event -> DesktopPreferences.putFlag("dark", darkMode.isSelected()));
-        view.add(motion);
-        view.add(darkMode);
+        view.add(DesktopSettings.menuItem(frame, tabs));
         JCheckBoxMenuItem fullscreen = new JCheckBoxMenuItem("Fullscreen");
         fullscreen.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
         fullscreen.addActionListener(event -> {

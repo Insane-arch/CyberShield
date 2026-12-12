@@ -7,6 +7,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.nio.file.Path;
 import java.util.prefs.Preferences;
 import javax.swing.JFrame;
 
@@ -21,6 +22,40 @@ final class DesktopPreferences {
 
     static void putFlag(String key, boolean value) {
         PREFERENCES.putBoolean(key, value);
+    }
+
+    static Path backendDirectory() {
+        return backendDirectory(PREFERENCES);
+    }
+
+    static Path backendDirectory(Preferences preferences) {
+        try {
+            return readBackendDirectory(preferences.get("backendDirectory", ""));
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    static void setBackendDirectory(String value) {
+        setBackendDirectory(PREFERENCES, value);
+    }
+
+    static void setBackendDirectory(Preferences preferences, String value) {
+        Path directory = readBackendDirectory(value);
+        if (directory == null) {
+            preferences.remove("backendDirectory");
+        } else {
+            preferences.put("backendDirectory", directory.toString());
+        }
+    }
+
+    private static Path readBackendDirectory(String value) {
+        if (value.isBlank()) return null;
+        Path directory = Path.of(value.strip());
+        if (!directory.isAbsolute() || !DesktopNetwork.isBackend(directory.normalize())) {
+            throw new IllegalArgumentException("Choose an absolute directory containing the compiled TCP worker and coordinator.");
+        }
+        return directory.normalize();
     }
 
     static void restoreWindow(JFrame frame) {

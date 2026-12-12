@@ -149,7 +149,7 @@ final class DesktopOverview {
             boolean executable = Files.isRegularFile(paths.getCudaDeviceInfoExecutable());
             cuda = executable && Files.isRegularFile(paths.getCudaContainmentExecutable())
                     ? "Both executables found" : "CUDA build required";
-            tcp = DesktopNetwork.findBackend(paths.getProjectRoot()) == null
+            tcp = DesktopNetwork.preferredBackend(paths.getProjectRoot()) == null
                     ? "Compiled classes unavailable" : "Local classes found";
             if (executable) {
                 var result = new CudaDeviceInfoService(paths).retrieve();

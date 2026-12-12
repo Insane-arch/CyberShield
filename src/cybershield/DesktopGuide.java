@@ -25,7 +25,19 @@ final class DesktopGuide {
         JMenuItem guide = new JMenuItem("Test guide…");
         guide.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0));
         guide.addActionListener(e -> show(frame));
-        help.add(guide); bar.add(help); frame.setJMenuBar(bar); frame.revalidate();
+        help.add(guide);
+        JMenuItem shortcuts = new JMenuItem("Keyboard shortcuts");
+        shortcuts.addActionListener(event -> JOptionPane.showMessageDialog(frame, """
+                F1                    Test guide
+                F11                   Fullscreen / restore
+                Ctrl+B                Compact sidebar
+                Ctrl+,                Settings
+                Ctrl+Shift+N          Network endpoints
+                Alt+1 through Alt+6   Select a workspace
+                Left / Right          Inspect computers when the diagram has focus
+                """, "Keyboard shortcuts", JOptionPane.INFORMATION_MESSAGE));
+        help.add(shortcuts);
+        bar.add(help); frame.setJMenuBar(bar); frame.revalidate();
     }
 
     static void show(Component owner) {

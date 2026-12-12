@@ -38,6 +38,23 @@ public final class DesktopAppearanceChecks {
             require(!expected.equals(DesktopNetwork.findBackend(root)),"Incomplete backend rejected");
             Files.createFile(classes.resolve("MultiWorkerCoordinator.class"));
             require(expected.equals(DesktopNetwork.findBackend(root)),"Integrated backend discovered");
+            var preferences = java.util.prefs.Preferences.userRoot().node("CyberShieldChecks/" + java.util.UUID.randomUUID());
+            try {
+                DesktopPreferences.setBackendDirectory(preferences, expected.toString());
+                require(expected.equals(DesktopPreferences.backendDirectory(preferences)), "Backend preference round trip");
+                preferences.put("backendDirectory", root.resolve("missing").toString());
+                require(DesktopPreferences.backendDirectory(preferences) == null, "Missing saved backend falls back to discovery");
+                try {
+                    DesktopPreferences.setBackendDirectory(preferences, "relative");
+                    throw new AssertionError("Relative backend preference accepted");
+                } catch (IllegalArgumentException expectedFailure) {
+                    require(DesktopPreferences.backendDirectory(preferences) == null, "Invalid path does not replace preference");
+                }
+                DesktopPreferences.setBackendDirectory(preferences, "");
+                require(preferences.get("backendDirectory", null) == null, "Default backend removes the override");
+            } finally {
+                preferences.removeNode();
+            }
         } finally {try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
         SwingUtilities.invokeAndWait(()->{
             for (boolean dark : new boolean[] {false, true}) {

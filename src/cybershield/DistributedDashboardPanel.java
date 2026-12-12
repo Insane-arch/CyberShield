@@ -56,7 +56,7 @@ final class DistributedDashboardPanel extends JPanel {
         JLabel classLabel = new JLabel("Sultan’s compiled classes"); classLabel.setLabelFor(classes);
         classes.getAccessibleContext().setAccessibleName(classLabel.getText());
         backend.add(classLabel, BorderLayout.WEST); backend.add(browser(classes,true),BorderLayout.CENTER);
-        Path found = DesktopNetwork.findBackend(root); if (found != null) classes.setText(found.toString());
+        Path found = DesktopNetwork.preferredBackend(root); if (found != null) classes.setText(found.toString());
         config.add(backend); config.add(Box.createVerticalStrut(8));
 
         JPanel tcp = section("TCP WORKERS"); tcp.setLayout(new GridBagLayout());
