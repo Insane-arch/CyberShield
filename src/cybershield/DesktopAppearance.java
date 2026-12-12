@@ -1,27 +1,41 @@
 package cybershield;
 
 import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.*;
 import java.nio.file.*;
+import java.util.Locale;
 import javax.swing.*;
-import javax.swing.border.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.event.ChangeListener;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.*;
 import javax.swing.plaf.metal.MetalLookAndFeel;
+import javax.swing.table.DefaultTableCellRenderer;
 
-/** Desktop visual system. No external dependencies. */
+/** Visual layer only: preserves existing Swing controls and execution contracts. */
 public final class DesktopAppearance {
-    static final Color NAVY = new Color(16, 28, 46), SELECTED = new Color(35, 57, 78),
-            CYAN = new Color(34, 211, 238), LIGHT = new Color(224, 233, 244),
+    static final Color NAVY = new Color(12, 22, 38), SELECTED = new Color(30, 55, 77),
+            CYAN = new Color(55, 221, 242), LIGHT = new Color(222, 234, 246),
             INK = new Color(15, 23, 42), MUTED = new Color(71, 85, 105),
-            CANVAS = new Color(240, 244, 249), BORDER = new Color(213, 223, 234),
-            WHITE = Color.WHITE, PRIMARY = new Color(13, 104, 131),
+            CANVAS = new Color(240, 245, 250), BORDER = new Color(211, 222, 234),
+            WHITE = Color.WHITE, PRIMARY = new Color(8, 112, 139),
             SUCCESS = new Color(4, 120, 87), ERROR = new Color(185, 28, 28);
+    private static final Color NAVY_END = new Color(19, 35, 54), STRIPE = new Color(247, 250, 253),
+            HOVER = new Color(225, 242, 248), DISABLED = new Color(230, 235, 241);
+    private static final String[] DESCRIPTIONS = {
+            "Interactive propagation and containment", "Native GPU execution and diagnostics",
+            "Threading, scheduling and CPU benchmarks", "TCP workers and MPI cluster execution",
+            "Compare execution modes and timing scopes", "Review verified runs and export reports"};
+    private static boolean reducedMotion = Boolean.getBoolean("cybershield.reduceMotion");
     private DesktopAppearance() {}
+    static boolean motionEnabled() { return !reducedMotion; }
 
     static void install() {
         try { UIManager.setLookAndFeel(new MetalLookAndFeel()); }
-        catch (UnsupportedLookAndFeelException ignored) {}
-        var defaults = UIManager.getDefaults();
+        catch (UnsupportedLookAndFeelException ignored) { }
+        UIDefaults defaults = UIManager.getDefaults();
         for (Object key : java.util.Collections.list(defaults.keys())) {
             if (defaults.get(key) instanceof FontUIResource)
                 UIManager.put(key, new FontUIResource("Segoe UI", Font.PLAIN, 13));
@@ -30,38 +44,43 @@ public final class DesktopAppearance {
         UIManager.put("Label.foreground", INK);
         UIManager.put("Button.background", WHITE);
         UIManager.put("Button.foreground", INK);
-        UIManager.put("Button.margin", new Insets(7, 12, 7, 12));
+        UIManager.put("Button.disabledText", MUTED);
+        UIManager.put("Button.margin", new Insets(8, 13, 8, 13));
         for (String type : new String[]{"TextField", "FormattedTextField", "TextArea", "ComboBox"}) {
             UIManager.put(type + ".background", WHITE);
             UIManager.put(type + ".foreground", INK);
             UIManager.put(type + ".selectionBackground", new Color(207, 250, 254));
             UIManager.put(type + ".selectionForeground", INK);
         }
-        UIManager.put("TextField.border", BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        UIManager.put("TextField.border", new InputBorder());
         UIManager.put("CheckBox.background", CANVAS);
         UIManager.put("CheckBox.foreground", INK);
         UIManager.put("Table.background", WHITE);
         UIManager.put("Table.foreground", INK);
         UIManager.put("Table.gridColor", BORDER);
-        UIManager.put("Table.rowHeight", 30);
+        UIManager.put("Table.rowHeight", 32);
         UIManager.put("Table.selectionBackground", new Color(207, 250, 254));
         UIManager.put("Table.selectionForeground", INK);
         UIManager.put("TableHeader.background", NAVY);
         UIManager.put("TableHeader.foreground", WHITE);
         UIManager.put("TableHeader.font", new FontUIResource("Segoe UI", Font.BOLD, 13));
         UIManager.put("ProgressBar.foreground", PRIMARY);
-        UIManager.put("ProgressBar.background", new Color(226, 232, 240));
+        UIManager.put("ProgressBar.background", DISABLED);
         UIManager.put("TabbedPane.background", CANVAS);
         UIManager.put("TabbedPane.foreground", INK);
         UIManager.put("ScrollPane.background", CANVAS);
         UIManager.put("Viewport.background", WHITE);
+        UIManager.put("ScrollBar.width", 12);
         UIManager.put("TitledBorder.border", BorderFactory.createLineBorder(BORDER));
         UIManager.put("TitledBorder.titleColor", MUTED);
         UIManager.put("TitledBorder.font", new FontUIResource("Segoe UI", Font.BOLD, 12));
         UIManager.put("MenuBar.background", WHITE);
         UIManager.put("Menu.background", WHITE);
         UIManager.put("Menu.foreground", INK);
+        UIManager.put("MenuItem.background", WHITE);
+        UIManager.put("MenuItem.foreground", INK);
+        UIManager.put("MenuItem.selectionBackground", HOVER);
+        UIManager.put("MenuItem.selectionForeground", INK);
     }
 
     static void configureNavigation(JTabbedPane tabs) {
@@ -72,139 +91,314 @@ public final class DesktopAppearance {
         tabs.setFont(new Font("Segoe UI", Font.BOLD, 13));
         tabs.setUI(new NavigationUI());
         tabs.getAccessibleContext().setAccessibleName("CyberShield workspace navigation");
-        // Deferred until the existing frame constructor mounts the content pane.
+        // Keep component identities and workspace order intact for DesktopGuide and tests.
+        for (int index : new int[]{1, 2, 4, 5}) {
+            if (index < tabs.getTabCount() && tabs.getComponentAt(index) instanceof JPanel panel) {
+                panel.setBorder(BorderFactory.createCompoundBorder(
+                        new WorkspaceBorder(tabs.getTitleAt(index), DESCRIPTIONS[index]), panel.getBorder()));
+            }
+        }
         SwingUtilities.invokeLater(() -> {
-            if (SwingUtilities.getWindowAncestor(tabs) instanceof JFrame frame)
+            if (SwingUtilities.getWindowAncestor(tabs) instanceof JFrame frame) {
                 DesktopGuide.install(frame, tabs);
+                installViewMenu(frame, tabs);
+            }
         });
     }
 
-    private static class NavigationUI extends BasicTabbedPaneUI {
-        @Override protected Insets getTabAreaInsets(int placement) { return new Insets(89, 10, 10, 10); }
-        @Override protected Insets getSelectedTabPadInsets(int placement) { return new Insets(0, 0, 0, 0); }
-        @Override protected int calculateTabWidth(int placement, int index, FontMetrics fm) {
-            return Math.max(210, super.calculateTabWidth(placement, index, fm) + 18);
+    private static void installViewMenu(JFrame frame, JTabbedPane tabs) {
+        JMenuBar bar = frame.getJMenuBar();
+        if (bar == null || Boolean.TRUE.equals(bar.getClientProperty("cybershield.view"))) return;
+        bar.putClientProperty("cybershield.view", true);
+        JMenu view = new JMenu("View");
+        JCheckBoxMenuItem motion = new JCheckBoxMenuItem("Reduce motion", reducedMotion);
+        motion.addActionListener(e -> { reducedMotion = motion.isSelected(); tabs.repaint(); });
+        JMenuItem maximize = new JMenuItem("Maximize / restore");
+        maximize.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
+        maximize.addActionListener(e -> {
+            int state = frame.getExtendedState();
+            frame.setExtendedState((state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH
+                    ? state & ~Frame.MAXIMIZED_BOTH : state | Frame.MAXIMIZED_BOTH);
+        });
+        view.add(motion); view.add(maximize); bar.add(view);
+        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER));
+        bar.revalidate(); bar.repaint();
+    }
+
+    private static Graphics2D smooth(Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        return g;
+    }
+
+    private static Color mix(Color a, Color b, double t) {
+        t = Math.max(0, Math.min(1, t));
+        return new Color((int)Math.round(a.getRed() + (b.getRed()-a.getRed())*t),
+                (int)Math.round(a.getGreen() + (b.getGreen()-a.getGreen())*t),
+                (int)Math.round(a.getBlue() + (b.getBlue()-a.getBlue())*t));
+    }
+
+    private static double ease(double t) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3); }
+
+    private static final class NavigationUI extends BasicTabbedPaneUI {
+        private Timer animator;
+        private MouseAdapter pointer;
+        private int hover = -1, targetY = Integer.MIN_VALUE;
+        private double fromY, currentY;
+        private long started;
+
+        @Override protected void installListeners() {
+            super.installListeners();
+            animator = new Timer(16, e -> {
+                if (tabPane == null || !tabPane.isShowing() || reducedMotion) { animator.stop(); if (tabPane != null) tabPane.repaint(); return; }
+                if (System.nanoTime() - started >= 220_000_000L) animator.stop();
+                tabPane.repaint();
+            });
+            animator.setCoalesce(true);
+            pointer = new MouseAdapter() {
+                @Override public void mouseMoved(MouseEvent e) {
+                    int next = tabForCoordinate(tabPane, e.getX(), e.getY());
+                    if (next != hover) { hover = next; tabPane.repaint(); }
+                }
+                @Override public void mouseExited(MouseEvent e) { hover = -1; tabPane.repaint(); }
+            };
+            tabPane.addMouseListener(pointer); tabPane.addMouseMotionListener(pointer);
         }
-        @Override protected int calculateTabHeight(int placement, int index, int fontHeight) { return 48; }
-        @Override protected void paintTabArea(Graphics graphics, int placement, int selectedIndex) {
-            Graphics2D g = (Graphics2D) graphics.create();
+        @Override protected void uninstallListeners() {
+            if (animator != null) animator.stop();
+            if (pointer != null) { tabPane.removeMouseListener(pointer); tabPane.removeMouseMotionListener(pointer); }
+            super.uninstallListeners();
+        }
+        @Override protected Insets getTabAreaInsets(int placement) { return new Insets(108, 12, 12, 12); }
+        @Override protected Insets getSelectedTabPadInsets(int placement) { return new Insets(0, 0, 0, 0); }
+        @Override protected Insets getContentBorderInsets(int placement) { return new Insets(0, 0, 0, 0); }
+        @Override protected void paintContentBorder(Graphics g, int placement, int selectedIndex) { }
+        @Override protected int calculateTabWidth(int p, int i, FontMetrics fm) {
+            return Math.max(218, fm.stringWidth(tabPane.getTitleAt(i)) + 62);
+        }
+        @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return 53; }
+
+        private double selectedY(int next) {
+            long now = System.nanoTime();
+            if (targetY == Integer.MIN_VALUE || reducedMotion || !tabPane.isShowing()) {
+                targetY = next; currentY = fromY = next; if (animator != null) animator.stop(); return next;
+            }
+            double elapsed = (now - started) / 220_000_000.0;
+            currentY = fromY + (targetY - fromY)*ease(elapsed);
+            if (next != targetY) { fromY = currentY; targetY = next; started = now; animator.start(); }
+            else if (elapsed >= 1) animator.stop();
+            return currentY;
+        }
+
+        @Override protected void paintTabArea(Graphics graphics, int p, int selectedIndex) {
+            Graphics2D g = smooth(graphics);
             try {
-                int width = calculateTabAreaWidth(placement, runCount, maxTabWidth);
+                int w = calculateTabAreaWidth(p, runCount, maxTabWidth);
                 int x = tabPane.getInsets().left, y = tabPane.getInsets().top;
-                g.setColor(NAVY); g.fillRect(x, y, width, tabPane.getHeight());
-                super.paintTabArea(g, placement, selectedIndex);
-                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g.setFont(new Font("Segoe UI", Font.BOLD, 23)); g.setColor(CYAN);
-                g.drawString("CyberShield", x + 18, y + 34);
-                g.setFont(new Font("Segoe UI", Font.PLAIN, 11)); g.setColor(LIGHT);
-                g.drawString("PDC CONTROL CENTER", x + 19, y + 55);
-                g.setColor(SELECTED); g.drawLine(x + 18, y + 69, x + width - 18, y + 69);
+                g.clipRect(x, y, w, tabPane.getHeight()-y);
+                g.setPaint(new GradientPaint(x, y, NAVY, x + w, y + tabPane.getHeight(), NAVY_END));
+                g.fillRect(x, y, w, tabPane.getHeight());
+                // Brand mark and product title.
+                g.setColor(new Color(27, 65, 84)); g.fillRoundRect(x+16, y+19, 37, 37, 12, 12);
+                drawShield(g, x+25, y+26, 19, CYAN);
+                g.setFont(new Font("Segoe UI", Font.BOLD, 22)); g.setColor(WHITE);
+                g.drawString("CyberShield", x+62, y+36);
+                g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(new Color(154, 179, 202));
+                g.drawString("PDC CONTROL CENTER", x+63, y+51);
+                g.setColor(new Color(48, 70, 91)); g.drawLine(x+16, y+72, x+w-16, y+72);
+                g.setFont(new Font("Segoe UI", Font.BOLD, 10)); g.setColor(new Color(137, 163, 187));
+                g.drawString("WORKSPACES", x+19, y+94);
+                if (selectedIndex >= 0 && selectedIndex < rects.length) {
+                    Rectangle b = rects[selectedIndex];
+                    int animated = (int)Math.round(selectedY(b.y));
+                    g.setColor(SELECTED); g.fillRoundRect(b.x+1, animated+4, b.width-2, b.height-8, 15, 15);
+                    g.setColor(CYAN); g.fillRoundRect(b.x+1, animated+12, 4, b.height-24, 4, 4);
+                }
+                super.paintTabArea(g, p, selectedIndex);
+                int footer = tabPane.getHeight()-62;
+                int bottom = rects.length == 0 ? 0 : rects[Math.max(0,tabPane.getTabCount()-1)].y + rects[Math.max(0,tabPane.getTabCount()-1)].height;
+                if (footer > bottom+18) {
+                    g.setColor(new Color(48,70,91)); g.drawLine(x+16, footer, x+w-16, footer);
+                    g.setFont(new Font("Segoe UI", Font.BOLD, 11)); g.setColor(LIGHT);
+                    g.drawString("F1  ·  Test guide", x+19, footer+21);
+                    g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(new Color(144,168,189));
+                    g.drawString("Ctrl+Shift+N  ·  Network setup", x+19, footer+40);
+                }
             } finally { g.dispose(); }
         }
-        @Override protected void paintTabBackground(Graphics g, int p, int i, int x, int y, int w, int h, boolean selected) {
-            g.setColor(selected ? SELECTED : NAVY); g.fillRoundRect(x + 2, y + 3, w - 4, h - 6, 12, 12);
-            if (selected) { g.setColor(CYAN); g.fillRoundRect(x + 3, y + 10, 4, h - 20, 4, 4); }
+        @Override protected void paintTabBackground(Graphics graphics, int p, int i, int x, int y, int w, int h, boolean selected) {
+            if (!selected && hover == i) {
+                graphics.setColor(new Color(25, 46, 65)); graphics.fillRoundRect(x+1,y+4,w-2,h-8,15,15);
+            }
         }
-        @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean selected) {}
-        @Override protected void paintText(Graphics g, int p, Font font, FontMetrics fm, int i, String title, Rectangle r, boolean selected) {
-            g.setFont(font); g.setColor(selected ? CYAN : LIGHT);
-            Rectangle b = rects[i];
-            BasicGraphicsUtils.drawStringUnderlineCharAt(g, title, tabPane.getDisplayedMnemonicIndexAt(i),
-                    b.x + 18, b.y + (b.height - fm.getHeight()) / 2 + fm.getAscent());
+        @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean selected) { }
+        @Override protected void paintText(Graphics graphics, int p, Font font, FontMetrics fm, int i, String title, Rectangle r, boolean selected) {
+            Graphics2D g = smooth(graphics);
+            try {
+                Rectangle b = rects[i]; Color color = selected ? CYAN : LIGHT;
+                drawNavIcon(g, i, b.x+14, b.y+(b.height-18)/2, color);
+                g.setFont(font); g.setColor(color);
+                BasicGraphicsUtils.drawStringUnderlineCharAt(g, title, tabPane.getDisplayedMnemonicIndexAt(i),
+                        b.x+43, b.y+(b.height-fm.getHeight())/2+fm.getAscent());
+            } finally { g.dispose(); }
         }
         @Override protected void paintFocusIndicator(Graphics g, int p, Rectangle[] bounds, int i, Rectangle icon, Rectangle text, boolean selected) {
-            if (selected && tabPane.hasFocus()) { Rectangle r = bounds[i]; g.setColor(CYAN); g.drawRoundRect(r.x+6,r.y+5,r.width-12,r.height-10,10,10); }
+            if (selected && tabPane.hasFocus()) { Rectangle r=bounds[i]; g.setColor(CYAN); g.drawRoundRect(r.x+7,r.y+7,r.width-15,r.height-15,12,12); }
+        }
+    }
+
+    private static void drawShield(Graphics2D g, int x, int y, int size, Color color) {
+        Graphics2D p=(Graphics2D)g.create();
+        try {
+            p.translate(x,y); p.scale(size/18.0,size/18.0); p.setColor(color);
+            p.setStroke(new BasicStroke(1.7f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            Path2D s=new Path2D.Double(); s.moveTo(9,1); s.lineTo(16,4); s.lineTo(15,11); s.quadTo(13,15,9,17); s.quadTo(5,15,3,11); s.lineTo(2,4); s.closePath(); p.draw(s);
+            p.drawLine(6,9,8,11); p.drawLine(8,11,12,7);
+        } finally {p.dispose();}
+    }
+    private static void drawNavIcon(Graphics2D g,int index,int x,int y,Color color) {
+        Graphics2D p=(Graphics2D)g.create();
+        try {
+            p.translate(x,y); p.setColor(color); p.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            switch(index) {
+                case 0 -> { p.drawLine(4,4,14,4); p.drawLine(4,4,9,14); p.drawLine(14,4,9,14); for(int[] v:new int[][]{{4,4},{14,4},{9,14}}){p.setColor(NAVY);p.fillOval(v[0]-2,v[1]-2,5,5);p.setColor(color);p.drawOval(v[0]-2,v[1]-2,5,5);} }
+                case 1 -> {p.drawRoundRect(1,3,16,11,3,3);p.drawOval(5,5,7,7);p.drawLine(5,16,13,16);}
+                case 2 -> {p.drawRoundRect(4,4,10,10,2,2);p.drawRect(7,7,4,4);for(int k:new int[]{6,9,12}){p.drawLine(k,1,k,4);p.drawLine(k,14,k,17);p.drawLine(1,k,4,k);p.drawLine(14,k,17,k);}}
+                case 3 -> {p.drawRoundRect(6,1,6,5,2,2);p.drawRoundRect(1,12,6,5,2,2);p.drawRoundRect(11,12,6,5,2,2);p.drawLine(9,6,9,9);p.drawLine(4,9,14,9);p.drawLine(4,9,4,12);p.drawLine(14,9,14,12);}
+                case 4 -> {p.drawLine(2,2,2,16);p.drawLine(2,16,17,16);p.drawRoundRect(5,10,2,4,1,1);p.drawRoundRect(9,6,2,8,1,1);p.drawRoundRect(13,2,2,12,1,1);}
+                default -> {p.drawRoundRect(3,1,12,16,2,2);p.drawLine(6,6,12,6);p.drawLine(6,9,12,9);p.drawLine(6,12,10,12);}
+            }
+        } finally {p.dispose();}
+    }
+
+    private static final class WorkspaceBorder extends AbstractBorder {
+        private final String title, description;
+        WorkspaceBorder(String title,String description){this.title=title;this.description=description;}
+        @Override public Insets getBorderInsets(Component c,Insets i){i.set(66,16,14,16);return i;}
+        @Override public void paintBorder(Component c,Graphics graphics,int x,int y,int w,int h){
+            Graphics2D g=smooth(graphics);try{
+                g.setColor(CANVAS);g.fillRect(x,y,w,64);
+                g.setColor(INK);g.setFont(new Font("Segoe UI",Font.BOLD,24));g.drawString(title,x+17,y+29);
+                g.setColor(MUTED);g.setFont(new Font("Segoe UI",Font.PLAIN,12));g.drawString(description,x+18,y+48);
+                g.setColor(BORDER);g.drawLine(x+16,y+59,x+w-16,y+59);
+            }finally{g.dispose();}
+        }
+    }
+
+    private static final class InputBorder extends AbstractBorder implements UIResource {
+        @Override public Insets getBorderInsets(Component c,Insets i){i.set(6,9,6,9);return i;}
+        @Override public void paintBorder(Component c,Graphics graphics,int x,int y,int w,int h){
+            Graphics2D g=smooth(graphics);try{g.setColor(c.hasFocus()?PRIMARY:BORDER);g.setStroke(new BasicStroke(c.hasFocus()?1.6f:1f));g.drawRoundRect(x+1,y+1,Math.max(0,w-3),Math.max(0,h-3),9,9);}finally{g.dispose();}
         }
     }
 
     private static final class SectionTabsUI extends BasicTabbedPaneUI {
-        @Override protected Insets getTabInsets(int p,int i){return new Insets(7,12,8,12);}
+        @Override protected Insets getTabInsets(int p,int i){return new Insets(8,12,9,12);}
         @Override protected Insets getSelectedTabPadInsets(int p){return new Insets(0,0,0,0);}
-        @Override protected void paintTabBackground(Graphics g,int p,int i,int x,int y,int w,int h,boolean selected){
-            g.setColor(selected?WHITE:CANVAS);g.fillRect(x,y,w,h);
-            if(selected){g.setColor(PRIMARY);g.fillRect(x+2,y+h-3,w-4,3);}
+        @Override protected void paintTabBackground(Graphics graphics,int p,int i,int x,int y,int w,int h,boolean selected){
+            Graphics2D g=smooth(graphics);try{g.setColor(selected?WHITE:CANVAS);g.fillRoundRect(x+1,y+1,w-2,h-1,10,10);if(selected){g.setColor(PRIMARY);g.fillRoundRect(x+8,y+h-4,w-16,3,3,3);}}finally{g.dispose();}
         }
         @Override protected void paintTabBorder(Graphics g,int p,int i,int x,int y,int w,int h,boolean selected){}
         @Override protected void paintContentBorder(Graphics g,int p,int i){
+            // Respect all tab placements, including nested charts with bottom/side tabs.
+            if(p!=JTabbedPane.TOP){super.paintContentBorder(g,p,i);return;}
             Insets in=tabPane.getInsets();int y=in.top+calculateTabAreaHeight(p,runCount,maxTabHeight);
             g.setColor(BORDER);g.drawRect(in.left,y,Math.max(0,tabPane.getWidth()-in.left-in.right-1),Math.max(0,tabPane.getHeight()-y-in.bottom-1));
         }
-        @Override protected void paintFocusIndicator(Graphics g,int p,Rectangle[] b,int i,Rectangle icon,Rectangle text,boolean selected){
-            if(selected&&tabPane.hasFocus()){Rectangle r=b[i];g.setColor(PRIMARY);g.drawRect(r.x+2,r.y+2,r.width-5,r.height-6);}
-        }
+        @Override protected void paintFocusIndicator(Graphics g,int p,Rectangle[] b,int i,Rectangle icon,Rectangle text,boolean selected){if(selected&&tabPane.hasFocus()){Rectangle r=b[i];g.setColor(PRIMARY);g.drawRoundRect(r.x+2,r.y+2,r.width-5,r.height-6,8,8);}}
     }
 
     static JPanel capabilityStrip() {
-        JPanel panel = new JPanel(new GridLayout(1, 4, 8, 0));
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 4, 0));
-        panel.add(card("CPU PARALLELISM", Runtime.getRuntime().availableProcessors() + " logical CPUs", true));
-        boolean cuda = false, backend = false, mpi = false;
-        try { ProjectPaths p = ProjectPaths.discover();
-            cuda = Files.isRegularFile(p.getCudaContainmentExecutable()) && Files.isRegularFile(p.getCudaDeviceInfoExecutable());
-            backend = DesktopNetwork.findBackend(p.getProjectRoot()) != null;
-        } catch (RuntimeException ignored) {}
-        try { MpjEnvironment.discover(); mpi = true; } catch (RuntimeException ignored) {}
-        panel.add(card("CUDA / GPU", cuda ? "Build found" : "Build required", cuda));
-        panel.add(card("DISTRIBUTED TCP", backend ? "Backend found" : "Select backend", backend));
-        panel.add(card("MPI RUNTIME", mpi ? "Libraries found" : "Setup required", mpi));
-        panel.setToolTipText("Local dependency snapshot only; run a test to verify actual hardware or remote execution.");
+        JPanel panel=new JPanel(new GridLayout(1,4,10,0)); panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.setBorder(BorderFactory.createEmptyBorder(8,0,4,0));
+        panel.add(card("CPU PARALLELISM",Runtime.getRuntime().availableProcessors()+" logical CPUs",true));
+        boolean cuda=false,backend=false,mpi=false;
+        try {ProjectPaths p=ProjectPaths.discover();cuda=Files.isRegularFile(p.getCudaContainmentExecutable())&&Files.isRegularFile(p.getCudaDeviceInfoExecutable());backend=DesktopNetwork.findBackend(p.getProjectRoot())!=null;}catch(RuntimeException ignored){}
+        try{MpjEnvironment.discover();mpi=true;}catch(RuntimeException ignored){}
+        panel.add(card("CUDA / GPU",cuda?"Build found":"Build required",cuda));
+        panel.add(card("DISTRIBUTED TCP",backend?"Backend found":"Select backend",backend));
+        panel.add(card("MPI RUNTIME",mpi?"Libraries found":"Setup required",mpi));
+        panel.setToolTipText("Local dependency snapshot only. Execute a test to verify hardware and remote hosts.");
         return panel;
     }
-
-    static JPanel card(String title, String value, boolean available) {
-        JPanel panel = new JPanel(new BorderLayout(0, 7)); panel.setBackground(WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(12,12,12,12)));
-        JLabel name = new JLabel(title); name.setForeground(MUTED); name.setFont(name.getFont().deriveFont(Font.BOLD, 10f));
-        JLabel status = new JLabel(value); status.setFont(status.getFont().deriveFont(Font.BOLD, 14f)); status.setForeground(available ? SUCCESS : MUTED);
-        panel.add(name, BorderLayout.NORTH); panel.add(status, BorderLayout.CENTER); return panel;
+    static JPanel card(String title,String value,boolean available){
+        JPanel panel=new JPanel(new BorderLayout(0,8)){
+            @Override protected void paintComponent(Graphics graphics){Graphics2D g=smooth(graphics);try{g.setColor(new Color(224,231,240));g.fillRoundRect(1,3,getWidth()-2,getHeight()-3,15,15);g.setColor(WHITE);g.fillRoundRect(1,0,getWidth()-3,getHeight()-4,15,15);g.setColor(BORDER);g.drawRoundRect(1,0,getWidth()-3,getHeight()-5,15,15);}finally{g.dispose();}}
+        }; panel.setOpaque(false);panel.setBorder(BorderFactory.createEmptyBorder(14,14,17,14));
+        JLabel name=new JLabel(title);name.setForeground(MUTED);name.setFont(name.getFont().deriveFont(Font.BOLD,10f));
+        JLabel status=new JLabel(value,new DotIcon(available?SUCCESS:MUTED),SwingConstants.LEADING);status.setFont(status.getFont().deriveFont(Font.BOLD,14f));status.setForeground(available?SUCCESS:MUTED);status.setIconTextGap(7);
+        panel.add(name,BorderLayout.NORTH);panel.add(status,BorderLayout.CENTER);return panel;
+    }
+    private record DotIcon(Color color) implements Icon {
+        public int getIconWidth(){return 10;}public int getIconHeight(){return 10;}
+        public void paintIcon(Component c,Graphics graphics,int x,int y){Graphics2D g=smooth(graphics);try{g.setColor(mix(color,WHITE,.78));g.fillOval(x,y,10,10);g.setColor(color);g.fillOval(x+2,y+2,6,6);}finally{g.dispose();}}
     }
 
     static void polishTables(Component c) {
-        if(c instanceof JTabbedPane tabs && tabs.getTabPlacement()==JTabbedPane.TOP && !(tabs.getUI() instanceof SectionTabsUI)) { tabs.setUI(new SectionTabsUI()); tabs.setForeground(INK); }
-        if (c instanceof JTable table) {
-            table.setRowHeight(Math.max(30, table.getRowHeight()));
-            table.setGridColor(BORDER); table.setShowVerticalLines(false);
-            table.setIntercellSpacing(new Dimension(0, 1)); table.setFillsViewportHeight(true);
-            if (table.getTableHeader() != null) {
-                table.getTableHeader().setBackground(NAVY); table.getTableHeader().setForeground(WHITE);
-                table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 13));
-                table.getTableHeader().setPreferredSize(new Dimension(table.getTableHeader().getPreferredSize().width, 32));
+        if(c instanceof JTabbedPane tabs && tabs.getTabPlacement()==JTabbedPane.TOP && !(tabs.getUI() instanceof SectionTabsUI)){tabs.setUI(new SectionTabsUI());tabs.setForeground(INK);}
+        if(c instanceof JTable table){
+            table.setRowHeight(Math.max(32,table.getRowHeight()));table.setGridColor(BORDER);table.setShowVerticalLines(false);table.setIntercellSpacing(new Dimension(0,1));table.setFillsViewportHeight(true);
+            if(table.getDefaultRenderer(Object.class) instanceof UIResource && !(table.getDefaultRenderer(Object.class) instanceof StripeRenderer))table.setDefaultRenderer(Object.class,new StripeRenderer(false));
+            if(table.getDefaultRenderer(Number.class) instanceof UIResource && !(table.getDefaultRenderer(Number.class) instanceof StripeRenderer))table.setDefaultRenderer(Number.class,new StripeRenderer(true));
+            if(table.getTableHeader()!=null){table.getTableHeader().setBackground(NAVY);table.getTableHeader().setForeground(WHITE);table.getTableHeader().setFont(new Font("Segoe UI",Font.BOLD,13));table.getTableHeader().setPreferredSize(new Dimension(table.getTableHeader().getPreferredSize().width,34));}
+        }
+        if(c instanceof JButton b && !(b instanceof BasicArrowButton) && b.getText()!=null && !b.getText().isBlank()){
+            if(!(b.getUI() instanceof AnimatedButtonUI))b.setUI(new AnimatedButtonUI());
+            b.setOpaque(false);b.setContentAreaFilled(false);b.setBorderPainted(false);b.setBorder(BorderFactory.createEmptyBorder(9,14,9,14));
+            String name=b.getText().toLowerCase(Locale.ROOT);
+            boolean primary=name.startsWith("run")||name.startsWith("initialize")||name.startsWith("apply");
+            b.putClientProperty("cybershield.primary",primary);b.setForeground(primary?WHITE:INK);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.setRolloverEnabled(true);
+        }
+        if(c instanceof JComboBox<?> combo && combo.getBorder() instanceof UIResource) combo.setBorder(BorderFactory.createLineBorder(BORDER));
+        if(c instanceof JScrollBar scroll && !(scroll.getUI() instanceof SlimScrollUI)) scroll.setUI(new SlimScrollUI());
+        if(c instanceof Container container){
+            for(Component child:container.getComponents())polishTables(child);
+            // Apply the same visual system to controls added after a run, without changing their actions.
+            if((container instanceof JPanel || container instanceof JTabbedPane || container instanceof JScrollPane) && container instanceof JComponent j && !Boolean.TRUE.equals(j.getClientProperty("cybershield.dynamicStyle"))){
+                j.putClientProperty("cybershield.dynamicStyle",true);
+                container.addContainerListener(new ContainerAdapter(){@Override public void componentAdded(ContainerEvent e){Component child=e.getChild();SwingUtilities.invokeLater(()->{if(child.getParent()==container)polishTables(child);});}});
             }
         }
-        if (c instanceof JButton b && !(b instanceof BasicArrowButton) && b.getText() != null && !b.getText().isBlank()) {
-            if (!(b.getUI() instanceof FlatButtonUI)) b.setUI(new FlatButtonUI());
-            b.setOpaque(false); b.setContentAreaFilled(false); b.setBorderPainted(false);
-            b.setBorder(BorderFactory.createEmptyBorder(8, 13, 8, 13));
-            String name = b.getText().toLowerCase(java.util.Locale.ROOT);
-            boolean primary = name.startsWith("run") || name.startsWith("initialize") || name.startsWith("apply");
-            b.putClientProperty("cybershield.primary", primary);
-            b.setForeground(primary ? WHITE : INK);
-            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            b.setRolloverEnabled(true);
-        }
-        if (c instanceof Container container) for (Component child : container.getComponents()) polishTables(child);
     }
 
-    private static final class FlatButtonUI extends BasicButtonUI {
-        @Override public void paint(Graphics graphics, JComponent component) {
-            AbstractButton button = (AbstractButton) component;
-            Graphics2D g = (Graphics2D) graphics.create();
-            try {
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                boolean primary = Boolean.TRUE.equals(button.getClientProperty("cybershield.primary"));
-                Color fill = !button.isEnabled() ? new Color(229, 235, 242)
-                        : primary ? (button.getModel().isRollover() ? PRIMARY.brighter() : PRIMARY)
-                        : button.getModel().isRollover() ? new Color(225, 241, 247) : WHITE;
-                if (button.isEnabled() && button.getModel().isPressed()) fill = fill.darker();
-                g.setColor(fill); g.fillRoundRect(1, 1, button.getWidth()-2, button.getHeight()-2, 10, 10);
-                g.setColor(primary && button.isEnabled() ? fill : BORDER);
-                g.drawRoundRect(1, 1, button.getWidth()-3, button.getHeight()-3, 10, 10);
-            } finally { g.dispose(); }
-            super.paint(graphics, component);
+    private static final class StripeRenderer extends DefaultTableCellRenderer.UIResource {
+        private final boolean numeric;
+        StripeRenderer(boolean numeric){this.numeric=numeric;}
+        @Override public Component getTableCellRendererComponent(JTable table,Object value,boolean selected,boolean focus,int row,int column){
+            super.getTableCellRendererComponent(table,value,selected,focus,row,column);setHorizontalAlignment(numeric?RIGHT:LEFT);
+            if(!selected){setBackground(row%2==0?WHITE:STRIPE);String s=String.valueOf(value);setForeground(s.equals("COMPROMISED")||s.equals("FAIL")?DesktopAppearance.ERROR:s.equals("HEALTHY")||s.equals("PASS")?SUCCESS:INK);}
+            if(!focus)setBorder(BorderFactory.createEmptyBorder(0,10,0,10));return this;
         }
-        @Override protected void paintFocus(Graphics g, AbstractButton b, Rectangle v, Rectangle t, Rectangle i) {
-            g.setColor(CYAN); g.drawRoundRect(3, 3, b.getWidth()-7, b.getHeight()-7, 8, 8);
+    }
+
+    private static final class SlimScrollUI extends BasicScrollBarUI {
+        @Override protected void configureScrollBarColors(){thumbColor=new Color(158,177,197);trackColor=CANVAS;}
+        @Override protected JButton createDecreaseButton(int orientation){return hiddenArrow();}
+        @Override protected JButton createIncreaseButton(int orientation){return hiddenArrow();}
+        private JButton hiddenArrow(){JButton b=new JButton();Dimension d=new Dimension(0,0);b.setPreferredSize(d);b.setMinimumSize(d);b.setMaximumSize(d);return b;}
+        @Override protected Dimension getMinimumThumbSize(){return new Dimension(8,24);}
+        @Override protected void paintTrack(Graphics g,JComponent c,Rectangle r){g.setColor(CANVAS);g.fillRect(r.x,r.y,r.width,r.height);}
+        @Override protected void paintThumb(Graphics graphics,JComponent c,Rectangle r){if(!c.isEnabled()||r.isEmpty())return;Graphics2D g=smooth(graphics);try{g.setColor(isDragging?PRIMARY:isThumbRollover()?new Color(99,126,149):thumbColor);g.fillRoundRect(r.x+2,r.y+2,Math.max(1,r.width-4),Math.max(1,r.height-4),9,9);}finally{g.dispose();}}
+    }
+
+    private static final class AnimatedButtonUI extends BasicButtonUI {
+        private Timer timer;private ChangeListener listener;private double from,current,target;private long started;
+        @Override protected void installListeners(AbstractButton b){
+            super.installListeners(b);
+            timer=new Timer(16,e->{if(!b.isShowing()||reducedMotion){current=target;timer.stop();}b.repaint();});timer.setCoalesce(true);
+            listener=e->{double next=b.isEnabled()?(b.getModel().isPressed()&&b.getModel().isArmed()?2:b.getModel().isRollover()?1:0):0;
+                if(next!=target){from=sample();target=next;started=System.nanoTime();if(!reducedMotion&&b.isShowing())timer.start();else{current=target;timer.stop();}b.repaint();}};
+            b.addChangeListener(listener);
         }
+        @Override protected void uninstallListeners(AbstractButton b){if(timer!=null)timer.stop();if(listener!=null)b.removeChangeListener(listener);super.uninstallListeners(b);}
+        private double sample(){if(reducedMotion||timer==null||!timer.isRunning())return target;double t=(System.nanoTime()-started)/145_000_000.0;current=from+(target-from)*ease(t);if(t>=1)timer.stop();return current;}
+        @Override public void paint(Graphics graphics,JComponent component){
+            AbstractButton b=(AbstractButton)component;Graphics2D g=smooth(graphics);
+            try{boolean primary=Boolean.TRUE.equals(b.getClientProperty("cybershield.primary"));double phase=sample();Color base=primary?PRIMARY:WHITE;Color hover=primary?new Color(6,137,163):HOVER;Color pressed=primary?new Color(7,83,106):new Color(201,226,236);Color fill=!b.isEnabled()?DISABLED:phase<=1?mix(base,hover,phase):mix(hover,pressed,phase-1);
+                int w=b.getWidth(),h=b.getHeight();g.setColor(fill);g.fillRoundRect(1,1,w-2,h-2,12,12);g.setColor(primary&&b.isEnabled()?mix(fill,NAVY,.12):BORDER);g.drawRoundRect(1,1,w-3,h-3,12,12);
+            }finally{g.dispose();}super.paint(graphics,component);
+        }
+        @Override protected void paintFocus(Graphics g,AbstractButton b,Rectangle v,Rectangle t,Rectangle i){g.setColor(Boolean.TRUE.equals(b.getClientProperty("cybershield.primary"))?CYAN:PRIMARY);g.drawRoundRect(4,4,b.getWidth()-9,b.getHeight()-9,9,9);}
     }
 }
