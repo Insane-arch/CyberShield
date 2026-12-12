@@ -40,17 +40,20 @@ final class MpjOutput {
         byte[] line = new byte[limits.maxLineBytes()];
         int length = 0;
         long rawBytes = 0;
-        int last = -1;
+        boolean previousWasCarriageReturn = false;
         try (var reader = new BufferedInputStream(input)) {
             for (int value; (value = reader.read()) != -1;) {
-                if (value == '\n') {
-                    output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
+                if (value == '\n' && previousWasCarriageReturn) {
+                    previousWasCarriageReturn = false;
+                    continue;
+                }
+                previousWasCarriageReturn = value == '\r';
+                if (value == '\n' || previousWasCarriageReturn) {
+                    output.add(line, length, rawBytes, observer);
                     length = 0;
                     rawBytes = 0;
-                    last = -1;
                 } else {
                     rawBytes++;
-                    last = value;
                     if (length < line.length) {
                         line[length++] = (byte) value;
                     }
@@ -58,7 +61,7 @@ final class MpjOutput {
             }
         }
         if (rawBytes != 0) {
-            output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
+            output.add(line, length, rawBytes, observer);
         }
         var combined = new ArrayList<>(output.required);
         combined.addAll(output.recent);

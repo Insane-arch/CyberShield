@@ -26,6 +26,7 @@ public final class MpjOutputChecks {
         check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {}).lines()
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
+        verifyNewlineFormats();
         verifyMultibyteBoundary();
         verifyEmptySubprocess();
         verifySubprocess();
@@ -117,6 +118,17 @@ public final class MpjOutputChecks {
                     && failure.getCause() == original && calls.get() == 1,
                     "Launcher did not drain the process after the first observer failure");
         }
+    }
+
+    private static void verifyNewlineFormats() throws Exception {
+        var observed = new ArrayList<String>();
+        var input = new ByteArrayInputStream("first\rsecond\r\n\nthird\rfourth".getBytes(StandardCharsets.UTF_8));
+        var capture = MpjOutput.collect(input, new MpjOutputLimits(2, 64, 256), observed::add);
+        check(observed.equals(List.of("first", "second", "", "third", "fourth")),
+                "Mixed line endings merged lines or invented an empty line.");
+        check(capture.lines().equals(List.of("third", "fourth"))
+                && capture.stats().equals(new MpjOutputStats(3, 11, 0)),
+                "Line endings were charged to the retention budget.");
     }
 
     private static void verifyMultibyteBoundary() throws Exception {
