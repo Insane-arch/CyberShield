@@ -19,6 +19,14 @@ public final class SocketBatchBenchmarkChecks {
         var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(3, 0, 4), endpoints,
                 new DistributedBatch.Options(1000, 1000, 1));
         var config = new SocketBatchBenchmark.Configuration(request, DistributedBatch.Scheduling.DYNAMIC, 1, 2);
+        for (int trials : new int[] {0, -1}) {
+            try {
+                new SocketBatchBenchmark.Configuration(request, config.scheduling(), 1, trials);
+                throw new AssertionError("Accepted invalid measured trial count: " + trials);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("positive trials"), "Wrong measured trial count diagnostic.");
+            }
+        }
         var lost = new DistributedBatch.Result(1, endpoints.get(0), 1, DistributedBatch.Status.TRANSPORT_FAILURE,
                 null, "connection closed", DistributedBatch.FailureKind.CONNECTION_CLOSED);
         var recovered = new DistributedBatch.Result(1, endpoints.get(1), 2, DistributedBatch.Status.COMPLETED,
