@@ -84,6 +84,11 @@ public final class MpjBatchExecutionChecks {
         fields[3] = "invalid-rank";
         malformed.set(1, String.join(",", fields));
         expectInvalidResult(malformed, "invalid-rank");
+        var wrongAggregate = new ArrayList<>(run.result().toLines());
+        String[] header = wrongAggregate.get(0).split(",", -1);
+        header[6] = Integer.toString(run.result().compromisedTotal() + 1);
+        wrongAggregate.set(0, String.join(",", header));
+        expectInvalidResult(wrongAggregate, "MPI batch total disagrees");
         try {
             MpjBatchResult.parse(run.result().toLines().subList(0, 2));
             throw new AssertionError("Accepted incomplete structured output");
