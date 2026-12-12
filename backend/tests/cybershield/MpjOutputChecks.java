@@ -30,6 +30,7 @@ public final class MpjOutputChecks {
         verifyObserverFailure();
         verifySlowObserver();
         verifyLaunchDiagnostics();
+        verifyRankFailureDiagnostics();
         verifyRankBounds();
         verifyTimeoutBounds();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
@@ -58,6 +59,14 @@ public final class MpjOutputChecks {
                 check(expected.getMessage().contains("positive MPJ timeout"), "Wrong MPI timeout diagnostic.");
             }
         }
+    }
+
+    private static void verifyRankFailureDiagnostics() throws Exception {
+        String diagnostic = "Exception in thread \"rank-1\" java.lang.IllegalStateException: fixture rank failed";
+        var launch = MpjProcess.execute(fixtureProcess("rank-failure"), Duration.ofSeconds(5), "rank-fixture",
+                new MpjOutputLimits(0, 0, 256), ignored -> {});
+        check(launch.output().equals(List.of(diagnostic)) && MpjProcess.rankFailed(launch.output()),
+                "An MPJ rank error was lost when launcher exit status was zero.");
     }
 
     private static void verifyLaunchDiagnostics() throws Exception {
@@ -137,6 +146,10 @@ public final class MpjOutputChecks {
 
     public static final class OutputFixture {
         public static void main(String[] args) {
+            if (args.length == 1 && "rank-failure".equals(args[0])) {
+                System.err.println("Exception in thread \"rank-1\" java.lang.IllegalStateException: fixture rank failed");
+                return;
+            }
             if (args.length == 1 && "exit-failure".equals(args[0])) {
                 System.out.println("Fixture exited with an error");
                 System.exit(7);
