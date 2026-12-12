@@ -139,6 +139,12 @@ public final class WorkerSessionDeadlineChecks {
                     && output.contains("CS_WORKER_ADMISSION_CLOSED_V1 accepted=2 reason=SESSION_LIMIT"),
                     "Admission events do not describe serial handling and shutdown");
             WorkerHealthIntegrationChecks.awaitHealth(worker.health(), WorkerHealth.State.UNREACHABLE);
+            try (var probe = new Socket()) {
+                probe.connect(worker.simulation(), 1000);
+                throw new AssertionError("Simulation listener survived worker shutdown.");
+            } catch (java.net.ConnectException expected) {
+                // Both listeners are closed after the worker exhausts its session budget.
+            }
         }
     }
 
