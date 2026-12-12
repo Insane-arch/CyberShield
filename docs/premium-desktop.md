@@ -13,3 +13,7 @@ Use **View → Reduce motion** to suppress decorative transitions and propagatio
 The network diagram displays a copied simulation snapshot. A pulse marks a newly compromised node. Protective and isolation rings distinguish containment states, and dashed links mark blocked connections. Hover over a node to inspect its state. For networks above 40 computers, use the state table.
 
 The capability strip checks local dependencies. Verify GPU execution and remote connectivity through the relevant workspace tests. Desktop TCP backend discovery checks the integrated `backend/out` first and retains the previous fallbacks.
+
+![Network simulation workspace at launch](premium-desktop-baseline.png)
+
+The screenshot shows the initial desktop upgrade running on Windows with 125% display scaling.
