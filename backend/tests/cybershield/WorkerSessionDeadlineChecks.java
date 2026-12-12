@@ -18,6 +18,7 @@ public final class WorkerSessionDeadlineChecks {
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
         verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded", "EXPIRED");
         verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
+        verifyEarlyDisconnect(loopback);
         verifyInvalidSession(loopback);
         verifyVersionRejection(loopback);
         verifySerialAdmission(loopback);
@@ -46,6 +47,21 @@ public final class WorkerSessionDeadlineChecks {
             check(output.contains(diagnostic) && output.contains("CS_WORKER_SESSION_V1 1 ACCEPTED 0")
                     && output.contains("CS_WORKER_SESSION_V1 1 " + outcome + " 0"),
                     "Wrong worker timeout diagnostic:\n" + output);
+        }
+    }
+
+    private static void verifyEarlyDisconnect(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 4000, 0, 1); var client = new Socket()) {
+            client.connect(worker.simulation(), 1000);
+            var output = new DataOutputStream(client.getOutputStream());
+            output.writeInt(1);
+            output.writeInt(1);
+            output.flush();
+            client.shutdownOutput();
+            String report = worker.await(1);
+            check(report.contains("Protocol violation TRUNCATED")
+                    && report.contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
+                    "Worker did not report an incomplete task after the client disconnected.");
         }
     }
 
