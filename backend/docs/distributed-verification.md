@@ -43,6 +43,19 @@ OpenJDK 25.0.4.1 and MPJ Express 0.44.
 This verification used one laptop. The [December 10 physical MPI record](../../docs/testing/final-physical-mpi.md)
 contains separately collected baseline cluster evidence.
 
+## Backend follow-up verification
+
+The executable tree at revision 97d67d1 passed a clean backend build
+of 58 core Java and 31 MPJ sources. The full distributed suite, desktop
+build, and TCP and MPI compatibility checks each exited with status zero.
+This run used Windows, OpenJDK 25.0.4.1, MPJ Express 0.44, and one laptop.
+
+The managed three-worker launch, monitor and coordinator also passed on
+IPv4 loopback. The coordinator validator accepted both expanded IPv6
+loopback output and an IPv4-mapped input that resolved to IPv4 loopback.
+Standalone TCP and MPJ sweep checks wrote verified trial CSVs in isolated
+output directories. Physical checks remain pending for this branch.
+
 ## Targeted checks
 
 From the integrated repository root, use these commands during backend work.
