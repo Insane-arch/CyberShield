@@ -69,6 +69,13 @@ public final class GraphPartitionChecks {
                     && overpartitioned.quality().minimumVertices() == 0,
                     "Partition lost vertices or empty ranks under " + policy);
         }
+        try {
+            partition.vertices(0).clear();
+            throw new AssertionError("A caller altered the partition's vertex index.");
+        } catch (UnsupportedOperationException expected) {
+            check(partition.vertices(0).equals(java.util.List.of(0, 1, 4, 5)),
+                    "Rank-local vertex order or membership changed.");
+        }
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");

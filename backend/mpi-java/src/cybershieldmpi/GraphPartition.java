@@ -1,5 +1,6 @@
 package cybershieldmpi;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -10,6 +11,7 @@ public final class GraphPartition {
     private final GraphTopology topology;
     private final int ranks;
     private final int[] owners;
+    private final List<List<Integer>> verticesByRank;
 
     public GraphPartition(GraphTopology topology, int ranks, int[] owners) {
         if (topology == null || ranks < 1 || ranks > 1024 || owners == null || owners.length != topology.nodes().size()) {
@@ -18,11 +20,18 @@ public final class GraphPartition {
         this.topology = topology;
         this.ranks = ranks;
         this.owners = owners.clone();
-        for (int owner : this.owners) {
+        var byRank = new ArrayList<List<Integer>>(ranks);
+        for (int rank = 0; rank < ranks; rank++) {
+            byRank.add(new ArrayList<>());
+        }
+        for (int vertex = 0; vertex < this.owners.length; vertex++) {
+            int owner = this.owners[vertex];
             if (owner < 0 || owner >= ranks) {
                 throw new IllegalArgumentException("Partition owner is outside the communicator.");
             }
+            byRank.get(owner).add(vertex);
         }
+        verticesByRank = byRank.stream().map(List::copyOf).toList();
     }
 
     public static GraphPartition contiguous(GraphTopology topology, int ranks) {
@@ -137,7 +146,7 @@ public final class GraphPartition {
 
     public List<Integer> vertices(int rank) {
         if (rank < 0 || rank >= ranks) throw new IllegalArgumentException("Rank is outside the communicator.");
-        return java.util.stream.IntStream.range(0, owners.length).filter(vertex -> owners[vertex] == rank).boxed().toList();
+        return verticesByRank.get(rank);
     }
 
     public List<Integer> neighboringRanks(int rank) {
@@ -178,13 +187,9 @@ public final class GraphPartition {
     public Quality quality() {
         int minimum = Integer.MAX_VALUE;
         int maximum = 0;
-        int[] loads = new int[ranks];
-        for (int owner : owners) {
-            loads[owner]++;
-        }
-        for (int load : loads) {
-            minimum = Math.min(minimum, load);
-            maximum = Math.max(maximum, load);
+        for (var vertices : verticesByRank) {
+            minimum = Math.min(minimum, vertices.size());
+            maximum = Math.max(maximum, vertices.size());
         }
         var degrees = new int[ranks];
         for (int vertex = 0; vertex < owners.length; vertex++) {
