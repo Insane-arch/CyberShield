@@ -51,6 +51,21 @@ to terminate immediately.
 | scripts/test-worker-timeout.ps1 | Worker timeout regression tests |
 | scripts/test-coordinator-timeout.ps1 | Coordinator timeout regression tests |
 
+## Health and shutdown
+
+A health observation can report READY while the worker is between simulation
+sessions, BUSY while a session is active, UNREACHABLE when a health connection
+fails or times out, or INVALID_RESPONSE for a truncated or incompatible reply.
+Health probes leave the simulation session count unchanged.
+
+For a normal shutdown, let the worker finish its configured number of accepted
+sessions. The worker closes both listeners and emits the final session summary.
+When stopping a foreground worker before that limit, use Ctrl+C in its own
+terminal. For a background worker started by the project launcher, use the PID
+printed by that launcher after checking that it still belongs to the worker.
+An early stop can interrupt an active simulation and leave the coordinator with
+a failed or retryable attempt.
+
 ## Command-Line Interface
 
     java -cp out cybershield.WorkerServer [bind-address] [port] [read-timeout-ms] [max-sessions] [health-port]
