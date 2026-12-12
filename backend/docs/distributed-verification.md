@@ -26,6 +26,20 @@ the minimum only when validating a compatible toolchain explicitly:
 & ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 21
 ```
 
+## Targeted checks
+
+From the integrated repository root, use these commands during backend work.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-build-portability.ps1 -CoreOnly
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-worker-timeout.ps1
+
+The portability check builds fresh classes from paths with spaces. The worker
+timeout suite uses the existing backend/out classes, so rebuild after changing
+Java sources. For the complete suite, run backend/scripts/test-distributed.ps1
+with MPJ_HOME set. Append -KeepArtifacts to review successful logs. A failed
+suite prints its full log path and retains the surrounding verification workspace.
+TCP process fixtures also print the path of their preserved failure logs.
+
 ## Alternate build output
 
 ```powershell
