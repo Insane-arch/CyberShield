@@ -166,6 +166,15 @@ ran on different laptops. For the batch, check 12 verified task rows and
 aggregate 604. If cluster setup fails, record the error and keep the verified
 local multicore path available for the demonstration.
 
+### MPI hostname checks
+
+If a machines-file entry or daemon log names a host, verify its resolution on
+both authorized laptops. Run Resolve-DnsName with the host name and -Type A,
+and compare its address with the active interface on that host. If the lab
+uses a hosts-file mapping, confirm that both laptops agree on the current
+name and address. Refresh the machines file and restart the project daemons
+after correcting an obsolete mapping. Rerun RankDemo before the batch.
+
 ## Switching authorized networks
 
 1. Stop the project's workers and MPJ daemons on the previous network.
