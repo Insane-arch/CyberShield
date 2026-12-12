@@ -34,23 +34,29 @@ try {
         }
     }
 
-    $coreClasses = Join-Path $workspace "core classes"
     $mpjHome = $env:MPJ_HOME
     try {
         Remove-Item Env:MPJ_HOME -ErrorAction SilentlyContinue
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -CoreOnly -OutputDirectory $coreClasses
-        if ($LASTEXITCODE -ne 0) {
-            throw "Core-only build without MPJ_HOME returned exit code $LASTEXITCODE."
+        $workerHashes = foreach ($name in @("first core build", "second core build")) {
+            $coreClasses = Join-Path $workspace $name
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -CoreOnly -OutputDirectory $coreClasses | Out-Host
+            if ($LASTEXITCODE -ne 0) {
+                throw "Core-only build without MPJ_HOME returned exit code $LASTEXITCODE."
+            }
+            $workerClass = Join-Path $coreClasses "cybershield\WorkerServer.class"
+            if (!(Test-Path -LiteralPath $workerClass -PathType Leaf)) {
+                throw "Core worker class is missing after the core-only build."
+            }
+            if (Test-Path -LiteralPath (Join-Path $coreClasses "mpi")) {
+                throw "Core-only build created an MPJ output directory."
+            }
+            (Get-FileHash -LiteralPath $workerClass).Hash
         }
     } finally {
         $env:MPJ_HOME = $mpjHome
     }
-
-    if (!(Test-Path -LiteralPath (Join-Path $coreClasses "cybershield\WorkerServer.class") -PathType Leaf)) {
-        throw "Core worker class is missing after the core-only build."
-    }
-    if (Test-Path -LiteralPath (Join-Path $coreClasses "mpi")) {
-        throw "Core-only build created an MPJ output directory."
+    if ($workerHashes[0] -ne $workerHashes[1]) {
+        throw "Repeated clean builds produced different WorkerServer classes."
     }
 
     $incompleteMpj = Join-Path $workspace "incomplete mpj"
