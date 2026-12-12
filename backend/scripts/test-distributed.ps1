@@ -38,6 +38,11 @@ try {
         Select-Object -ExpandProperty FullName)
 
     Invoke-Verification "fresh-build" { & (Join-Path $scripts "build-mpj.ps1") -CoreOnly:$CoreOnly }
+    $buildCheckArguments = @()
+    if ($CoreOnly) {
+        $buildCheckArguments += "-CoreOnly"
+    }
+    Invoke-Verification "build-portability" { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts "test-build-portability.ps1") @buildCheckArguments }
     Invoke-Verification "core-test-compilation" { & $javac -encoding UTF-8 -cp $core -d $testClasses @testSources }
     $coreClasspath = $testClasses + [IO.Path]::PathSeparator + $core
     $suites = @("SimulationChecks", "CoordinatorRetryChecks", "DistributedBatchChecks", "WorkerProtocolChecks",
