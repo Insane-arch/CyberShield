@@ -30,7 +30,22 @@ public final class MpjOutputChecks {
         verifyObserverFailure();
         verifySlowObserver();
         verifyLaunchDiagnostics();
+        verifyRankBounds();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifyRankBounds() {
+        var timeout = Duration.ofSeconds(1);
+        MpjProcess.validateLimits(1, timeout);
+        MpjProcess.validateLimits(12, timeout);
+        for (int ranks : new int[] {0, 13}) {
+            try {
+                MpjProcess.validateLimits(ranks, timeout);
+                throw new AssertionError("Accepted out-of-range MPI ranks: " + ranks);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("between 1 and 12"), "Wrong MPI rank diagnostic.");
+            }
+        }
     }
 
     private static void verifyLaunchDiagnostics() throws Exception {
