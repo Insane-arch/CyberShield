@@ -3,21 +3,27 @@ param(
     [string]$BindAddress,
 
     [ValidateRange(1, 10000)]
-    [int]$Sessions = 6
+    [int]$Sessions = 6,
+
+    [string]$ClassDirectory = "out"
 )
 
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$classes = Join-Path $root "out"
-$java = (Get-Command java.exe -ErrorAction Stop).Source
+$classes = if ([IO.Path]::IsPathRooted($ClassDirectory)) {
+    [IO.Path]::GetFullPath($ClassDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $root $ClassDirectory))
+}
+$java = (Get-Command java.exe -CommandType Application -ErrorAction Stop).Source
 
 $ports = @(5001, 5002, 5003)
 
 $workerClass = Join-Path $classes "cybershield\WorkerServer.class"
 
-if (-not (Test-Path -LiteralPath $workerClass)) {
-    throw "Compile the distributed backend first."
+if (-not (Test-Path -LiteralPath $workerClass -PathType Leaf)) {
+    throw "WorkerServer.class is missing in $classes. Compile the distributed backend first."
 }
 
 $addresses = @(
