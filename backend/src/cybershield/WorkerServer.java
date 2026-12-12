@@ -271,8 +271,7 @@ public class WorkerServer {
         }
     }
 
-    private static Set<InetAddress> allowedPeers() {
-        String property = System.getProperty("cybershield.allowedPeers");
+    static Set<InetAddress> allowedPeers(String property) {
         if (property == null) {
             return Set.of();
         }
@@ -295,7 +294,7 @@ public class WorkerServer {
         DurableTaskResults durableResults;
         try {
             config = Configuration.fromArguments(args);
-            peers = allowedPeers();
+            peers = allowedPeers(System.getProperty("cybershield.allowedPeers"));
             String resultPath = System.getProperty("cybershield.durableResultsDirectory");
             durableResults = resultPath == null ? null : new DurableTaskResults(java.nio.file.Path.of(resultPath),
                     Integer.parseInt(System.getProperty("cybershield.durableResultsLimit", "10000")));

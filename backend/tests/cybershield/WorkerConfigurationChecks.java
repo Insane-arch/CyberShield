@@ -34,7 +34,20 @@ public final class WorkerConfigurationChecks {
         }
     }
 
+    private static void verifyMalformedPeers() {
+        for (String peers : new String[] {"", "127.0.0.1,", "localhost", "127.0.0.256", ":::1",
+                "127.0.0.1,".repeat(64) + "127.0.0.1"}) {
+            try {
+                WorkerServer.allowedPeers(peers);
+                throw new AssertionError("Accepted malformed peer configuration: " + peers);
+            } catch (IllegalArgumentException expected) {
+                // Invalid peer configuration must fail before opening a simulation listener.
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        verifyMalformedPeers();
         verifyEndpointWhitespace();
         String overflow = "2147483648";
         expectInvalidArguments("Port must be a positive integer", "127.0.0.1", overflow);
