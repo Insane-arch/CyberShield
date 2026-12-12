@@ -93,6 +93,8 @@ final class DesktopNetwork {
     }
 
     static Path findBackend(Path root) {
+        Path integrated = root.resolve("backend").resolve("out");
+        if (isBackend(integrated)) return integrated;
         Path sibling = root.resolveSibling("CyberShield").resolve("out");
         if (!root.toAbsolutePath().normalize().resolve("out").equals(sibling.toAbsolutePath().normalize()) && isBackend(sibling)) return sibling;
         Path out = root.resolve("out");
