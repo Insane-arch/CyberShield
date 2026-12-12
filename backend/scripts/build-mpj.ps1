@@ -43,6 +43,20 @@ function Invoke-Javac {
 }
 
 try {
+    $outputPrefix = $coreOutput.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $pathComparison = if ([IO.Path]::DirectorySeparatorChar -eq '\') {
+        [StringComparison]::OrdinalIgnoreCase
+    } else {
+        [StringComparison]::Ordinal
+    }
+    foreach ($sourceDirectory in @($coreSourceDirectory, $mpjSourceDirectory)) {
+        $sourcePrefix = $sourceDirectory + [IO.Path]::DirectorySeparatorChar
+        if ($outputPrefix.StartsWith($sourcePrefix, $pathComparison) -or
+            $sourcePrefix.StartsWith($outputPrefix, $pathComparison)) {
+            throw "Output directory overlaps a Java source directory: $coreOutput ($sourceDirectory)"
+        }
+    }
+
     $compiler = Get-Command javac -CommandType Application `
         -ErrorAction SilentlyContinue |
         Select-Object -First 1
