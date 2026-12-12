@@ -19,12 +19,30 @@ The examples below that start with ./scripts assume the working directory is bac
 The combined test runs in an isolated temporary workspace with a fresh build.
 It retains logs after a failure. Pass `-KeepArtifacts` to retain successful logs
 and classes. Pass `-CoreOnly` to either command for TCP-only work without MPJ.
-The build validates that `javac` is Java 17 or newer before compiling. Override
-the minimum only when validating a compatible toolchain explicitly:
+The script's default version check accepts javac 17, but this revision uses
+newer Java APIs. A javac --release 17 probe failed and javac --release 22
+compiled both backend source sets. Runtime verification used JDK 25. Use
+-MinimumJavaMajor 25 to enforce that release toolchain explicitly.
 
 ```powershell
-& ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 21
+& ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 25
 ```
+
+## December 12, 2026 release hardening verification
+
+The executable tree at revision 9609e50 passed on Windows with Microsoft
+OpenJDK 25.0.4.1 and MPJ Express 0.44.
+
+| Check from the repository root | Exit code | Observed result |
+| --- | --- | --- |
+| backend/scripts/build-mpj.ps1 | 0 | 57 core and 31 MPJ sources compiled |
+| backend/scripts/test-distributed.ps1 | 0 | All suites passed, including 85 PowerShell TCP assertions, 59 bounded local MPJ cases and sparse graph exchange |
+| scripts/build-desktop.ps1 | 0 | 181 sources compiled into a separate desktop class directory |
+| scripts/test-collaborator-compatibility.ps1 -BackendClasses .\backend\out | 0 | Desktop integration checks passed with loopback TCP |
+| scripts/test-collaborator-compatibility.ps1 -BackendClasses .\backend\out -Mpi | 0 | Desktop integration checks passed with loopback TCP and local MPJ |
+
+This verification used one laptop. The [December 10 physical MPI record](../../docs/testing/final-physical-mpi.md)
+contains separately collected baseline cluster evidence.
 
 ## Targeted checks
 
