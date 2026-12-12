@@ -8,6 +8,11 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
+if ($Ports.Count -eq 0 -or @($Ports | Sort-Object -Unique).Count -ne $Ports.Count -or
+        @($Ports | Where-Object { $_ -lt 1 -or $_ -gt 65535 }).Count -gt 0) {
+    throw "Supply distinct worker ports between 1 and 65535."
+}
+
 Write-Host "CyberShield - LAN Worker Monitor"
 Write-Host "Sultan Majeed - 247187"
 
