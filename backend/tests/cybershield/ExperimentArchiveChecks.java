@@ -58,6 +58,15 @@ public final class ExperimentArchiveChecks {
         reject(manifest.serialize().replace(manifest.id().toString(), "0-0-0-0-1"));
         reject(manifest.serialize().replace("graph\tgraph\t11", "graph\tgraph\t+11"));
         reject(manifest.serialize().replace("graph\tgraph\t11", "graph\tgraph\t011"));
+        var missingField = new ArrayList<>(manifest.serialize().lines().toList());
+        for (int index = 0; index < missingField.size(); index++) {
+            String line = missingField.get(index);
+            if (line.startsWith("graph\tgraph\t")) {
+                missingField.set(index, line.substring(0, line.lastIndexOf('\t')));
+                break;
+            }
+        }
+        reject(String.join("\n", missingField) + "\n");
         verifyJournalRecovery(project, classes, archive, graph, socket);
         try {
             ExperimentArchive.run(project, Path.of("..", "out"), project.relativize(archive), manifest);
