@@ -201,6 +201,9 @@ public final class DistributedBatchChecks {
             var recovered = report.results().get(unavailableFirst ? 0 : 1);
             check(recovered.status() == DistributedBatch.Status.COMPLETED && recovered.endpoint().equals(healthy.endpoint()),
                     "Task assigned to the unavailable endpoint was not recovered.");
+            check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
+                    .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
+                    "Refused connection changed completed results.");
             check(report.attempts().stream().anyMatch(attempt -> attempt.outcome().endpoint().equals(refused)
                     && attempt.outcome().failureKind() == DistributedBatch.FailureKind.CONNECTION_REFUSED),
                     "Attempt history did not retain the refused connection.");
@@ -354,6 +357,7 @@ public final class DistributedBatchChecks {
         testStaticRecovery(tasks);
         System.out.println("PASS: Static scheduling recovers unstarted tasks without charging a retry");
         testRefusedWorker(tasks.subList(0, 2), true);
+        testRefusedWorker(tasks.subList(0, 2), false);
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);
