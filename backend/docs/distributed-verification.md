@@ -1,15 +1,21 @@
 # Distributed build and verification
 
-Run these commands from Sultan's checkout in Windows PowerShell 5.1 with a JDK
-on `PATH`. The full build needs MPJ Express 0.44 and `MPJ_HOME` pointing to an
-installation with `lib/mpj.jar` and `lib/starter.jar`.
+From the integrated repository root, open Windows PowerShell with java and javac
+from the same JDK on PATH. Use JDK 25 to match the published release toolchain.
+For MPI, extract MPJ Express 0.44 separately and set MPJ_HOME to the directory
+containing lib/mpj.jar and lib/starter.jar.
 
-```powershell
-& ./scripts/build-mpj.ps1
-& ./scripts/test-distributed.ps1
-```
+    java -version
+    javac -version
+    $env:MPJ_HOME = "D:\Tools\mpj-v0_44" # Substitute your extracted installation path.
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\build-mpj.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-distributed.ps1
 
-The build writes core classes to `out` and MPI classes to `out/mpi`.
+The integrated build writes core classes to backend/out and MPI classes to
+backend/out/mpi. In a fresh checkout, the script creates both output directories.
+Keep desktop classes in the separate output produced by scripts/build-desktop.ps1.
+The examples below that start with ./scripts assume the working directory is backend.
+
 The combined test runs in an isolated temporary workspace with a fresh build.
 It retains logs after a failure. Pass `-KeepArtifacts` to retain successful logs
 and classes. Pass `-CoreOnly` to either command for TCP-only work without MPJ.
