@@ -14,6 +14,15 @@ public final class MpjBatchExecutionChecks {
         }
     }
 
+    private static void expectInvalidResult(List<String> lines, String diagnostic) {
+        try {
+            MpjBatchResult.parse(lines);
+            throw new AssertionError("Accepted invalid MPI result: " + lines);
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().contains(diagnostic), "Wrong result diagnostic: " + expected.getMessage());
+        }
+    }
+
     private static void verifyMissingStarter(Path classes) throws IOException {
         Path home = Files.createTempDirectory("cybershield-incomplete-mpj-");
         Path library = home.resolve("lib");
@@ -67,6 +76,9 @@ public final class MpjBatchExecutionChecks {
         check(run.result().tasks().stream().map(MpjBatchResult.Task::workerTotal).toList().equals(expected),
                 "Structured MPI totals disagree with the common sequential workload");
         check(MpjBatchResult.parse(run.result().toLines()).equals(run.result()), "Structured result round trip failed");
+        var duplicate = new ArrayList<>(run.result().toLines());
+        duplicate.set(2, duplicate.get(1));
+        expectInvalidResult(duplicate, "Invalid MPI result for task 2");
         try {
             MpjBatchResult.parse(run.result().toLines().subList(0, 2));
             throw new AssertionError("Accepted incomplete structured output");
