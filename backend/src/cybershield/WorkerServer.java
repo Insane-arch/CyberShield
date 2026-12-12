@@ -246,7 +246,7 @@ public class WorkerServer {
             }
         }
 
-        private static Configuration fromArguments(String[] args) {
+        static Configuration fromArguments(String[] args) {
             if (args.length > 5) {
                 throw new IllegalArgumentException("Too many arguments.");
             }

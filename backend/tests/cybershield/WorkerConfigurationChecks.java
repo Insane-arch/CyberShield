@@ -14,7 +14,28 @@ public final class WorkerConfigurationChecks {
                 + " with timeout " + timeout + " and maximum sessions " + sessions);
     }
 
+    private static void verifyEndpointWhitespace() {
+        var config = WorkerServer.Configuration.fromArguments(new String[] {"  127.0.0.1\t", "5000"});
+        if (!config.endpoint().equals(new InetSocketAddress("127.0.0.1", 5000))) {
+            throw new AssertionError("Padded bind address did not normalize: " + config.endpoint());
+        }
+        expectInvalidArguments("Bind address cannot be empty", " ");
+        expectInvalidArguments("Port must be a positive integer", "127.0.0.1", " 5000 ");
+    }
+
+    private static void expectInvalidArguments(String diagnostic, String... args) {
+        try {
+            WorkerServer.Configuration.fromArguments(args);
+            throw new AssertionError("Accepted invalid arguments: " + java.util.Arrays.toString(args));
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains(diagnostic)) {
+                throw new AssertionError("Expected diagnostic: " + diagnostic, expected);
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        verifyEndpointWhitespace();
         InetAddress loopback = InetAddress.getLoopbackAddress();
         var endpoint = new InetSocketAddress(loopback, 65535);
         var configuration = new WorkerServer.Configuration(endpoint, 1, 1);
