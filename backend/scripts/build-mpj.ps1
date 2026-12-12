@@ -74,6 +74,13 @@ try {
         }
     }
 
+    if (!(Test-Path -LiteralPath $coreSourceDirectory -PathType Container)) {
+        throw "Core Java source directory not found: $coreSourceDirectory"
+    }
+    if (!$CoreOnly -and !(Test-Path -LiteralPath $mpjSourceDirectory -PathType Container)) {
+        throw "MPJ Java source directory not found: $mpjSourceDirectory"
+    }
+
     $coreSources = @(
         Get-ChildItem -LiteralPath $coreSourceDirectory `
             -Filter "*.java" -File |
@@ -83,6 +90,19 @@ try {
 
     if ($coreSources.Count -eq 0) {
         throw "No core Java source files were found."
+    }
+
+    if (!$CoreOnly) {
+        $mpjSources = @(
+            Get-ChildItem -LiteralPath $mpjSourceDirectory `
+                -Filter "*.java" -File -Recurse |
+                Sort-Object FullName |
+                Select-Object -ExpandProperty FullName
+        )
+
+        if ($mpjSources.Count -eq 0) {
+            throw "No MPJ Java source files were found."
+        }
     }
 
     New-Item -ItemType Directory -Force -Path $coreOutput |
@@ -102,16 +122,6 @@ try {
         exit 0
     }
 
-    $mpjSources = @(
-        Get-ChildItem -LiteralPath $mpjSourceDirectory `
-            -Filter "*.java" -File -Recurse |
-            Sort-Object FullName |
-            Select-Object -ExpandProperty FullName
-    )
-
-    if ($mpjSources.Count -eq 0) {
-        throw "No MPJ Java source files were found."
-    }
     New-Item -ItemType Directory -Force -Path $mpjOutput |
         Out-Null
 
