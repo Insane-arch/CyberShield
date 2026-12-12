@@ -112,6 +112,14 @@ public final class WorkerProtocolChecks {
         protocol.writeTask(new DataOutputStream(frame), task);
         var input = new DataInputStream(new ByteArrayInputStream(frame.toByteArray()));
         check(protocol.readTask(input, 1).equals(task) && input.read() == -1, "Framed task did not round trip");
+        frame.reset();
+        protocol.writeResult(new DataOutputStream(frame), new WorkerResponse(2, 1));
+        try {
+            protocol.readResult(new DataInputStream(new ByteArrayInputStream(frame.toByteArray())), 1, 10);
+            throw new AssertionError("Accepted a framed result for the wrong task.");
+        } catch (IOException expected) {
+            check(expected.getMessage().startsWith("Unexpected task ID"), "Expected response ID diagnostic");
+        }
         checkFrameRejection(integers(2, 16), 1, WorkerProtocol.Problem.UNEXPECTED_TYPE);
         checkFrameRejection(integers(1, -1), 1, WorkerProtocol.Problem.INVALID_LENGTH);
         checkFrameRejection(integers(1, 17), 1, WorkerProtocol.Problem.INVALID_LENGTH);
