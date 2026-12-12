@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 
 // Project members:
@@ -93,19 +92,22 @@ public final class BatchBenchmarkCsvExporter {
         }
 
         Path output = destination.toAbsolutePath().normalize();
-        Path parent = output.getParent();
-
-        if (parent != null) {
-            Files.createDirectories(parent);
+        if (output.getFileName() == null) {
+            throw new IllegalArgumentException("The MPI benchmark destination must name a file.");
         }
+        Path parent = Files.createDirectories(output.getParent());
+        Path temporary = Files.createTempFile(parent, ".cybershield-mpi-benchmark-", ".csv");
+        try {
+            writeRows(temporary, ranks, taskCount, computers, steps, warmupPairs, sequential, parallel, order);
+            return Files.move(temporary, output);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
 
-        // CREATE_NEW fails if a file already exists at this path.
-        try (BufferedWriter writer = Files.newBufferedWriter(
-                output,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE)) {
-
+    private static void writeRows(Path temporary, int ranks, int taskCount, int computers, int steps, int warmupPairs,
+            double[] sequential, double[] parallel, boolean[] order) throws IOException {
+        try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
             writer.write(
                     "run,first_mode,execution_mode,ranks,tasks,"
                     + "computers_per_task,steps_per_task,warmup_pairs,"
@@ -137,7 +139,5 @@ public final class BatchBenchmarkCsvExporter {
                 writer.newLine();
             }
         }
-
-        return output;
     }
 }
