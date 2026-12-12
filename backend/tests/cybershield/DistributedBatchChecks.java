@@ -180,6 +180,7 @@ public final class DistributedBatchChecks {
             var endpoints = List.of(first.endpoint(), second.endpoint());
             var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
             var report = DistributedBatch.run(request, policy, result -> {});
+            checkTaskIds(report, tasks.size());
             check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
                     .equals(IntStream.of(expectedWorker).mapToObj(endpoints::get).toList()),
                     "Unexpected endpoint assignment under " + policy);
@@ -244,6 +245,11 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void checkTaskIds(DistributedBatch.Report report, int taskCount) {
+        check(report.results().stream().map(DistributedBatch.Result::taskId).toList()
+                .equals(IntStream.rangeClosed(1, taskCount).boxed().toList()), "Allocation changed input task IDs.");
+    }
+
     private static void testWeightedAllocation(List<DistributedBatch.Task> tasks) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker fast = new Worker(3, ready, false, false);
@@ -251,6 +257,7 @@ public final class DistributedBatchChecks {
             var workers = List.of(new DistributedBatch.WorkerCapacity(fast.endpoint(), 2),
                     new DistributedBatch.WorkerCapacity(slow.endpoint(), 1));
             var report = DistributedBatch.runWeighted(tasks, workers, OPTIONS, result -> {});
+            checkTaskIds(report, tasks.size());
             check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
                     .equals(List.of(fast.endpoint(), fast.endpoint(), fast.endpoint(), slow.endpoint())),
                     "Weighted allocation did not assign the remainder to the strongest worker");
