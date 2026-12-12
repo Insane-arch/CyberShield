@@ -329,6 +329,11 @@ public class CyberShieldGUI extends JFrame {
         JTable table = new JTable(tableModel);
 
         table.setRowHeight(28);
+        table.getAccessibleContext().setAccessibleName("Computer states");
+        int stateWidth = table.getFontMetrics(table.getFont()).stringWidth("COMPROMISED") + 24;
+        var stateColumn = table.getColumnModel().getColumn(1);
+        stateColumn.setMinWidth(stateWidth);
+        stateColumn.setPreferredWidth(stateWidth + 6);
         table.setFillsViewportHeight(true);
 
         table.getTableHeader()
@@ -342,7 +347,7 @@ public class CyberShieldGUI extends JFrame {
                         "Computer states"));
 
         tableScroll.setMinimumSize(
-                new Dimension(240, 180));
+                new Dimension(stateWidth + 138, 180));
 
         // Network diagram.
         JScrollPane diagramScroll =
