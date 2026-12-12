@@ -36,6 +36,14 @@ public final class SocketBatchBenchmarkChecks {
                 new DistributedBatch.WorkerStats(endpoints.get(1), 1, 1, 100, null)), 40,
                 List.of(new DistributedBatch.Attempt(lost, 3),
                         new DistributedBatch.Attempt(recovered, 7, new DistributedBatch.ExchangeTiming(1, 2, 3))));
+        for (var timings : List.of(new long[] {-1, 0}, new long[] {0, -1})) {
+            try {
+                new SocketBatchBenchmark.Trial(true, timings[0], timings[1], batch);
+                throw new AssertionError("Accepted a negative benchmark duration.");
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("nonnegative"), "Wrong duration diagnostic.");
+            }
+        }
         var report = new SocketBatchBenchmark.Report(config, List.of(
                 new SocketBatchBenchmark.Trial(true, 100, 50, batch),
                 new SocketBatchBenchmark.Trial(false, 300, 150, batch)));
