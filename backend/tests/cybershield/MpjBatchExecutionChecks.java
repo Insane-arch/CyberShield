@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -13,7 +14,28 @@ public final class MpjBatchExecutionChecks {
         }
     }
 
+    private static void verifyMissingStarter(Path classes) throws IOException {
+        Path home = Files.createTempDirectory("cybershield-incomplete-mpj-");
+        Path library = home.resolve("lib");
+        Path jar = library.resolve("mpj.jar");
+        try {
+            Files.createDirectory(library);
+            Files.createFile(jar);
+            try {
+                new MpjBatchExecution.Environment(home, classes);
+                throw new AssertionError("Accepted an MPJ installation without starter.jar.");
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("lib/starter.jar"), "Missing starter jar was not identified.");
+            }
+        } finally {
+            Files.deleteIfExists(jar);
+            Files.deleteIfExists(library);
+            Files.delete(home);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        verifyMissingStarter(Path.of(args[0]));
         var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
         var configuration = new MpjBatchExecution.Configuration(environment, 5, 8, 7, 2, true, Duration.ofSeconds(30));
         List<String> streamed = new ArrayList<>();
