@@ -125,8 +125,10 @@ Remove-NetFirewallRule -Name 'CyberShield-Lab-TCP'
 The verified MPJ mode is `multicore`. For a physical run, MPJ Express 0.44's
 installed Windows guide documents the `niodev` cluster device, a machines file
 and one daemon on each laptop. Use identical tested JDK/MPJ versions and identical
-absolute working and class paths on both hosts. The example assumes both copies
-use `D:\CyberShield`.
+absolute working and class paths on both hosts. For the integrated checkout
+example, use D:\CyberShield on both hosts and build its backend directory.
+The working directory is the repository root and both core and MPI class
+entries point under backend/out.
 
 Confirm peer addresses and port policy on the authorized network before
 launching daemons. The installed configuration used daemon TCP 40055,
@@ -151,7 +153,7 @@ $SultanIp = Read-Host 'Sultan laptop LAN IPv4 address'
 $HamzaIp = Read-Host 'Hamza laptop LAN IPv4 address'
 @($SultanIp, $HamzaIp) | Set-Content -Encoding ASCII -LiteralPath .\machines
 $starter = Join-Path $env:MPJ_HOME 'lib\starter.jar'
-$classPath = 'D:\CyberShield\out\mpi;D:\CyberShield\out'
+$classPath = 'D:\CyberShield\backend\out\mpi;D:\CyberShield\backend\out'
 java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShield -cp $classPath cybershieldmpi.RankDemo
 java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShield -cp $classPath cybershieldmpi.BatchSimulation 100 99 12 --structured
 
