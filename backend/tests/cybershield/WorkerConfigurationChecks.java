@@ -36,6 +36,11 @@ public final class WorkerConfigurationChecks {
 
     public static void main(String[] args) {
         verifyEndpointWhitespace();
+        String overflow = "2147483648";
+        expectInvalidArguments("Port must be a positive integer", "127.0.0.1", overflow);
+        expectInvalidArguments("Read timeout must be a positive integer", "127.0.0.1", "5000", overflow);
+        expectInvalidArguments("Maximum sessions must be a positive integer", "127.0.0.1", "5000", "1000", overflow);
+        expectInvalidArguments("Health port must be a positive integer", "127.0.0.1", "5000", "1000", "1", overflow);
         InetAddress loopback = InetAddress.getLoopbackAddress();
         var endpoint = new InetSocketAddress(loopback, 65535);
         var configuration = new WorkerServer.Configuration(endpoint, 1, 1);
