@@ -1,6 +1,23 @@
 # Sultan's manual integration handover
 
-## Current engineering checkpoint
+## Release hardening handover
+
+The sultan-release-hardening branch is based on integrated release checkpoint
+d5e3937. The [December 12 verification record](distributed-verification.md#december-12-2026-release-hardening-verification)
+lists the observed backend build, full regression and desktop compatibility results.
+Use the integrated backend/out output and build the desktop separately.
+
+Physical TCP and MPI checks for this branch remain pending. Preserve the
+[December 10 physical MPI evidence](../../docs/testing/final-physical-mpi.md)
+as a record of the integrated baseline. Local measurements cover the verified
+loopback and MPJ multicore runs. The
+[process lifecycle notes](distributed-diagnostics.md#launch-output-and-process-lifecycle)
+explain ownership limits for MPJ cleanup.
+
+AI assistance was used to inspect the repository, implement changes, run
+verification and draft the hardening documentation.
+
+## Historical engineering checkpoint
 
 The December 9 third plan is complete locally on `sultan-distributed-mpi`. The runtime and test source at `3861d539c32104a946ed3b724e8877376e9b18fa` passed a fresh isolated build and the full regression suite. Hamza's separate application snapshot `b42ca26b09570716b9fb4014869ea8738e674efa` passed its existing TCP and MPI integration paths against that build. The 90 local commits are ready for Sultan's manual push and the team's integration work. [Development checkpoint and commit ledger](sultan-development-progress.md#third-development-plan) [Verification record](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt)
 
