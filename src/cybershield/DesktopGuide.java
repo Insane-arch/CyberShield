@@ -34,7 +34,7 @@ final class DesktopGuide {
                 CYBERSHIELD / TEST GUIDE
 
                 1. Open CyberShield from the desktop project directory.
-                2. Check the dependency cards. A file being present is not proof that the hardware or a remote service is running.
+                2. Open Application overview to check dependencies. A file being present is not proof that the hardware or a remote service is running.
                 3. Build the desktop with scripts/build-desktop.ps1 and start with scripts/run-desktop.ps1.
                 4. Select a workspace using the left navigation.
                 5. Run a test, check matching results, and inspect History and reports for supported completed runs.

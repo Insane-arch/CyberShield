@@ -14,7 +14,7 @@ Use **View → Reduce motion** to suppress decorative transitions and propagatio
 
 The network diagram displays a copied simulation snapshot. A pulse marks a newly compromised node. Protective and isolation rings distinguish containment states, and dashed links mark blocked connections. Hover over a node to inspect its state. For networks above 40 computers, use the state table.
 
-The capability strip checks local dependencies. Verify GPU execution and remote connectivity through the relevant workspace tests. Desktop TCP backend discovery checks the integrated `backend/out` first and retains the previous fallbacks.
+**Application overview** displays the local processor count, Java version, CUDA build and device probe, compiled distributed classes, MPJ runtime libraries, and the five most recent saved runs. Use **Refresh** after building components or updating history. Verify GPU execution and remote connectivity through the relevant workspace tests. Desktop TCP backend discovery checks the integrated `backend/out` first and retains the previous fallbacks.
 
 ![Network simulation workspace at launch](premium-desktop-baseline.png)
 

@@ -287,8 +287,11 @@ public class CyberShieldGUI extends JFrame {
 
         heading.add(Box.createVerticalStrut(8));
 
-        heading.add(
-                DesktopAppearance.capabilityStrip());
+        DesktopOverview overview = new DesktopOverview(this, workspaces, historyStore);
+        JButton overviewButton = new JButton("Application overview");
+        overviewButton.setAlignmentX(LEFT_ALIGNMENT);
+        overviewButton.addActionListener(event -> overview.show());
+        heading.add(overviewButton);
 
         // Network configuration.
         JPanel configuration =

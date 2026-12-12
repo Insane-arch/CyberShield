@@ -3,7 +3,6 @@ package cybershield;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
-import java.nio.file.*;
 import java.util.Locale;
 import javax.swing.*;
 import javax.swing.border.AbstractBorder;
@@ -395,19 +394,6 @@ public final class DesktopAppearance {
         @Override protected void paintFocusIndicator(Graphics g,int p,Rectangle[] b,int i,Rectangle icon,Rectangle text,boolean selected){if(selected&&tabPane.hasFocus()){Rectangle r=b[i];g.setColor(PRIMARY);g.drawRoundRect(r.x+2,r.y+2,r.width-5,r.height-6,8,8);}}
     }
 
-    static JPanel capabilityStrip() {
-        JPanel panel=new JPanel(new GridLayout(1,4,10,0)); panel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.setBorder(BorderFactory.createEmptyBorder(8,0,4,0));
-        panel.add(card("CPU PARALLELISM",Runtime.getRuntime().availableProcessors()+" logical CPUs",true));
-        boolean cuda=false,backend=false,mpi=false;
-        try {ProjectPaths p=ProjectPaths.discover();cuda=Files.isRegularFile(p.getCudaContainmentExecutable())&&Files.isRegularFile(p.getCudaDeviceInfoExecutable());backend=DesktopNetwork.findBackend(p.getProjectRoot())!=null;}catch(RuntimeException ignored){}
-        try{MpjEnvironment.discover();mpi=true;}catch(RuntimeException ignored){}
-        panel.add(card("CUDA / GPU",cuda?"Build found":"Build required",cuda));
-        panel.add(card("DISTRIBUTED TCP",backend?"Backend found":"Select backend",backend));
-        panel.add(card("MPI RUNTIME",mpi?"Libraries found":"Setup required",mpi));
-        panel.setToolTipText("Local dependency snapshot only. Execute a test to verify hardware and remote hosts.");
-        return panel;
-    }
     static JPanel card(String title,String value,boolean available){
         JPanel panel=new JPanel(new BorderLayout(0,8)){
             @Override protected void paintComponent(Graphics graphics){Graphics2D g=smooth(graphics);try{g.setColor(new Color(224,231,240));g.fillRoundRect(1,3,getWidth()-2,getHeight()-3,15,15);g.setColor(WHITE);g.fillRoundRect(1,0,getWidth()-3,getHeight()-4,15,15);g.setColor(BORDER);g.drawRoundRect(1,0,getWidth()-3,getHeight()-5,15,15);}finally{g.dispose();}}
