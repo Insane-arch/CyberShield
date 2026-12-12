@@ -49,7 +49,7 @@ final class CudaResultsPanel extends JPanel {
         model.rows = view.rows();
         model.fireTableDataChanged();
         long verified = view.rows().stream().filter(row -> row.statesMatch() && row.expectedStatesMatch()).count();
-        workloadSummary.setText(verified + " of " + view.rows().size() + " scenarios verified ? "
+        workloadSummary.setText(verified + " of " + view.rows().size() + " scenarios verified · "
                 + configuration.computers() + " computers · " + configuration.steps()
                 + " steps · " + configuration.blockSize() + " threads per block");
         table.setRowSelectionInterval(0, 0);

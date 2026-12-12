@@ -32,7 +32,7 @@ final class DistributedPerformancePanel extends JPanel {
         timing.add(new JLabel("Speedup including launch"));
         var speedup = comparison.speedup();
         timing.add(new JLabel(speedup.isPresent()
-                ? String.format(Locale.ROOT, "%.3f?", speedup.getAsDouble()) : "Unavailable"));
+                ? String.format(Locale.ROOT, "%.3f×", speedup.getAsDouble()) : "Unavailable"));
 
         var tasks = comparison.tasksByExecutor();
         int totalTasks = comparison.result().tasks().size();

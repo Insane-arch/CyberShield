@@ -172,7 +172,7 @@ final class DistributedDashboardPanel extends JPanel {
         }
         boolean managed=localWorkers.isSelected();
         String modeLabel = mpi ? mpj.executionLabel() : managed ? "Managed loopback TCP" : "Configured TCP workers";
-        executionMode.setText(mpi ? modeLabel + " ? " + mpj.ranks() + " ranks" : modeLabel);
+        executionMode.setText(mpi ? modeLabel + " · " + mpj.ranks() + " ranks" : modeLabel);
         executionMode.setToolTipText(mpi
                 ? (cluster ? mpj.machinesFile().toString() : "multicore device")
                 : tcp.endpoints().stream().map(DistributedConfiguration.Endpoint::label)

@@ -253,45 +253,19 @@ public class CyberShieldGUI extends JFrame {
         setContentPane(workspaces);
 
         // Main heading.
-        JPanel heading = new JPanel();
-
-        heading.setLayout(
-                new BoxLayout(
-                        heading, BoxLayout.Y_AXIS));
-
-        JLabel title =
-                new JLabel("Network simulation");
-
-        title.setFont(
-                title.getFont().deriveFont(
-                        Font.BOLD, 26f));
-
-        title.setAlignmentX(LEFT_ALIGNMENT);
-
-        JLabel subtitle = new JLabel(
-                "Network Attack Containment Simulator");
-
-        subtitle.setAlignmentX(LEFT_ALIGNMENT);
-
-        JLabel authors = new JLabel(
-                "Muhammad Hamza Naseer - 247121"
-                + "    |    Sultan Majeed - 247187");
-
-        authors.setAlignmentX(LEFT_ALIGNMENT);
-
-        heading.add(title);
-        heading.add(Box.createVerticalStrut(4));
-        heading.add(subtitle);
-        heading.add(Box.createVerticalStrut(4));
-        heading.add(authors);
-
-        heading.add(Box.createVerticalStrut(8));
+        JPanel heading = new JPanel(new BorderLayout(12, 4));
+        JLabel title = new JLabel("Network simulation");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 26f));
+        heading.add(title, BorderLayout.CENTER);
 
         DesktopOverview overview = new DesktopOverview(this, workspaces, historyStore);
         JButton overviewButton = new JButton("Application overview");
-        overviewButton.setAlignmentX(LEFT_ALIGNMENT);
         overviewButton.addActionListener(event -> overview.show());
-        heading.add(overviewButton);
+        heading.add(overviewButton, BorderLayout.LINE_END);
+
+        JLabel authors = new JLabel("Muhammad Hamza Naseer - 247121  |  Sultan Majeed - 247187");
+        authors.setForeground(DesktopAppearance.MUTED);
+        heading.add(authors, BorderLayout.SOUTH);
 
         // Network configuration.
         JPanel configuration =
@@ -332,8 +306,8 @@ public class CyberShieldGUI extends JFrame {
         actions.add(pauseButton);
         actions.add(resetButton);
 
-        JPanel controls =
-                new JPanel(new GridLayout(0, 1));
+        JPanel controls = new JPanel();
+        controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
 
         controls.setBorder(
                 BorderFactory.createTitledBorder(
@@ -396,26 +370,25 @@ public class CyberShieldGUI extends JFrame {
         root.add(splitPane, BorderLayout.CENTER);
 
         // Execution status.
-        JPanel footer =
-                new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel footer = new JPanel(new BorderLayout(12, 3));
 
         footer.setBorder(
                 BorderFactory.createTitledBorder(
                         "Simulation status"));
 
         summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD));
-        footer.add(summaryLabel);
-        footer.add(statusLabel);
+        footer.add(summaryLabel, BorderLayout.CENTER);
+        footer.add(statusLabel, BorderLayout.SOUTH);
 
         JPanel playback = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
-        JComboBox<String> speed = new JComboBox<>(new String[]{"0.5?", "1?", "2?"});
+        JComboBox<String> speed = new JComboBox<>(new String[]{"0.5×", "1×", "2×"});
         speed.setSelectedIndex(1);
         JLabel speedLabel = new JLabel("Playback speed");
         speedLabel.setLabelFor(speed);
         speed.addActionListener(event -> runTimer.setInitialDelay(new int[]{800, 400, 200}[speed.getSelectedIndex()]));
         playback.add(speedLabel);
         playback.add(speed);
-        footer.add(playback);
+        footer.add(playback, BorderLayout.LINE_END);
         root.add(footer, BorderLayout.SOUTH);
 
         // Button events.

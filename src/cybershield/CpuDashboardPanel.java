@@ -158,7 +158,7 @@ final class CpuDashboardPanel extends JPanel {
             }
             diagram.showNetwork(network, topologyName);
         }
-        historyView.setBorder(BorderFactory.createTitledBorder(result.mode() + " ? "
+        historyView.setBorder(BorderFactory.createTitledBorder(result.mode() + " · "
                 + result.compromisedCount() + " of " + result.workload().computers() + " compromised"));
         views.setSelectedComponent(historyView);
     }

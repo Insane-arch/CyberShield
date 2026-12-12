@@ -40,7 +40,7 @@ final class HistoryDetailsPanel extends JPanel {
             results.setModel(new DefaultTableModel());
             return;
         }
-        summary.setText(record.workspace() + " ? " + record.execution() + " ? " + record.resultRows() + " result rows");
+        summary.setText(record.workspace() + " · " + record.execution() + " · " + record.resultRows() + " result rows");
         summary.setToolTipText("Completed " + record.completedAt());
         StringBuilder text = new StringBuilder();
         text.append(record.workspace()).append(" · ").append(record.execution()).append('\n')

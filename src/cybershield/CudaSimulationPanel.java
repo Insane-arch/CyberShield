@@ -59,7 +59,7 @@ final class CudaSimulationPanel extends JPanel {
 
     private void updateGeometry() {
         var config = configuration();
-        geometry.setText(String.format(Locale.ROOT, "%,d blocks ? %d threads ? %,d unused",
+        geometry.setText(String.format(Locale.ROOT, "%,d blocks × %d threads · %,d unused",
                 config.gpuBlocks(), config.blockSize(), config.unusedThreads()));
         geometry.setToolTipText("A partial final block may contain threads outside the simulated network.");
     }
@@ -115,7 +115,7 @@ final class CudaSimulationPanel extends JPanel {
         cancel.addActionListener(event -> cancelSimulation());
         updateControls(true);
         if (!java.nio.file.Files.isRegularFile(paths.getCudaContainmentExecutable())) {
-            status.setText("CUDA build missing. See Help ? Test guide for build commands.");
+            status.setText("CUDA build missing. See Help → Test guide for build commands.");
         }
         var header = new JPanel(new BorderLayout(0, 4));
         header.add(controls, BorderLayout.NORTH);

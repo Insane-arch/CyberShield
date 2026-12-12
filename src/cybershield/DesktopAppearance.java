@@ -148,7 +148,7 @@ public final class DesktopAppearance {
         tabs.setFont(new Font("Segoe UI", Font.BOLD, 13));
         tabs.setUI(new NavigationUI());
         for (int index = 0; index < tabs.getTabCount(); index++) {
-            tabs.setToolTipTextAt(index, tabs.getTitleAt(index) + " ? Alt+" + (index + 1));
+            tabs.setToolTipTextAt(index, tabs.getTitleAt(index) + " · Alt+" + (index + 1));
             tabs.setMnemonicAt(index, KeyEvent.VK_1 + index);
         }
         tabs.getAccessibleContext().setAccessibleName("CyberShield workspace navigation");
@@ -514,7 +514,12 @@ public final class DesktopAppearance {
             b.setOpaque(false);b.setContentAreaFilled(false);b.setBorderPainted(false);b.setBorder(BorderFactory.createEmptyBorder(9,14,9,14));
             String name=b.getText().toLowerCase(Locale.ROOT);
             boolean primary=name.startsWith("run")||name.startsWith("initialize")||name.startsWith("apply");
-            b.putClientProperty("cybershield.primary",primary);b.setForeground(primary ? (dark ? NAVY : ON_ACCENT) : INK);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.setRolloverEnabled(true);
+            boolean destructive = name.startsWith("delete ") || name.startsWith("remove ");
+            b.putClientProperty("cybershield.primary", primary);
+            b.putClientProperty("cybershield.destructive", destructive);
+            b.setForeground(primary ? (dark ? NAVY : ON_ACCENT) : destructive ? ERROR : INK);
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.setRolloverEnabled(true);
         }
         if(c instanceof JComboBox<?> combo && combo.getBorder() instanceof UIResource) combo.setBorder(BorderFactory.createLineBorder(BORDER));
         if(c instanceof JScrollBar scroll && !(scroll.getUI() instanceof SlimScrollUI)) scroll.setUI(new SlimScrollUI());
@@ -559,22 +564,86 @@ public final class DesktopAppearance {
                     bounds.x, bounds.y + g.getFontMetrics().getAscent());
         }
 
-        private Timer timer;private ChangeListener listener;private double from,current,target;private long started;
-        @Override protected void installListeners(AbstractButton b){
-            super.installListeners(b);
-            timer=new Timer(16,e->{if(!b.isShowing()||reducedMotion){current=target;timer.stop();}b.repaint();});timer.setCoalesce(true);
-            listener=e->{double next=b.isEnabled()?(b.getModel().isPressed()&&b.getModel().isArmed()?2:b.getModel().isRollover()?1:0):0;
-                if(next!=target){from=sample();target=next;started=System.nanoTime();if(!reducedMotion&&b.isShowing())timer.start();else{current=target;timer.stop();}b.repaint();}};
-            b.addChangeListener(listener);
+        private Timer timer;
+        private ChangeListener listener;
+        private HierarchyListener visibility;
+        private double start;
+        private double target;
+        private long started;
+
+        @Override protected void installListeners(AbstractButton button) {
+            super.installListeners(button);
+            timer = new Timer(16, event -> {
+                if (!button.isShowing() || reducedMotion || System.nanoTime() - started >= 145_000_000L) timer.stop();
+                button.repaint();
+            });
+            timer.setCoalesce(true);
+            listener = event -> {
+                ButtonModel model = button.getModel();
+                double next = button.isEnabled() ? model.isPressed() && model.isArmed() ? 2 : model.isRollover() ? 1 : 0 : 0;
+                if (next != target) {
+                    start = sample();
+                    target = next;
+                    started = System.nanoTime();
+                    if (!reducedMotion && button.isShowing()) timer.restart();
+                    else timer.stop();
+                    button.repaint();
+                }
+            };
+            visibility = event -> {
+                if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !button.isShowing()) timer.stop();
+            };
+            button.addChangeListener(listener);
+            button.addHierarchyListener(visibility);
         }
-        @Override protected void uninstallListeners(AbstractButton b){if(timer!=null)timer.stop();if(listener!=null)b.removeChangeListener(listener);super.uninstallListeners(b);}
-        private double sample(){if(reducedMotion||timer==null||!timer.isRunning())return target;double t=(System.nanoTime()-started)/145_000_000.0;current=from+(target-from)*ease(t);if(t>=1)timer.stop();return current;}
-        @Override public void paint(Graphics graphics,JComponent component){
-            AbstractButton b=(AbstractButton)component;Graphics2D g=smooth(graphics);
-            try{boolean primary=Boolean.TRUE.equals(b.getClientProperty("cybershield.primary"));double phase=sample();Color base=primary?PRIMARY:SURFACE;Color hoverFill=primary?shade(0x067D98, 0x67E8F9):hover;Color pressed=primary?shade(0x07536A, 0x38BDF8):selected;Color fill=!b.isEnabled()?disabled:phase<=1?mix(base,hoverFill,phase):mix(hoverFill,pressed,phase-1);
-                int w=b.getWidth(),h=b.getHeight();g.setColor(fill);g.fillRoundRect(1,1,w-2,h-2,12,12);g.setColor(primary&&b.isEnabled()?mix(fill,NAVY,.12):BORDER);g.drawRoundRect(1,1,w-3,h-3,12,12);
-            }finally{g.dispose();}super.paint(graphics,component);
+
+        @Override protected void uninstallListeners(AbstractButton button) {
+            timer.stop();
+            button.removeChangeListener(listener);
+            button.removeHierarchyListener(visibility);
+            super.uninstallListeners(button);
         }
-        @Override protected void paintFocus(Graphics g,AbstractButton b,Rectangle v,Rectangle t,Rectangle i){g.setColor(Boolean.TRUE.equals(b.getClientProperty("cybershield.primary"))?CYAN:PRIMARY);g.drawRoundRect(4,4,b.getWidth()-9,b.getHeight()-9,9,9);}
+
+        private double sample() {
+            if (reducedMotion || !timer.isRunning()) return target;
+            double elapsed = (System.nanoTime() - started) / 145_000_000.0;
+            if (elapsed >= 1) timer.stop();
+            return start + (target - start) * ease(elapsed);
+        }
+
+        @Override public void paint(Graphics graphics, JComponent component) {
+            AbstractButton button = (AbstractButton) component;
+            boolean primary = Boolean.TRUE.equals(button.getClientProperty("cybershield.primary"));
+            boolean destructive = Boolean.TRUE.equals(button.getClientProperty("cybershield.destructive"));
+            Color base = primary ? PRIMARY : SURFACE;
+            Color highlight = primary ? shade(0x067D98, 0x67E8F9) : destructive ? mix(SURFACE, ERROR, .08) : hover;
+            Color pressed = primary ? shade(0x07536A, 0x38BDF8) : destructive ? mix(SURFACE, ERROR, .14) : selected;
+            double phase = sample();
+            Color fill = !button.isEnabled() ? disabled
+                    : phase <= 1 ? mix(base, highlight, phase) : mix(highlight, pressed, phase - 1);
+            Color outline = BORDER;
+            if (button.isEnabled()) {
+                if (primary) outline = mix(fill, NAVY, .12);
+                if (destructive) outline = mix(BORDER, ERROR, .32);
+            }
+            Graphics2D g = smooth(graphics);
+            try {
+                int width = button.getWidth();
+                int height = button.getHeight();
+                g.setColor(fill);
+                g.fillRoundRect(1, 1, width - 2, height - 2, 12, 12);
+                g.setColor(outline);
+                g.drawRoundRect(1, 1, width - 3, height - 3, 12, 12);
+            } finally {
+                g.dispose();
+            }
+            super.paint(graphics, component);
+        }
+
+        @Override protected void paintFocus(Graphics g, AbstractButton button, Rectangle view, Rectangle text, Rectangle icon) {
+            boolean primary = Boolean.TRUE.equals(button.getClientProperty("cybershield.primary"));
+            g.setColor(primary ? (dark ? NAVY : ON_ACCENT) : PRIMARY);
+            g.drawRoundRect(4, 4, button.getWidth() - 9, button.getHeight() - 9, 9, 9);
+        }
     }
 }

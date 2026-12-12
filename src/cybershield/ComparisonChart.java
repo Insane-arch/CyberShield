@@ -73,7 +73,7 @@ final class ComparisonChart extends JPanel {
         }
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        content.add(new JLabel(scope + " ? " + metricDescription()), BorderLayout.NORTH);
+        content.add(new JLabel(scope + " · " + metricDescription()), BorderLayout.NORTH);
         content.add(grid, BorderLayout.CENTER);
         JPanel aligned = new JPanel(new BorderLayout());
         aligned.add(content, BorderLayout.NORTH);
@@ -86,8 +86,8 @@ final class ComparisonChart extends JPanel {
     private String metricDescription() {
         return switch (metric) {
             case TIME -> "Elapsed time in milliseconds";
-            case SPEEDUP -> "Sequential time ? mode time (1? is equal)";
-            case EFFICIENCY -> "Speedup ? recorded parallelism";
+            case SPEEDUP -> "Sequential time ÷ mode time (1× is equal)";
+            case EFFICIENCY -> "Speedup ÷ recorded parallelism";
         };
     }
 
