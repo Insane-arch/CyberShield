@@ -70,6 +70,21 @@ public final class WorkerConfigurationChecks {
         expectInvalidArguments("Health port must be a positive integer", "127.0.0.1", "5000", "1000", "1", "");
     }
 
+    private static void verifyNumericProperties() {
+        for (String property : new String[] {"cybershield.sessionTimeoutMs", "cybershield.connectionBacklog"}) {
+            String previous = System.setProperty(property, "2147483648");
+            try {
+                expectInvalidArguments("Java property " + property + " must be a whole number.");
+            } finally {
+                if (previous == null) {
+                    System.clearProperty(property);
+                } else {
+                    System.setProperty(property, previous);
+                }
+            }
+        }
+    }
+
     private static void verifyInvalidDurableDirectory() throws Exception {
         Path file = Files.createTempFile("cybershield-invalid-results-", ".tmp");
         try {
@@ -99,6 +114,7 @@ public final class WorkerConfigurationChecks {
 
     public static void main(String[] args) throws Exception {
         verifyInvalidDurableDirectory();
+        verifyNumericProperties();
         verifyMalformedPeers();
         verifyDuplicatePeers();
         verifyMissingValues();
