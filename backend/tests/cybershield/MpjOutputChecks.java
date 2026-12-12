@@ -26,6 +26,7 @@ public final class MpjOutputChecks {
         check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {}).lines()
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
+        verifyMultibyteBoundary();
         verifyEmptySubprocess();
         verifySubprocess();
         verifyObserverFailure();
@@ -116,6 +117,14 @@ public final class MpjOutputChecks {
                     && failure.getCause() == original && calls.get() == 1,
                     "Launcher did not drain the process after the first observer failure");
         }
+    }
+
+    private static void verifyMultibyteBoundary() throws Exception {
+        String prefix = "x".repeat(254) + "\u00e9";
+        var input = new ByteArrayInputStream((prefix + "\u03a9\n").getBytes(StandardCharsets.UTF_8));
+        var capture = MpjOutput.collect(input, new MpjOutputLimits(1, 256, 256), ignored -> {});
+        check(capture.lines().equals(List.of(prefix)) && capture.stats().equals(new MpjOutputStats(0, 2, 1)),
+                "The byte budget altered a complete UTF-8 character at the line boundary.");
     }
 
     private static void verifyEmptySubprocess() throws Exception {
