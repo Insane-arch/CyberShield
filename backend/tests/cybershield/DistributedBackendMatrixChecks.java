@@ -20,7 +20,8 @@ public final class DistributedBackendMatrixChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
+        var environment = MpjBatchExecution.Environment.discover(Path.of(args[1]));
+        verifySparseExchange(Path.of(args[0]), environment);
         int computers = 11;
         int steps = 8;
         var workload = DistributedBatch.chainWorkload(computers, steps, 3);
@@ -44,6 +45,20 @@ public final class DistributedBackendMatrixChecks {
         }
         verifyInterruptedGraph(environment);
         System.out.println("PASS: Sequential, legacy TCP, framed TCP, independent MPI and three graph modes agree");
+    }
+
+    public static void verifySparseExchange(Path testClasses, MpjBatchExecution.Environment environment)
+            throws Exception {
+        var javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java");
+        var starter = environment.mpjHome().resolve("lib/starter.jar");
+        String classpath = String.join(java.io.File.pathSeparator, testClasses.toString(),
+                environment.classes().resolve("mpi").toString(), environment.classes().toString());
+        var launcher = new ProcessBuilder(javaExecutable.toString(), "-jar", starter.toString(), "-np", "5", "-dev", "multicore",
+                "-cp", classpath, "cybershieldmpi.GraphSparseExchangeChecks").redirectErrorStream(true);
+        launcher.environment().put("MPJ_HOME", environment.mpjHome().toString());
+        var run = MpjProcess.execute(launcher, DEADLINE, "sparse-exchange-checks", MpjOutputLimits.DEFAULT, ignored -> {});
+        check(run.output().contains("SPARSE MPI PASS") && !MpjProcess.rankFailed(run.output()),
+                "Sparse exchange did not verify each step: " + run.output());
     }
 
     private static void verifyTcp(List<DistributedBatch.Task> tasks, List<Integer> expected) throws Exception {
