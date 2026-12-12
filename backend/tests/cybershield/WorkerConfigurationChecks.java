@@ -46,8 +46,17 @@ public final class WorkerConfigurationChecks {
         }
     }
 
+    private static void verifyDuplicatePeers() {
+        var peers = WorkerServer.allowedPeers("127.0.0.1, ::ffff:127.0.0.1, 127.0.0.1 ");
+        var expected = java.util.Set.of(InetAddress.ofLiteral("127.0.0.1"));
+        if (!peers.equals(expected)) {
+            throw new AssertionError("Expected one normalized peer, received " + peers);
+        }
+    }
+
     public static void main(String[] args) {
         verifyMalformedPeers();
+        verifyDuplicatePeers();
         verifyEndpointWhitespace();
         String overflow = "2147483648";
         expectInvalidArguments("Port must be a positive integer", "127.0.0.1", overflow);
