@@ -200,6 +200,16 @@ public final class WorkerProtocolChecks {
         var frame = new ByteArrayOutputStream();
         WorkerProtocol.writeDurableTask(new DataOutputStream(frame), durable);
         byte[] bytes = frame.toByteArray();
+        var reassigned = new WorkerTaskMessage(2, message.task());
+        var equivalentIdentity = DurableTaskIdentity.forTask(identity.executionId(), identity.slot(), message.task());
+        frame.reset();
+        WorkerProtocol.writeDurableTask(new DataOutputStream(frame),
+                new WorkerProtocol.DurableTask(reassigned, equivalentIdentity));
+        byte[] replay = frame.toByteArray();
+        check(replay.length == bytes.length && Arrays.equals(bytes, 12, bytes.length, replay, 12, replay.length),
+                "Rescheduling changed the serialized durable workload or identity.");
+        check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(replay)), 2)
+                .identity().equals(identity), "Replay did not restore the original durable task identity.");
         check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1).equals(durable),
                 "Durable task frame did not preserve identity.");
         try {
