@@ -132,6 +132,21 @@ public final class WorkerProtocolChecks {
         }
     }
 
+    private static void testAdjacentTaskFrames() throws IOException {
+        var first = new WorkerTaskMessage(1, new DistributedBatch.Task(10, 3, 0));
+        var second = new WorkerTaskMessage(2, new DistributedBatch.Task(12, 5, 1));
+        var protocol = WorkerProtocol.FRAMED_V1;
+        var bytes = new ByteArrayOutputStream();
+        var output = new DataOutputStream(bytes);
+        protocol.writeTask(output, first);
+        protocol.writeTask(output, second);
+
+        var input = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        check(protocol.readTask(input, 1).equals(first), "First frame changed or lost its boundary.");
+        check(protocol.readTask(input, 2).equals(second), "Second frame changed or lost its boundary.");
+        check(input.read() == -1, "Framed tasks left unread bytes.");
+    }
+
     private static void checkRejection(int version, int capabilities, int tasks, WorkerProtocol.Problem expected)
             throws IOException {
         var reply = new ByteArrayOutputStream();
@@ -165,6 +180,7 @@ public final class WorkerProtocolChecks {
         testInvalidMessages();
         System.out.println("PASS: Malformed and incomplete messages are rejected");
         testFramedProtocol();
+        testAdjacentTaskFrames();
         testDurableProtocol();
         System.out.println("PASS: Version negotiation, legacy compatibility and bounded framed messages");
     }
