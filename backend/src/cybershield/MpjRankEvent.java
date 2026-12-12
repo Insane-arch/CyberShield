@@ -42,6 +42,17 @@ public record MpjRankEvent(int rank, Phase phase, int completedSteps) {
         return event;
     }
 
+    static boolean reportsFailure(String line) {
+        if (!line.startsWith(PREFIX) || !line.contains(" FAILED ")) {
+            return false;
+        }
+        try {
+            return parse(line).phase() == Phase.FAILED;
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        }
+    }
+
     static void verifyCompleted(List<MpjRankEvent> events, int ranks, int startingStep, int finalStep, boolean resumed) {
         var byRank = new ArrayList<List<MpjRankEvent>>(ranks);
         for (int rank = 0; rank < ranks; rank++) {

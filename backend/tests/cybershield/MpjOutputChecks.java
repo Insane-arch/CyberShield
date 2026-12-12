@@ -70,6 +70,11 @@ public final class MpjOutputChecks {
                 new MpjOutputLimits(0, 0, 256), ignored -> {});
         check(launch.output().equals(List.of(diagnostic)) && MpjProcess.rankFailed(launch.output()),
                 "An MPJ rank error was lost when launcher exit status was zero.");
+        String event = new MpjRankEvent(1, MpjRankEvent.Phase.FAILED, 4).protocolLine();
+        launch = MpjProcess.execute(fixtureProcess("rank-event-failure"), Duration.ofSeconds(5), "rank-event-fixture",
+                new MpjOutputLimits(0, 0, 256), ignored -> {});
+        check(launch.output().equals(List.of(event)) && MpjProcess.rankFailed(launch.output()),
+                "An explicit rank failure event must fail a launch even without a Java exception.");
     }
 
     private static void verifyLaunchDiagnostics() throws Exception {
@@ -182,6 +187,10 @@ public final class MpjOutputChecks {
     public static final class OutputFixture {
         public static void main(String[] args) {
             if (args.length == 1 && "empty".equals(args[0])) {
+                return;
+            }
+            if (args.length == 1 && "rank-event-failure".equals(args[0])) {
+                System.out.println(new MpjRankEvent(1, MpjRankEvent.Phase.FAILED, 4).protocolLine());
                 return;
             }
             if (args.length == 1 && "rank-failure".equals(args[0])) {
