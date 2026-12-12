@@ -89,6 +89,20 @@ public final class WorkerProtocolChecks {
         check(WorkerProtocol.accept(integers(1), new DataOutputStream(reply)).protocol() == WorkerProtocol.LEGACY
                 && reply.size() == 0, "Legacy request must receive no negotiation reply");
 
+        var partialReply = new ByteArrayOutputStream();
+        try {
+            WorkerProtocol.accept(integers(WorkerProtocol.MAGIC, 1, 1), new DataOutputStream(partialReply));
+            throw new AssertionError("Accepted an incomplete negotiation offer.");
+        } catch (EOFException expected) {
+            check(partialReply.size() == 0, "Worker answered an incomplete negotiation offer.");
+        }
+        try {
+            protocol.negotiate(integers(WorkerProtocol.MAGIC, 0, 1), new DataOutputStream(hello), 2);
+            throw new AssertionError("Accepted an incomplete negotiation acknowledgement.");
+        } catch (EOFException expected) {
+            // An incomplete acknowledgement is a transport failure.
+        }
+
         checkRejection(2, 1, 1, WorkerProtocol.Problem.UNSUPPORTED_VERSION);
         checkRejection(1, 2, 1, WorkerProtocol.Problem.UNSUPPORTED_CAPABILITIES);
         checkRejection(1, 1, 101, WorkerProtocol.Problem.BATCH_LIMIT);
