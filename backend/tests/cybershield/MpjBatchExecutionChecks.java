@@ -34,9 +34,28 @@ public final class MpjBatchExecutionChecks {
         }
     }
 
+    private static void verifyMissingEntryPoint(Path mpjHome) throws Exception {
+        Path classes = Files.createTempDirectory("cybershield-missing-mpi-classes-");
+        try {
+            var empty = new MpjBatchExecution.Environment(mpjHome, classes);
+            var config = new MpjBatchExecution.Configuration(empty, 1, 8, 7, 1, false, Duration.ofSeconds(5));
+            try {
+                MpjBatchExecution.run(config, line -> {
+                    throw new AssertionError("Launcher output before entry-point validation.");
+                });
+                throw new AssertionError("Missing BatchSimulation class was accepted.");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("compile BatchSimulation"), "Missing MPI class was not identified.");
+            }
+        } finally {
+            Files.delete(classes);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         verifyMissingStarter(Path.of(args[0]));
         var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
+        verifyMissingEntryPoint(environment.mpjHome());
         var configuration = new MpjBatchExecution.Configuration(environment, 5, 8, 7, 2, true, Duration.ofSeconds(30));
         List<String> streamed = new ArrayList<>();
         var run = MpjBatchExecution.run(configuration, streamed::add);
