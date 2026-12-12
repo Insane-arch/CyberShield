@@ -55,8 +55,15 @@ public final class SocketBatchBenchmarkChecks {
         check(summary.speedup() == 2 && summary.efficiency() == 1 && summary.tasksPerSecond() == 40_000_000
                 && summary.averageCompletedTaskSpread() == 2, "Unexpected benchmark ratios or worker spread");
 
-        var zero = new SocketBatchBenchmark.Report(config,
-                List.of(new SocketBatchBenchmark.Trial(true, 100, 0, batch))).summarize();
+        var oneTrial = new SocketBatchBenchmark.Configuration(request, config.scheduling(), 0, 1);
+        var measurements = List.of(new SocketBatchBenchmark.Trial(true, 100, 0, batch));
+        try {
+            new SocketBatchBenchmark.Report(config, measurements);
+            throw new AssertionError("Accepted an incomplete benchmark report.");
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().contains("measured TCP trial"), "Wrong trial count diagnostic.");
+        }
+        var zero = new SocketBatchBenchmark.Report(oneTrial, measurements).summarize();
         check(Double.isNaN(zero.speedup()) && Double.isNaN(zero.efficiency())
                 && Double.isNaN(zero.tasksPerSecond()), "Zero TCP duration produced a defined ratio.");
 

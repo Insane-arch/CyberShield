@@ -35,7 +35,11 @@ public final class SocketBatchBenchmark {
 
     public record Report(Configuration configuration, List<Trial> trials) {
         public Report {
+            Objects.requireNonNull(configuration, "configuration");
             trials = List.copyOf(trials);
+            if (trials.size() != configuration.trials()) {
+                throw new IllegalArgumentException("Expected one result per measured TCP trial.");
+            }
         }
 
         public Summary summarize() {
