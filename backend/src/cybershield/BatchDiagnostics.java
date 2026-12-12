@@ -2,7 +2,7 @@ package cybershield;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.file.Files;
+
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -36,20 +36,7 @@ public final class BatchDiagnostics {
         }
 
         public Path exportCsv(Path destination) throws IOException {
-            Path target = destination.toAbsolutePath().normalize();
-            if (target.getFileName() == null) {
-                throw new IllegalArgumentException("The diagnostics destination must name a file.");
-            }
-            Path temporary = Files.createTempFile(target.getParent(), ".cybershield-trace-", ".csv");
-            try {
-                try (var writer = Files.newBufferedWriter(temporary)) {
-                    writeCsv(writer);
-                }
-                Files.move(temporary, target);
-                return destination;
-            } finally {
-                Files.deleteIfExists(temporary);
-            }
+            return TraceCsv.publish(destination, this::writeCsv);
         }
 
         private void writeCsv(BufferedWriter writer) throws IOException {

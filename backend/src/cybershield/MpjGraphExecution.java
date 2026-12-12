@@ -3,7 +3,7 @@ package cybershield;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,8 +64,7 @@ public final class MpjGraphExecution {
         }
 
         public Path exportRankEventsCsv(Path destination) throws IOException {
-            try (var writer = Files.newBufferedWriter(destination, StandardOpenOption.CREATE_NEW,
-                    StandardOpenOption.WRITE)) {
+            return TraceCsv.publish(destination, writer -> {
                 writer.write("executionId,sequence,rank,phase,completedSteps,schemaVersion");
                 writer.newLine();
                 int sequence = 0;
@@ -74,8 +73,7 @@ public final class MpjGraphExecution {
                             + event.completedSteps() + ",1");
                     writer.newLine();
                 }
-            }
-            return destination;
+            });
         }
     }
 
