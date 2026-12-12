@@ -32,3 +32,5 @@ Performance charts display measured time in its recorded scope. Computation, CUD
 **View ? Settings** can save a default compiled backend directory. A missing or invalid saved directory falls back to automatic discovery. **Restore defaults** stages the default appearance, motion, and backend settings. Choose **Save settings** to apply them. The full shortcut reference is under **Help ? Keyboard shortcuts**.
 
 The status bar briefly reports saved runs and execution or configuration errors while you work. Use each workspace's results and output to inspect the full details.
+
+In **History and reports**, filter by workspace or search saved metadata, then select a row to see the execution mode, result count and details. Use **Clear filters** to return to all runs. **Export CSV** preserves the recorded data and **Save report** generates the selected presentation format.

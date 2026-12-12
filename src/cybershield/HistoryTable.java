@@ -8,6 +8,8 @@ import java.time.format.FormatStyle;
 import java.util.List;
 import java.util.Set;
 import javax.swing.JPanel;
+import javax.swing.JLabel;
+import javax.swing.BorderFactory;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
@@ -20,6 +22,7 @@ final class HistoryTable extends JPanel {
     private final Set<HistoryRecord.Kind> kinds;
     private final Rows model = new Rows();
     private final JTable table = new JTable(model);
+    private final JLabel empty = new JLabel("No saved runs");
 
     HistoryTable(String name, Set<HistoryRecord.Kind> kinds) {
         super(new BorderLayout());
@@ -35,12 +38,27 @@ final class HistoryTable extends JPanel {
                 setText(value == null ? "" : DATE.format((Instant) value));
             }
         });
+        table.setFillsViewportHeight(true);
+        empty.setForeground(DesktopAppearance.MUTED);
+        empty.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        add(empty, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
     }
 
-    void show(List<HistoryRecord> entries) {
+    void show(List<HistoryRecord> entries, boolean filtered) {
+        HistoryRecord previous = selected();
         model.records = entries.stream().filter(entry -> kinds.contains(entry.kind())).toList();
         model.fireTableDataChanged();
+        empty.setText(filtered ? "No runs match these filters" : "No saved runs of this type");
+        empty.setVisible(model.records.isEmpty());
+        if (previous == null) return;
+        for (int index = 0; index < model.records.size(); index++) {
+            if (model.records.get(index).id().equals(previous.id())) {
+                int viewRow = table.convertRowIndexToView(index);
+                table.setRowSelectionInterval(viewRow, viewRow);
+                break;
+            }
+        }
     }
 
     HistoryRecord selected() {
@@ -75,7 +93,11 @@ final class HistoryTable extends JPanel {
             HistoryRecord item = records.get(row);
             return switch (column) {
                 case 0 -> item.completedAt();
-                case 1 -> item.kind().toString();
+                case 1 -> switch (item.kind()) {
+                    case SIMULATION -> "Simulation";
+                    case BENCHMARK -> "Benchmark";
+                    case COMPARISON -> "Comparison";
+                };
                 case 2 -> item.workspace();
                 case 3 -> item.execution();
                 case 4 -> item.resultRows();

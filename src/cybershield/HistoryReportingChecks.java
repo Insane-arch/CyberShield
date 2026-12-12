@@ -17,6 +17,7 @@ public final class HistoryReportingChecks {
         storage();
         csvExports();
         reports();
+        workspace();
         System.out.println("History and reporting checks passed.");
     }
 
@@ -110,6 +111,47 @@ public final class HistoryReportingChecks {
         var detail = new java.io.StringWriter();
         HistoryReports.plain(detail, benchmark(false), HistoryReportOptions.DEFAULT);
         require(detail.toString().contains("1.250000") && detail.toString().contains("100.00%"), "Plain report human-readable units");
+    }
+
+    private static void workspace() throws Exception {
+        var folder = Files.createTempDirectory("cybershield-history-view-");
+        try {
+            var store = new HistoryStore(folder);
+            var simulation = simulation();
+            var benchmark = benchmark(false);
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                var panel = new RunHistoryPanel(store);
+                var table = find(panel, javax.swing.JTable.class,
+                        control -> "Simulation history".equals(control.getAccessibleContext().getAccessibleName()));
+                var search = find(panel, javax.swing.JTextField.class,
+                        control -> "Search runs".equals(control.getAccessibleContext().getAccessibleName()));
+                var export = find(panel, javax.swing.JButton.class, control -> control.getText().startsWith("Export CSV"));
+                var clear = find(panel, javax.swing.JButton.class, control -> control.getText().equals("Clear filters"));
+                panel.display(List.of(benchmark, simulation));
+                require(table.getRowCount() == 1 && !export.isEnabled(), "Exports require a selected row");
+                table.setRowSelectionInterval(0, 0);
+                panel.display(List.of(simulation, benchmark));
+                require(panel.selected().equals(simulation) && export.isEnabled(), "Reload retains selection by ID");
+                search.setText("no match");
+                require(table.getRowCount() == 0 && !export.isEnabled(), "Filtered rows cannot be exported");
+                clear.doClick(0);
+                require(table.getRowCount() == 1 && search.getText().isEmpty(), "Clear filters restores the run");
+            });
+        } finally {
+            Files.deleteIfExists(folder);
+        }
+    }
+
+    private static <T extends java.awt.Component> T find(java.awt.Container root, Class<T> type,
+            java.util.function.Predicate<T> match) {
+        for (var child : root.getComponents()) {
+            if (type.isInstance(child) && match.test(type.cast(child))) return type.cast(child);
+            if (child instanceof java.awt.Container nested) {
+                T found = find(nested, type, match);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static void require(boolean condition, String message) {

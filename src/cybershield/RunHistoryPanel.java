@@ -59,6 +59,13 @@ final class RunHistoryPanel extends JPanel {
         search.getAccessibleContext().setAccessibleName(searchLabel.getText());
         filters.add(searchLabel);
         filters.add(search);
+        JButton clearFilters = new JButton("Clear filters");
+        clearFilters.addActionListener(event -> {
+            workspace.setSelectedItem(ALL_WORKSPACES);
+            search.setText("");
+        });
+        filters.add(clearFilters);
+        filters.setBorder(javax.swing.BorderFactory.createTitledBorder("Filter saved runs"));
         search.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent event) { applyFilters(); }
             @Override public void removeUpdate(DocumentEvent event) { applyFilters(); }
@@ -73,12 +80,16 @@ final class RunHistoryPanel extends JPanel {
         add(content, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(reload);
-        actions.add(remove);
         actions.add(export);
         actions.add(report);
+        JPanel destructive = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        destructive.add(remove);
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.add(actions, BorderLayout.CENTER);
+        toolbar.add(destructive, BorderLayout.LINE_END);
         status.getAccessibleContext().setAccessibleName("History operation status");
         JPanel footer = new JPanel(new BorderLayout(4, 4));
-        footer.add(actions, BorderLayout.NORTH);
+        footer.add(toolbar, BorderLayout.NORTH);
         footer.add(status, BorderLayout.SOUTH);
         add(footer, BorderLayout.SOUTH);
         updateActions();
@@ -97,8 +108,9 @@ final class RunHistoryPanel extends JPanel {
         var choices = new java.util.ArrayList<String>();
         choices.add(ALL_WORKSPACES);
         choices.addAll(records.stream().map(HistoryRecord::workspace).distinct().sorted().toList());
-        workspace.setModel(new javax.swing.DefaultComboBoxModel<>(choices.toArray(String[]::new)));
-        workspace.setSelectedItem(choices.contains(selection) ? selection : ALL_WORKSPACES);
+        var model = new javax.swing.DefaultComboBoxModel<>(choices.toArray(String[]::new));
+        model.setSelectedItem(choices.contains(selection) ? selection : ALL_WORKSPACES);
+        workspace.setModel(model);
         applyFilters();
     }
 
@@ -108,8 +120,9 @@ final class RunHistoryPanel extends JPanel {
         var matching = records.stream()
                 .filter(record -> ALL_WORKSPACES.equals(choice) || record.workspace().equals(choice))
                 .filter(record -> matches(record, query)).toList();
-        simulations.show(matching);
-        benchmarks.show(matching);
+        boolean filtered = !query.isEmpty() || !ALL_WORKSPACES.equals(choice);
+        simulations.show(matching, filtered);
+        benchmarks.show(matching, filtered);
     }
 
     HistoryRecord selected() {
