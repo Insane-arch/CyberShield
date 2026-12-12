@@ -23,6 +23,14 @@ try {
                 throw "Class $class is missing after the full build."
             }
         }
+
+        $launcher = Join-Path $workspace "scripts\run-mpj.ps1"
+        $result = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher -Program BatchSimulation -Ranks 3 -ClassDirectory $classes
+        $code = $LASTEXITCODE
+        $result | Write-Host
+        if ($code -ne 0 -or ($result -join [Environment]::NewLine) -notmatch 'batch results match local and expected totals') {
+            throw "MPJ batch launch from the spaced class path failed (exit $code)."
+        }
     }
 
     $coreClasses = Join-Path $workspace "core classes"
