@@ -2,6 +2,10 @@ package cybershield;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 public final class WorkerConfigurationChecks {
     private static void expectInvalid(InetSocketAddress endpoint, int timeout, int sessions) {
@@ -66,7 +70,35 @@ public final class WorkerConfigurationChecks {
         expectInvalidArguments("Health port must be a positive integer", "127.0.0.1", "5000", "1000", "1", "");
     }
 
-    public static void main(String[] args) {
+    private static void verifyInvalidDurableDirectory() throws Exception {
+        Path file = Files.createTempFile("cybershield-invalid-results-", ".tmp");
+        try {
+            String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+            Process worker = new ProcessBuilder(java, "-Dcybershield.durableResultsDirectory=" + file,
+                    "-cp", System.getProperty("java.class.path"), "cybershield.WorkerServer")
+                    .redirectErrorStream(true).start();
+            try {
+                if (!worker.waitFor(5, TimeUnit.SECONDS)) {
+                    throw new AssertionError("Worker did not exit after invalid durable storage configuration.");
+                }
+                String output = new String(worker.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                if (worker.exitValue() != 2 || !output.contains(
+                        "Configuration error: Durable results require an existing worker-owned directory.")) {
+                    throw new AssertionError("Unexpected durable storage validation output: " + output);
+                }
+            } finally {
+                if (worker.isAlive()) {
+                    worker.destroyForcibly();
+                    worker.waitFor(5, TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        verifyInvalidDurableDirectory();
         verifyMalformedPeers();
         verifyDuplicatePeers();
         verifyMissingValues();
