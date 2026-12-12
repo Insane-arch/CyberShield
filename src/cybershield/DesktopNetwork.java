@@ -70,14 +70,27 @@ final class DesktopNetwork {
         JLabel error = new JLabel(" "); error.setForeground(DesktopAppearance.ERROR);
         Runnable refresh = () -> {
             try {
-                local.removeAllItems(); for (Address address : addresses()) local.addItem(address);
+                Address previous = (Address) local.getSelectedItem();
+                List<Address> active = addresses();
+                local.setModel(new DefaultComboBoxModel<>(active.toArray(Address[]::new)));
+                if (previous != null) {
+                    active.stream().filter(address -> address.ip().equals(previous.ip())).findFirst()
+                            .ifPresent(local::setSelectedItem);
+                }
                 error.setText(local.getItemCount() == 0 ? "No active LAN IPv4 address found." : " ");
             } catch (SocketException failure) { error.setText("Cannot inspect adapters: " + failure.getMessage()); }
         };
         JButton refreshButton = new JButton("Refresh adapters"); refreshButton.addActionListener(e -> refresh.run());
         JPanel form = new JPanel(new GridLayout(0,1,4,6));
-        form.add(new JLabel("This laptop: select the actual Wi-Fi / Ethernet adapter")); form.add(local); form.add(refreshButton);
-        form.add(new JLabel("Other laptop: IPv4 address from ipconfig")); form.add(peer);
+        JLabel localLabel = new JLabel("Local IPv4 address and adapter");
+        localLabel.setLabelFor(local);
+        JLabel peerLabel = new JLabel("Peer IPv4 address");
+        peerLabel.setLabelFor(peer);
+        form.add(localLabel);
+        form.add(local);
+        form.add(refreshButton);
+        form.add(peerLabel);
+        form.add(peer);
         JTextArea note = new JTextArea("Applies the peer IP to all three TCP workers, sets MPI ranks to two, and creates a new local machines file.\n\nNo firewall, hosts file, daemon or network adapter is changed. Both machines must already be on the same authorized LAN. Use Help > Test guide for the setup commands.", 6, 42);
         note.setWrapStyleWord(true); note.setLineWrap(true); note.setEditable(false); note.setOpaque(false);
         form.add(note); form.add(error); refresh.run();

@@ -20,6 +20,7 @@ final class DistributedDashboardPanel extends JPanel {
             readTimeout = new JSpinner(new SpinnerNumberModel(10000, 1, 3_600_000, 500));
     private final JLabel status = new JLabel("Workers have not been contacted."),
             timing = new JLabel("Timing appears after a verified run."), networkStatus = new JLabel("No physical network profile selected.");
+    private final JLabel executionMode = new JLabel("No execution selected");
     private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
     private final DefaultTableModel workerRows = resultModel("Worker endpoint"), mpiRows = resultModel("Rank");
@@ -98,11 +99,20 @@ final class DistributedDashboardPanel extends JPanel {
         JPanel actions = new JPanel(new GridLayout(2,2,7,6)); actions.add(run); actions.add(runMpi); actions.add(runCluster); actions.add(cancel);
         actions.addComponentListener(new java.awt.event.ComponentAdapter(){ @Override public void componentResized(java.awt.event.ComponentEvent e){ GridLayout layout=(GridLayout)actions.getLayout(); int rows=actions.getWidth()>=880?1:2; if(layout.getRows()!=rows){layout.setRows(rows);actions.revalidate();} } });
         JPanel footer=section("EXECUTION STATUS"); footer.setLayout(new BorderLayout(0,6));
-        footer.add(actions,BorderLayout.NORTH); status.setFont(status.getFont().deriveFont(Font.BOLD,13f));
-        status.getAccessibleContext().setAccessibleName("Distributed execution status"); footer.add(status,BorderLayout.CENTER);
+        footer.add(actions,BorderLayout.NORTH);
+        JPanel runStatus = new JPanel(new GridLayout(0, 1, 0, 4));
+        runStatus.setOpaque(false);
+        executionMode.setForeground(DesktopAppearance.MUTED);
+        executionMode.getAccessibleContext().setAccessibleName("Distributed execution mode");
+        runStatus.add(executionMode);
+        status.setFont(status.getFont().deriveFont(Font.BOLD,13f));
+        status.getAccessibleContext().setAccessibleName("Distributed execution status"); runStatus.add(status); footer.add(runStatus, BorderLayout.CENTER);
         timing.setForeground(DesktopAppearance.MUTED); timing.setToolTipText("Process time includes launch, verification and communication; it is not compute-only time.");
         footer.add(timing,BorderLayout.SOUTH); add(footer,BorderLayout.SOUTH);
-        runCluster.setToolTipText("Launch the configured MPI cluster with niodev."); cancel.setEnabled(false);
+        run.setToolTipText("Use configured workers, or launch managed loopback workers when selected.");
+        runMpi.setToolTipText("Run MPJ Express locally using the multicore device.");
+        runCluster.setToolTipText("Launch the configured MPI cluster with niodev.");
+        cancel.setEnabled(false);
         run.addActionListener(e -> start(false,false)); runMpi.addActionListener(e -> start(true,false));
         runCluster.addActionListener(e -> start(true,true)); cancel.addActionListener(e -> cancelRun());
         networkSetup.addActionListener(e -> openNetworkSetup());
@@ -156,6 +166,12 @@ final class DistributedDashboardPanel extends JPanel {
             tcp=mpi?null:selectedConfiguration(); mpj=mpi?(cluster?selectedClusterConfiguration():selectedMpiConfiguration()):null; }
         catch(IllegalArgumentException e){status.setForeground(DesktopAppearance.ERROR);status.setText(e.getMessage());return;}
         boolean managed=localWorkers.isSelected();
+        String modeLabel = mpi ? mpj.executionLabel() : managed ? "Managed loopback TCP" : "Configured TCP workers";
+        executionMode.setText(mpi ? modeLabel + " ? " + mpj.ranks() + " ranks" : modeLabel);
+        executionMode.setToolTipText(mpi
+                ? (cluster ? mpj.machinesFile().toString() : "multicore device")
+                : tcp.endpoints().stream().map(DistributedConfiguration.Endpoint::label)
+                        .collect(java.util.stream.Collectors.joining("  |  ")));
         (mpi?mpiRows:workerRows).setRowCount(0);results.setSelectedIndex(0);performance.clear();output.setText("");
         timing.setText("Measuring…"); status.setForeground(DesktopAppearance.PRIMARY);
         status.setText(cluster?"Launching physical MPI cluster…":mpi?"Launching local MPI ranks…":"Contacting the configured workers…");
@@ -180,7 +196,10 @@ final class DistributedDashboardPanel extends JPanel {
                     // Cancellation may arrive after computation but before the EDT handles the result.
                     boolean cancelled=cancellationRequested;
                     if(diagnostic!=null&&!diagnostic.isBlank())output.append(System.lineSeparator()+diagnostic);
-                    status.setText(cancelled?mode+" run cancelled.":completion);status.setForeground(!cancelled&&verified!=null?DesktopAppearance.SUCCESS:DesktopAppearance.ERROR);
+                    status.setText(cancelled ? mode + " run cancelled." : completion);
+                    status.setForeground(cancelled ? DesktopAppearance.MUTED
+                            : verified != null ? DesktopAppearance.SUCCESS : DesktopAppearance.ERROR);
+                    status.setToolTipText(diagnostic == null || diagnostic.isBlank() ? null : diagnostic);
                     if(!cancelled&&verified!=null){populate(mpi?mpiRows:workerRows,verified.result());history.accept(ExternalHistoryCapture.distributed(verified,tcp,mpj,managed));
                         results.setSelectedIndex(mpi?2:1);performance.showComparison(mode,verified);
                         String speedup=verified.speedup().isPresent()?String.format(Locale.ROOT,"%.3f×",verified.speedup().getAsDouble()):"Unavailable";

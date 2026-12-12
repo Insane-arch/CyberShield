@@ -21,3 +21,7 @@ The network diagram displays a copied simulation snapshot. A pulse marks a newly
 The screenshot shows the initial desktop upgrade running on Windows with 125% display scaling.
 
 Choose **View ? Dark theme on next launch** to save the theme preference. Reopen CyberShield to apply the selected palette to all workspaces. **Reduce motion** takes effect immediately and is remembered between launches.
+
+The CPU workspace separates workload, execution mode and benchmark inputs. Results retain final state, step history, per-mode timing, scheduling views and CSV export. CUDA shows the selected launch geometry and verified scenario count. Check **GPU information** for live diagnostics and **Help ? Test guide** for build commands.
+
+The distributed workspace identifies managed loopback TCP, configured TCP, local MPI, and physical MPI executions. Hover over the execution mode to see configured worker endpoints or the selected machines file. **Update network** refreshes local adapters while keeping the selected IP if it is still active. A saved profile lists configured endpoints before any connection check. Run output shows execution errors and any required follow-up after cancelling a physical MPI run.
