@@ -173,8 +173,10 @@ public final class DistributedBatchChecks {
     private static void testStaticAllocation(List<DistributedBatch.Task> tasks,
             DistributedBatch.Scheduling policy, int... expectedWorker) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
-        try (Worker first = new Worker(2, ready, false, false);
-                Worker second = new Worker(2, ready, false, false)) {
+        int firstCount = (int) IntStream.of(expectedWorker).filter(index -> index == 0).count();
+        int secondCount = tasks.size() - firstCount;
+        try (Worker first = new Worker(firstCount, ready, false, false);
+                Worker second = new Worker(secondCount, ready, false, false)) {
             var endpoints = List.of(first.endpoint(), second.endpoint());
             var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
             var report = DistributedBatch.run(request, policy, result -> {});
@@ -184,7 +186,8 @@ public final class DistributedBatchChecks {
             check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
                     .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
                     "Unexpected simulation totals under " + policy);
-            check(report.completedTaskSpread() == 0, "Expected equal static worker task counts");
+            check(report.completedTaskSpread() == Math.abs(firstCount - secondCount),
+                    "Unexpected static worker task spread under " + policy);
             first.verify();
             second.verify();
         }
@@ -351,6 +354,8 @@ public final class DistributedBatchChecks {
         System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
         testStaticAllocation(tasks, DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1, 1);
         testStaticAllocation(tasks, DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0, 1);
+        testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1);
+        testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0);
         System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
         testWeightedAllocation(tasks);
         System.out.println("PASS: Weighted capacity allocation preserves totals");
