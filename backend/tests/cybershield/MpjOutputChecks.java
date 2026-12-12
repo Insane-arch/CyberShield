@@ -31,6 +31,7 @@ public final class MpjOutputChecks {
         verifySlowObserver();
         verifyLaunchDiagnostics();
         verifyRankBounds();
+        verifyTimeoutBounds();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
     }
 
@@ -44,6 +45,17 @@ public final class MpjOutputChecks {
                 throw new AssertionError("Accepted out-of-range MPI ranks: " + ranks);
             } catch (IllegalArgumentException expected) {
                 check(expected.getMessage().contains("between 1 and 12"), "Wrong MPI rank diagnostic.");
+            }
+        }
+    }
+
+    private static void verifyTimeoutBounds() {
+        for (Duration timeout : List.of(Duration.ZERO, Duration.ofNanos(-1))) {
+            try {
+                MpjProcess.validateLimits(1, timeout);
+                throw new AssertionError("Accepted a nonpositive MPI timeout: " + timeout);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("positive MPJ timeout"), "Wrong MPI timeout diagnostic.");
             }
         }
     }
