@@ -29,6 +29,11 @@ if (-not [System.Net.IPAddress]::TryParse(
     throw "Invalid worker IP address."
 }
 
+if ($parsedAddress.IsIPv4MappedToIPv6) {
+    $parsedAddress = $parsedAddress.MapToIPv4()
+}
+$WorkerAddress = $parsedAddress.ToString()
+
 Write-Host "CyberShield - TCP Integration Validator"
 Write-Host "Worker address: $WorkerAddress"
 
@@ -61,14 +66,16 @@ $passed = 0
 
 foreach ($scenario in $expected) {
     $name = [regex]::Escape($scenario.Name)
-    $endpoint = [regex]::Escape(
-        "${WorkerAddress}:$($scenario.Port)"
-    )
+    $endpoint = '(?<address>\[[^\]]+\]|[^:\s]+):' + $scenario.Port
     $total = $scenario.Total
 
     $pattern = "^\s*$name\s+$endpoint\s+$total\s+$total\s+YES\s*$"
 
-    if (-not ($output -match $pattern)) {
+    $row = @($output -match $pattern)
+    $reported = $null
+    if ($row.Count -ne 1 -or $row[0] -notmatch $pattern -or
+            ![System.Net.IPAddress]::TryParse($Matches.address.Trim('[', ']'), [ref]$reported) -or
+            !$parsedAddress.Equals($reported)) {
         throw "Incorrect or missing result: $($scenario.Name)"
     }
 

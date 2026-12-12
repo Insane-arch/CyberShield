@@ -55,6 +55,16 @@ restore when applicable, ordered progress and completion per rank.
 `Run.exportRankEventsCsv` exports versioned rows with the execution UUID.
 Live callbacks use the bounded observer described below.
 
+### Structured batch results
+
+The batch adapter expects a version-1 CYBERSHIELD_MPJ_BATCH header and
+one CYBERSHIELD_MPJ_TASK row for each declared task, in one-based input order.
+The parser checks the rank assignment, scenario, reference and worker counts,
+and aggregate total. The launcher must also emit its verification marker,
+and the result configuration must match the requested run. The bounded
+diagnostic window still retains required records when the ordinary window
+is disabled.
+
 ### Launch output and process lifecycle
 
 Both Java MPI adapters accept `MpjOutputLimits`. By default, the recent

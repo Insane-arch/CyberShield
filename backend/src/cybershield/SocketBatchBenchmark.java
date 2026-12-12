@@ -25,11 +25,21 @@ public final class SocketBatchBenchmark {
 
     public record Trial(boolean sequentialFirst, long sequentialNanos, long distributedNanos,
             DistributedBatch.Report distributedReport) {
+        public Trial {
+            Objects.requireNonNull(distributedReport, "distributedReport");
+            if (sequentialNanos < 0 || distributedNanos < 0) {
+                throw new IllegalArgumentException("Benchmark durations must be nonnegative.");
+            }
+        }
     }
 
     public record Report(Configuration configuration, List<Trial> trials) {
         public Report {
+            Objects.requireNonNull(configuration, "configuration");
             trials = List.copyOf(trials);
+            if (trials.size() != configuration.trials()) {
+                throw new IllegalArgumentException("Expected one result per measured TCP trial.");
+            }
         }
 
         public Summary summarize() {

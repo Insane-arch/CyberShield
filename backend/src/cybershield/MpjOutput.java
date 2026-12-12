@@ -3,6 +3,9 @@ package cybershield;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -40,17 +43,20 @@ final class MpjOutput {
         byte[] line = new byte[limits.maxLineBytes()];
         int length = 0;
         long rawBytes = 0;
-        int last = -1;
+        boolean previousWasCarriageReturn = false;
         try (var reader = new BufferedInputStream(input)) {
             for (int value; (value = reader.read()) != -1;) {
-                if (value == '\n') {
-                    output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
+                if (value == '\n' && previousWasCarriageReturn) {
+                    previousWasCarriageReturn = false;
+                    continue;
+                }
+                previousWasCarriageReturn = value == '\r';
+                if (value == '\n' || previousWasCarriageReturn) {
+                    output.add(line, length, rawBytes, observer);
                     length = 0;
                     rawBytes = 0;
-                    last = -1;
                 } else {
                     rawBytes++;
-                    last = value;
                     if (length < line.length) {
                         line[length++] = (byte) value;
                     }
@@ -58,7 +64,7 @@ final class MpjOutput {
             }
         }
         if (rawBytes != 0) {
-            output.add(line, length, rawBytes - (last == '\r' ? 1 : 0), observer);
+            output.add(line, length, rawBytes, observer);
         }
         var combined = new ArrayList<>(output.required);
         combined.addAll(output.recent);
@@ -76,11 +82,21 @@ final class MpjOutput {
     private void add(byte[] line, int length, long rawBytes, Consumer<String> observer) throws IOException {
         int bytes = (int) Math.min(length, rawBytes);
         boolean truncated = rawBytes > bytes;
+        String text;
         if (truncated) {
+            // A byte limit can split the final character of an otherwise valid prefix.
+            var decoder = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPLACE);
+            var input = ByteBuffer.wrap(line, 0, bytes);
+            var decoded = CharBuffer.allocate(bytes);
+            decoder.decode(input, decoded, false);
+            text = decoded.flip().toString();
+            bytes = input.position();
             truncatedLines++;
             droppedBytes += rawBytes - bytes;
+        } else {
+            text = new String(line, 0, bytes, StandardCharsets.UTF_8);
         }
-        String text = new String(line, 0, bytes, StandardCharsets.UTF_8);
         var entry = new Line(sequence++, text, bytes);
         if (MpjBatchResult.requiredOutput(text) || MpjGraphResult.requiredOutput(text)) {
             if (truncated || required.size() == MAX_REQUIRED_RECORDS) {

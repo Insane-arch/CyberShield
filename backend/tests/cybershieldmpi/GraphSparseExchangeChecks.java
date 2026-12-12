@@ -9,8 +9,11 @@ public final class GraphSparseExchangeChecks {
             int rank = MPI.COMM_WORLD.Rank();
             int ranks = MPI.COMM_WORLD.Size();
             for (var topology : java.util.List.of(GraphTopology.ring(19), GraphTopology.star(171),
-                    GraphTopology.grid(1, 3))) {
+                    GraphTopology.grid(1, 3), GraphTopology.random(8, 0, 17))) {
                 var partition = GraphPartition.roundRobin(topology, ranks);
+                if (topology.edges().isEmpty() && !new GraphCommunicationPlan(partition).peers(rank).isEmpty()) {
+                    throw new AssertionError("A graph without edges produced a boundary peer.");
+                }
                 verify(partition, rank, false);
                 verify(partition, rank, true);
                 verifyDelta(partition, rank);

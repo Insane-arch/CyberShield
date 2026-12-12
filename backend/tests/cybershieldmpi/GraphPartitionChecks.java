@@ -60,6 +60,22 @@ public final class GraphPartitionChecks {
             throw new AssertionError("Comparison CSV could not be written", error);
         }
         verifyGeneratedInvariants();
+        var small = GraphTopology.grid(1, 3);
+        for (var policy : GraphPartition.Strategy.values()) {
+            var overpartitioned = strategy(small, 5, policy);
+            var assigned = java.util.stream.IntStream.range(0, 5)
+                    .mapToObj(overpartitioned::vertices).flatMap(java.util.List::stream).sorted().toList();
+            check(assigned.equals(java.util.List.of(0, 1, 2))
+                    && overpartitioned.quality().minimumVertices() == 0,
+                    "Partition lost vertices or empty ranks under " + policy);
+        }
+        try {
+            partition.vertices(0).clear();
+            throw new AssertionError("A caller altered the partition's vertex index.");
+        } catch (UnsupportedOperationException expected) {
+            check(partition.vertices(0).equals(java.util.List.of(0, 1, 4, 5)),
+                    "Rank-local vertex order or membership changed.");
+        }
         owners[0] = 3;
         check(partition.ownerOf(0) == 0 && partition.vertices(3).equals(java.util.List.of(10, 11)),
                 "Owner assignment was not immutable or queryable");

@@ -473,8 +473,15 @@ finally {
         $process.Dispose()
     }
 
-    Remove-Item $tempDir `
-        -Recurse -Force -ErrorAction SilentlyContinue
+    if ($script:failed -gt 0) {
+        Write-Host "Failure logs: $tempDir"
+    } else {
+        $resolvedTempDir = (Resolve-Path -LiteralPath $tempDir).ProviderPath
+        if ($resolvedTempDir -ne $tempDir) {
+            throw "Unexpected test directory. Preserved files at $resolvedTempDir."
+        }
+        Remove-Item -LiteralPath $resolvedTempDir -Recurse -Force
+    }
 }
 
 $total = $script:passed + $script:failed

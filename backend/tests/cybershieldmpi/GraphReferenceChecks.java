@@ -4,6 +4,10 @@ import java.util.List;
 
 public final class GraphReferenceChecks {
     public static void main(String[] args) {
+        var singleton = GraphTopology.tree(1, 0, 1);
+        var root = new GraphReference(singleton, List.of(0), List.of(), List.of());
+        check(root.run(3, true) == 1 && root.compromisedCount() == 1 && singleton.degree(0) == 0,
+                "Single-vertex topology did not converge with its initial state.");
         var line = GraphTopology.ring(7);
         var reference = new GraphReference(line, List.of(0), List.of(), List.of());
         check(reference.runStep() == 2 && reference.runStep() == 2 && reference.compromisedCount() == 5,
@@ -14,6 +18,13 @@ public final class GraphReferenceChecks {
         defended.run(8, false);
         check(java.util.Arrays.equals(defended.state(), new int[] {1, 0, 0, 1, 1}),
                 "Isolation and protection allowed propagation through defended nodes");
+        var disconnected = new GraphTopology(
+                List.of(new GraphTopology.Node("a"), new GraphTopology.Node("b"),
+                        new GraphTopology.Node("c"), new GraphTopology.Node("d")),
+                List.of(new GraphTopology.Edge("ab", "a", "b"), new GraphTopology.Edge("cd", "c", "d")));
+        var component = new GraphReference(disconnected, List.of(0), List.of(), List.of());
+        check(component.run(5, true) == 2 && java.util.Arrays.equals(component.state(), new int[] {1, 1, 0, 0}),
+                "Propagation crossed disconnected components.");
         var empty = new GraphReference(GraphTopology.random(4, 0, 1), List.of(), List.of(), List.of());
         check(empty.run(3, true) == 1 && empty.compromisedCount() == 0,
                 "Empty initial state did not converge consistently");

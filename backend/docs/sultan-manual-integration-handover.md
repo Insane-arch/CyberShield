@@ -1,6 +1,23 @@
 # Sultan's manual integration handover
 
-## Current engineering checkpoint
+## Release hardening handover
+
+The sultan-release-hardening branch is based on integrated release checkpoint
+d5e3937. The [December 12 verification record](distributed-verification.md#december-12-2026-release-hardening-verification)
+lists the observed backend build, full regression and desktop compatibility results.
+Use the integrated backend/out output and build the desktop separately.
+
+Physical TCP and MPI checks for this branch remain pending. Preserve the
+[December 10 physical MPI evidence](../../docs/testing/final-physical-mpi.md)
+as a record of the integrated baseline. Local measurements cover the verified
+loopback and MPJ multicore runs. The
+[process lifecycle notes](distributed-diagnostics.md#launch-output-and-process-lifecycle)
+explain ownership limits for MPJ cleanup.
+
+AI assistance was used to inspect the repository, implement changes, run
+verification and draft the hardening documentation.
+
+## Historical engineering checkpoint
 
 The December 9 third plan is complete locally on `sultan-distributed-mpi`. The runtime and test source at `3861d539c32104a946ed3b724e8877376e9b18fa` passed a fresh isolated build and the full regression suite. Hamza's separate application snapshot `b42ca26b09570716b9fb4014869ea8738e674efa` passed its existing TCP and MPI integration paths against that build. The 90 local commits are ready for Sultan's manual push and the team's integration work. [Development checkpoint and commit ledger](sultan-development-progress.md#third-development-plan) [Verification record](distributed-verification.md#third-plan-verification-on-december-9-2026-pkt)
 
@@ -64,6 +81,11 @@ twelve task rows, and the reduced sum of 604. See the
 
 ## Two-laptop TCP procedure
 
+In the integrated checkout, enter the backend directory on each laptop before
+running the commands below. Its scripts and compiled classes are under
+backend/scripts and backend/out, respectively. In the desktop application,
+select the absolute backend/out path on the coordinator laptop.
+
 1. Connect both laptops to the same authorized private network. Read the
    active LAN IPv4 addresses with `Get-NetIPConfiguration`. Enter each
    machine's actual LAN address in the commands below.
@@ -78,7 +100,7 @@ New-NetFirewallRule -Name 'CyberShield-Lab-TCP' -DisplayName 'CyberShield lab TC
 ```
 
 3. On Sultan's laptop, start the remote worker. On Hamza's laptop, start the
-   other two workers in separate terminals from Sultan's compiled checkout.
+   other two workers in separate terminals from the compiled backend directory.
 
 ```powershell
 # Sultan laptop
@@ -105,7 +127,7 @@ Test-NetConnection -ComputerName $SultanIp -Port 5103
 5. Confirm exit code 0 and matching local/worker totals of 100, 1 and 50.
    The last scenario uses Sultan's laptop. Run again to confirm persistent
    session reuse. An accepted TCP retry consumes a session even if it fails.
-6. In Hamza's Swing **Distributed** tab, select Sultan's absolute `out` path,
+6. In Hamza's Swing **Distributed** tab, select the absolute `backend/out` path,
    enter the same endpoints, and clear the option to launch local workers
    automatically. Run the comparison and confirm the same three rows.
 7. Stop the owned worker consoles after the lab run. Remove the scoped rule
@@ -115,13 +137,36 @@ Test-NetConnection -ComputerName $SultanIp -Port 5103
 Remove-NetFirewallRule -Name 'CyberShield-Lab-TCP'
 ```
 
+### Start all three TCP workers on one host
+
+On the authorized worker host, open the integrated backend directory.
+Use the address of its approved adapter and choose a session budget for the
+planned runs. Use 127.0.0.1 when the coordinator runs on the same host.
+
+    & ./scripts/start-lan-workers.ps1 -BindAddress 127.0.0.1 -Sessions 1
+    & ./scripts/check-lan-workers.ps1
+
+The launcher waits for its Java processes to listen on ports 5001, 5002
+and 5003. Record the three process IDs and log directory it prints. When
+checking a running group, compare the reported listener IDs with that
+launch record. Pass -ClassDirectory to the launcher when you compiled
+the backend into an alternate output directory.
+
+From a terminal with the same backend build, run the validator using the
+authorized worker address. The validator compares all three results with
+their sequential references.
+
+    & ./scripts/test-lan-coordinator.ps1 -WorkerAddress 127.0.0.1
+
 ## Physical MPJ requirements
 
 The verified MPJ mode is `multicore`. For a physical run, MPJ Express 0.44's
 installed Windows guide documents the `niodev` cluster device, a machines file
 and one daemon on each laptop. Use identical tested JDK/MPJ versions and identical
-absolute working and class paths on both hosts. The example assumes both copies
-use `D:\CyberShield`.
+absolute working and class paths on both hosts. For the integrated checkout
+example, use D:\CyberShield on both hosts and build its backend directory.
+The working directory is the repository root and both core and MPI class
+entries point under backend/out.
 
 Confirm peer addresses and port policy on the authorized network before
 launching daemons. The installed configuration used daemon TCP 40055,
@@ -146,7 +191,7 @@ $SultanIp = Read-Host 'Sultan laptop LAN IPv4 address'
 $HamzaIp = Read-Host 'Hamza laptop LAN IPv4 address'
 @($SultanIp, $HamzaIp) | Set-Content -Encoding ASCII -LiteralPath .\machines
 $starter = Join-Path $env:MPJ_HOME 'lib\starter.jar'
-$classPath = 'D:\CyberShield\out\mpi;D:\CyberShield\out'
+$classPath = 'D:\CyberShield\backend\out\mpi;D:\CyberShield\backend\out'
 java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShield -cp $classPath cybershieldmpi.RankDemo
 java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShield -cp $classPath cybershieldmpi.BatchSimulation 100 99 12 --structured
 
@@ -154,10 +199,38 @@ java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShie
 & "$env:MPJ_HOME\bin\mpjdaemon.bat" -halt
 ```
 
-Confirm both rank greetings and use daemon or process logs to verify that ranks
-ran on different laptops. For the batch, check 12 verified task rows and
-aggregate 604. If cluster setup fails, record the error and keep the verified
+Save the rank smoke-test output. Check that the two CS_MPI_RANK_HOST_V1
+records list rank 0 and rank 1 with size 2. Match each host and IPv4 field
+against the active addresses on the two laptops. Use the corresponding
+daemon or process logs to confirm placement if a hostname is ambiguous.
+For the batch, check 12 verified task rows and aggregate 604.
+The [December 10 physical MPI record](../../docs/testing/final-physical-mpi.md)
+shows the evidence captured during the integrated release. If cluster setup fails, record the error and keep the verified
 local multicore path available for the demonstration.
+
+### MPI hostname checks
+
+If a machines-file entry or daemon log names a host, verify its resolution on
+both authorized laptops. Run Resolve-DnsName with the host name and -Type A,
+and compare its address with the active interface on that host. If the lab
+uses a hosts-file mapping, confirm that both laptops agree on the current
+name and address. Refresh the machines file and restart the project daemons
+after correcting an obsolete mapping. Rerun RankDemo before the batch.
+
+## Switching authorized networks
+
+1. Stop the project's workers and MPJ daemons on the previous network.
+   Remove the lab firewall rules scoped to those addresses.
+2. Connect both laptops to the new authorized network. On each laptop,
+   use Get-NetIPConfiguration and Get-NetConnectionProfile to confirm the
+   active interface, IPv4 address and network profile.
+3. Apply the lab's scoped firewall configuration to the new peer addresses.
+   Update the worker bind addresses, coordinator endpoint list and MPJ
+   machines file. The desktop's Tools > Update network endpoints dialog
+   can update its endpoint list and generate a machines file.
+4. Restart the worker or daemon processes with the new configuration.
+   Check the TCP health port and run the MPI rank smoke test before recording
+   a physical result.
 
 ## Benchmark commands
 

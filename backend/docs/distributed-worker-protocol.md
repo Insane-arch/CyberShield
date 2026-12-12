@@ -28,6 +28,34 @@ The optional health listener retains its separate configuration. The
 address allowlist provides filtering only. Use these plaintext protocols
 on the project network.
 
+## Negotiation failures
+
+A complete framed greeting with an unsupported version, capability mask or
+task count receives a rejection status before the worker closes the session.
+A connection that ends during the greeting closes before acknowledgement.
+The coordinator treats a rejected or incomplete acknowledgement as a failed
+attempt. Select legacy mode explicitly for an older worker. Framed retries
+open a fresh connection and negotiate the configured protocol again.
+
+## Worker configuration
+
+WorkerServer accepts up to five positional arguments in this order.
+
+| Position | Setting | Default |
+| --- | --- | --- |
+| 1 | Bind address shared by the simulation and health listeners | 127.0.0.1 |
+| 2 | Simulation port, from 1 to 65535 | 5000 |
+| 3 | Idle read timeout in milliseconds, a positive integer | 10000 |
+| 4 | Maximum accepted simulation sessions, a positive integer | 1 |
+| 5 | Health port, from 1 to 65535 and distinct from the simulation port | Omitted, health disabled |
+
+Omit unused trailing arguments. To enable health, supply all five positions.
+The worker trims the bind address and expects numeric arguments without padding.
+Supply Java system properties before the class name. A configured peer list
+must contain 1 to 64 comma-separated IP literals, with surrounding whitespace
+allowed. A durable results directory can be used with or without a health listener.
+Startup configuration errors return exit code 2.
+
 ## Session limits and deployment
 
 The simulation listener processes one session at a time and accepts

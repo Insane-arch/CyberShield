@@ -101,7 +101,7 @@ final class MpjProcess {
 
     static boolean rankFailureLine(String line) {
         return line.contains("InvocationTargetException") || line.startsWith("Caused by:")
-                || line.startsWith("Exception in thread");
+                || line.startsWith("Exception in thread") || MpjRankEvent.reportsFailure(line);
     }
 
     private static long remaining(Duration timeout, long started) {

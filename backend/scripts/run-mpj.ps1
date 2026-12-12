@@ -50,8 +50,13 @@ try {
         throw "MPJ_HOME is not set in this terminal."
     }
 
-    $starterJar = Join-Path $env:MPJ_HOME "lib\starter.jar"
-    $mpjJar = Join-Path $env:MPJ_HOME "lib\mpj.jar"
+    $mpjHome = Get-Item -LiteralPath $env:MPJ_HOME -ErrorAction SilentlyContinue
+    if (!$mpjHome -or $mpjHome.PSProvider.Name -ne 'FileSystem' -or !$mpjHome.PSIsContainer) {
+        throw "MPJ_HOME must point to an existing MPJ Express installation directory. Current value: $env:MPJ_HOME"
+    }
+
+    $starterJar = Join-Path $mpjHome.FullName "lib\starter.jar"
+    $mpjJar = Join-Path $mpjHome.FullName "lib\mpj.jar"
 
     if (!(Test-Path -LiteralPath $starterJar -PathType Leaf)) {
         throw "MPJ starter.jar was not found: $starterJar"
@@ -248,9 +253,11 @@ try {
     }
     $observedOutput = [System.Collections.Generic.HashSet[string]]::new()
     $rankFailed = $false
-    Push-Location $projectRoot
+    $configuredMpjHome = $env:MPJ_HOME
+    Push-Location -LiteralPath $projectRoot
 
     try {
+        $env:MPJ_HOME = $mpjHome.FullName
         $ErrorActionPreference = "Continue"
         & $javaCommand.Source @javaArguments 2>&1 | ForEach-Object {
             $line = $_.ToString().Trim()
@@ -266,6 +273,7 @@ try {
         }
         $runExitCode = $LASTEXITCODE
     } finally {
+        $env:MPJ_HOME = $configuredMpjHome
         Pop-Location
         $ErrorActionPreference = "Stop"
     }

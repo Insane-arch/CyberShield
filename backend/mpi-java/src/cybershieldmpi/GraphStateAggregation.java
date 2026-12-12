@@ -12,13 +12,14 @@ public final class GraphStateAggregation {
         int[] global = new int[partition.vertexCount()];
         boolean[] seen = new boolean[global.length];
         for (int rank = 0; rank < rankStates.length; rank++) {
-            int[] vertices = partition.vertices(rank).stream().mapToInt(Integer::intValue).toArray();
-            if (rankStates[rank] == null || rankStates[rank].length != vertices.length) {
+            var vertices = partition.vertices(rank);
+            int[] snapshot = rankStates[rank];
+            if (snapshot == null || snapshot.length != vertices.size()) {
                 throw new IllegalArgumentException("Rank-local snapshot has an invalid length.");
             }
-            for (int index = 0; index < vertices.length; index++) {
-                int vertex = vertices[index];
-                int value = rankStates[rank][index];
+            int index = 0;
+            for (int vertex : vertices) {
+                int value = snapshot[index++];
                 if (seen[vertex] || value != 0 && value != 1) {
                     throw new IllegalArgumentException("Snapshot has duplicate ownership or nonbinary state.");
                 }

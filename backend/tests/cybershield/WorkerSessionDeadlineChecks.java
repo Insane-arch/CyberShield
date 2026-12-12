@@ -18,6 +18,7 @@ public final class WorkerSessionDeadlineChecks {
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
         verifyTimeout(loopback, 4000, 300, "Absolute worker session deadline exceeded", "EXPIRED");
         verifyTimeout(loopback, 300, 4000, "Worker read timeout exceeded", "IDLE_TIMEOUT");
+        verifyEarlyDisconnect(loopback);
         verifyInvalidSession(loopback);
         verifyVersionRejection(loopback);
         verifySerialAdmission(loopback);
@@ -49,14 +50,34 @@ public final class WorkerSessionDeadlineChecks {
         }
     }
 
-    private static void verifyInvalidSession(InetAddress loopback) throws Exception {
-        try (var worker = start(loopback, 4000, 1000, 1); var client = new Socket()) {
+    private static void verifyEarlyDisconnect(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 4000, 0, 1); var client = new Socket()) {
             client.connect(worker.simulation(), 1000);
+            var output = new DataOutputStream(client.getOutputStream());
+            output.writeInt(1);
+            output.writeInt(1);
+            output.flush();
+            client.shutdownOutput();
+            String report = worker.await(1);
+            check(report.contains("Protocol violation TRUNCATED")
+                    && report.contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
+                    "Worker did not report an incomplete task after the client disconnected.");
+        }
+    }
+
+    private static void verifyInvalidSession(InetAddress loopback) throws Exception {
+        try (var worker = start(loopback, 4000, 1000, 2); var client = new Socket()) {
+            client.connect(worker.simulation(), 1000);
+            client.setSoTimeout(3000);
             var output = new DataOutputStream(client.getOutputStream());
             output.writeInt(0);
             output.flush();
-            check(worker.await(1).contains("CS_WORKER_SESSION_V1 1 INVALID 0"),
-                    "Worker did not classify a rejected task count as invalid");
+            check(client.getInputStream().read() == -1, "Worker kept the malformed session open.");
+            verifyHealthySession(worker);
+            String report = worker.await(1);
+            check(report.contains("CS_WORKER_SESSION_V1 1 INVALID 0")
+                    && report.contains("CS_WORKER_SESSION_V1 2 COMPLETED 3"),
+                    "Worker did not recover after a malformed session.");
         }
     }
 
@@ -118,6 +139,12 @@ public final class WorkerSessionDeadlineChecks {
                     && output.contains("CS_WORKER_ADMISSION_CLOSED_V1 accepted=2 reason=SESSION_LIMIT"),
                     "Admission events do not describe serial handling and shutdown");
             WorkerHealthIntegrationChecks.awaitHealth(worker.health(), WorkerHealth.State.UNREACHABLE);
+            try (var probe = new Socket()) {
+                probe.connect(worker.simulation(), 1000);
+                throw new AssertionError("Simulation listener survived worker shutdown.");
+            } catch (java.net.ConnectException expected) {
+                // Both listeners are closed after the worker exhausts its session budget.
+            }
         }
     }
 

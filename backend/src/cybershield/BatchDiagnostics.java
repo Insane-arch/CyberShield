@@ -1,9 +1,9 @@
 package cybershield;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.file.Files;
+
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.UUID;
@@ -36,22 +36,22 @@ public final class BatchDiagnostics {
         }
 
         public Path exportCsv(Path destination) throws IOException {
-            try (var writer = Files.newBufferedWriter(destination, StandardOpenOption.CREATE_NEW,
-                    StandardOpenOption.WRITE)) {
-                writer.write("executionId,sequence,elapsedNanos,type,worker,taskId,attempt,status,failure,"
-                        + "operationNanos,droppedBeforeSnapshot,schemaVersion");
+            return TraceCsv.publish(destination, this::writeCsv);
+        }
+
+        private void writeCsv(BufferedWriter writer) throws IOException {
+            writer.write("executionId,sequence,elapsedNanos,type,worker,taskId,attempt,status,failure,"
+                    + "operationNanos,droppedBeforeSnapshot,schemaVersion");
+            writer.newLine();
+            for (var event : events) {
+                writer.write(String.join(",", event.executionId().toString(), Long.toString(event.sequence()),
+                        Long.toString(event.elapsedNanos()), event.type().name(), Integer.toString(event.worker()),
+                        Integer.toString(event.taskId()), Integer.toString(event.attempt()),
+                        event.status() == null ? "" : event.status().name(),
+                        event.failure() == null ? "" : event.failure().name(),
+                        Long.toString(event.operationNanos()), Long.toString(dropped), "1"));
                 writer.newLine();
-                for (var event : events) {
-                    writer.write(String.join(",", event.executionId().toString(), Long.toString(event.sequence()),
-                            Long.toString(event.elapsedNanos()), event.type().name(), Integer.toString(event.worker()),
-                            Integer.toString(event.taskId()), Integer.toString(event.attempt()),
-                            event.status() == null ? "" : event.status().name(),
-                            event.failure() == null ? "" : event.failure().name(),
-                            Long.toString(event.operationNanos()), Long.toString(dropped), "1"));
-                    writer.newLine();
-                }
             }
-            return destination;
         }
     }
 

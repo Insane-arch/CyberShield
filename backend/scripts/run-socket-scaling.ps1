@@ -124,10 +124,22 @@ $summary = foreach ($baseTasks in $baseTaskCounts) {
                 }
             }
             $rows = @(Import-Csv -LiteralPath $csv)
-            $mean = ($rows | Measure-Object -Property distributed_end_to_end_ns -Average).Average
+            if ($rows.Count -ne $Trials) {
+                throw "Expected $Trials measured rows for $name. CSV: $csv"
+            }
+            $timings = foreach ($row in $rows) {
+                $duration = 0L
+                if (![long]::TryParse($row.distributed_end_to_end_ns, [ref]$duration) -or $duration -lt 0) {
+                    throw "Invalid TCP duration for $name. CSV: $csv"
+                }
+                $duration
+            }
+            $mean = ($timings | Measure-Object -Average).Average
             if ($null -eq $baselineMean) { $baselineMean = $mean }
-            $ratio = $baselineMean / $mean
-            $efficiency = if ($Scaling -eq "Strong") { $ratio * $baselineWorkers / $count } else { $ratio }
+            $ratio = if ($mean -gt 0 -and $baselineMean -gt 0) { $baselineMean / $mean }
+            $efficiency = if ($null -ne $ratio) {
+                if ($Scaling -eq "Strong") { $ratio * $baselineWorkers / $count } else { $ratio }
+            }
             [PSCustomObject]@{
                 scaling = $Scaling
                 base_tasks = $baseTasks
@@ -143,8 +155,24 @@ $summary = foreach ($baseTasks in $baseTaskCounts) {
             $processes = @($workers | ForEach-Object Process)
             if ($null -ne $benchmark) { $processes += $benchmark.Process }
             foreach ($process in $processes) {
-                if (!$process.HasExited) { $process.Kill() }
-                $process.Dispose()
+                if (!$process.HasExited) {
+                    try {
+                        $process.Kill()
+                    } catch [InvalidOperationException] {
+                        if (!$process.HasExited) { throw }
+                    }
+                }
+            }
+            $cleanup = [Diagnostics.Stopwatch]::StartNew()
+            foreach ($process in $processes) {
+                try {
+                    $remaining = [Math]::Max(0, 5000 - $cleanup.ElapsedMilliseconds)
+                    if (!$process.WaitForExit([int]$remaining)) {
+                        Write-Warning "Benchmark process $($process.Id) did not exit after termination."
+                    }
+                } finally {
+                    $process.Dispose()
+                }
             }
         }
     }

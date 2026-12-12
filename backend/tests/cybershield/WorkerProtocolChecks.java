@@ -89,6 +89,20 @@ public final class WorkerProtocolChecks {
         check(WorkerProtocol.accept(integers(1), new DataOutputStream(reply)).protocol() == WorkerProtocol.LEGACY
                 && reply.size() == 0, "Legacy request must receive no negotiation reply");
 
+        var partialReply = new ByteArrayOutputStream();
+        try {
+            WorkerProtocol.accept(integers(WorkerProtocol.MAGIC, 1, 1), new DataOutputStream(partialReply));
+            throw new AssertionError("Accepted an incomplete negotiation offer.");
+        } catch (EOFException expected) {
+            check(partialReply.size() == 0, "Worker answered an incomplete negotiation offer.");
+        }
+        try {
+            protocol.negotiate(integers(WorkerProtocol.MAGIC, 0, 1), new DataOutputStream(hello), 2);
+            throw new AssertionError("Accepted an incomplete negotiation acknowledgement.");
+        } catch (EOFException expected) {
+            // An incomplete acknowledgement is a transport failure.
+        }
+
         checkRejection(2, 1, 1, WorkerProtocol.Problem.UNSUPPORTED_VERSION);
         checkRejection(1, 2, 1, WorkerProtocol.Problem.UNSUPPORTED_CAPABILITIES);
         checkRejection(1, 1, 101, WorkerProtocol.Problem.BATCH_LIMIT);
@@ -98,7 +112,16 @@ public final class WorkerProtocolChecks {
         protocol.writeTask(new DataOutputStream(frame), task);
         var input = new DataInputStream(new ByteArrayInputStream(frame.toByteArray()));
         check(protocol.readTask(input, 1).equals(task) && input.read() == -1, "Framed task did not round trip");
+        frame.reset();
+        protocol.writeResult(new DataOutputStream(frame), new WorkerResponse(2, 1));
+        try {
+            protocol.readResult(new DataInputStream(new ByteArrayInputStream(frame.toByteArray())), 1, 10);
+            throw new AssertionError("Accepted a framed result for the wrong task.");
+        } catch (IOException expected) {
+            check(expected.getMessage().startsWith("Unexpected task ID"), "Expected response ID diagnostic");
+        }
         checkFrameRejection(integers(2, 16), 1, WorkerProtocol.Problem.UNEXPECTED_TYPE);
+        checkFrameRejection(integers(1, -1), 1, WorkerProtocol.Problem.INVALID_LENGTH);
         checkFrameRejection(integers(1, 17), 1, WorkerProtocol.Problem.INVALID_LENGTH);
         checkFrameRejection(integers(1, 16, 1, 10, 3, 0), 2, WorkerProtocol.Problem.INVALID_TASK);
         try {
@@ -107,6 +130,21 @@ public final class WorkerProtocolChecks {
         } catch (EOFException expected) {
             // The worker reports truncated sessions and closes the connection.
         }
+    }
+
+    private static void testAdjacentTaskFrames() throws IOException {
+        var first = new WorkerTaskMessage(1, new DistributedBatch.Task(10, 3, 0));
+        var second = new WorkerTaskMessage(2, new DistributedBatch.Task(12, 5, 1));
+        var protocol = WorkerProtocol.FRAMED_V1;
+        var bytes = new ByteArrayOutputStream();
+        var output = new DataOutputStream(bytes);
+        protocol.writeTask(output, first);
+        protocol.writeTask(output, second);
+
+        var input = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        check(protocol.readTask(input, 1).equals(first), "First frame changed or lost its boundary.");
+        check(protocol.readTask(input, 2).equals(second), "Second frame changed or lost its boundary.");
+        check(input.read() == -1, "Framed tasks left unread bytes.");
     }
 
     private static void checkRejection(int version, int capabilities, int tasks, WorkerProtocol.Problem expected)
@@ -142,6 +180,7 @@ public final class WorkerProtocolChecks {
         testInvalidMessages();
         System.out.println("PASS: Malformed and incomplete messages are rejected");
         testFramedProtocol();
+        testAdjacentTaskFrames();
         testDurableProtocol();
         System.out.println("PASS: Version negotiation, legacy compatibility and bounded framed messages");
     }
@@ -161,8 +200,25 @@ public final class WorkerProtocolChecks {
         var frame = new ByteArrayOutputStream();
         WorkerProtocol.writeDurableTask(new DataOutputStream(frame), durable);
         byte[] bytes = frame.toByteArray();
+        var reassigned = new WorkerTaskMessage(2, message.task());
+        var equivalentIdentity = DurableTaskIdentity.forTask(identity.executionId(), identity.slot(), message.task());
+        frame.reset();
+        WorkerProtocol.writeDurableTask(new DataOutputStream(frame),
+                new WorkerProtocol.DurableTask(reassigned, equivalentIdentity));
+        byte[] replay = frame.toByteArray();
+        check(replay.length == bytes.length && Arrays.equals(bytes, 12, bytes.length, replay, 12, replay.length),
+                "Rescheduling changed the serialized durable workload or identity.");
+        check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(replay)), 2)
+                .identity().equals(identity), "Replay did not restore the original durable task identity.");
         check(WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1).equals(durable),
                 "Durable task frame did not preserve identity.");
+        try {
+            var truncated = new ByteArrayInputStream(bytes, 0, bytes.length - 1);
+            WorkerProtocol.readDurableTask(new DataInputStream(truncated), 1);
+            throw new AssertionError("Accepted a truncated durable fingerprint.");
+        } catch (EOFException expected) {
+            // A partial identity must be reported as a transport failure.
+        }
         bytes[bytes.length - 1] ^= 1;
         try {
             WorkerProtocol.readDurableTask(new DataInputStream(new ByteArrayInputStream(bytes)), 1);

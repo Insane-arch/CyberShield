@@ -1,24 +1,74 @@
 # Distributed build and verification
 
-Run these commands from Sultan's checkout in Windows PowerShell 5.1 with a JDK
-on `PATH`. The full build needs MPJ Express 0.44 and `MPJ_HOME` pointing to an
-installation with `lib/mpj.jar` and `lib/starter.jar`.
+From the integrated repository root, open Windows PowerShell with java and javac
+from the same JDK on PATH. Use JDK 25 to match the published release toolchain.
+For MPI, extract MPJ Express 0.44 separately and set MPJ_HOME to the directory
+containing lib/mpj.jar and lib/starter.jar.
 
-```powershell
-& ./scripts/build-mpj.ps1
-& ./scripts/test-distributed.ps1
-```
+    java -version
+    javac -version
+    $env:MPJ_HOME = "D:\Tools\mpj-v0_44" # Substitute your extracted installation path.
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\build-mpj.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-distributed.ps1
 
-The build writes core classes to `out` and MPI classes to `out/mpi`.
+The integrated build writes core classes to backend/out and MPI classes to
+backend/out/mpi. In a fresh checkout, the script creates both output directories.
+Keep desktop classes in the separate output produced by scripts/build-desktop.ps1.
+The examples below that start with ./scripts assume the working directory is backend.
+
 The combined test runs in an isolated temporary workspace with a fresh build.
 It retains logs after a failure. Pass `-KeepArtifacts` to retain successful logs
 and classes. Pass `-CoreOnly` to either command for TCP-only work without MPJ.
-The build validates that `javac` is Java 17 or newer before compiling. Override
-the minimum only when validating a compatible toolchain explicitly:
+The backend build requires JDK 22 or newer by default. Both backend source
+sets compiled with javac targeting Java 22. Runtime verification used JDK 25.
+Use -MinimumJavaMajor 25 to enforce the verified release toolchain.
 
 ```powershell
-& ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 21
+& ./scripts/build-mpj.ps1 -CoreOnly -MinimumJavaMajor 25
 ```
+
+## December 12, 2026 release hardening verification
+
+The executable tree at revision 9609e50 passed on Windows with Microsoft
+OpenJDK 25.0.4.1 and MPJ Express 0.44.
+
+| Check from the repository root | Exit code | Observed result |
+| --- | --- | --- |
+| backend/scripts/build-mpj.ps1 | 0 | 57 core and 31 MPJ sources compiled |
+| backend/scripts/test-distributed.ps1 | 0 | All suites passed, including 85 PowerShell TCP assertions, 59 bounded local MPJ cases and sparse graph exchange |
+| scripts/build-desktop.ps1 | 0 | 181 sources compiled into a separate desktop class directory |
+| scripts/test-collaborator-compatibility.ps1 -BackendClasses .\backend\out | 0 | Desktop integration checks passed with loopback TCP |
+| scripts/test-collaborator-compatibility.ps1 -BackendClasses .\backend\out -Mpi | 0 | Desktop integration checks passed with loopback TCP and local MPJ |
+
+This verification used one laptop. The [December 10 physical MPI record](../../docs/testing/final-physical-mpi.md)
+contains separately collected baseline cluster evidence.
+
+## Backend follow-up verification
+
+The executable tree at revision 97d67d1 passed a clean backend build
+of 58 core Java and 31 MPJ sources. The full distributed suite, desktop
+build, and TCP and MPI compatibility checks each exited with status zero.
+This run used Windows, OpenJDK 25.0.4.1, MPJ Express 0.44, and one laptop.
+
+The managed three-worker launch, monitor and coordinator also passed on
+IPv4 loopback. The coordinator validator accepted both expanded IPv6
+loopback output and an IPv4-mapped input that resolved to IPv4 loopback.
+Standalone TCP and MPJ sweep checks wrote verified trial CSVs in isolated
+output directories. Physical checks remain pending for this branch.
+
+## Targeted checks
+
+From the integrated repository root, use these commands during backend work.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-build-portability.ps1 -CoreOnly
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\scripts\test-worker-timeout.ps1
+
+The portability check builds fresh classes from paths with spaces. The worker
+timeout suite uses the existing backend/out classes, so rebuild after changing
+Java sources. For the complete suite, run backend/scripts/test-distributed.ps1
+with MPJ_HOME set. Append -KeepArtifacts to review successful logs. A failed
+suite prints its full log path and retains the surrounding verification workspace.
+TCP process fixtures also print the path of their preserved failure logs.
 
 ## Alternate build output
 

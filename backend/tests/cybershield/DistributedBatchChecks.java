@@ -173,20 +173,49 @@ public final class DistributedBatchChecks {
     private static void testStaticAllocation(List<DistributedBatch.Task> tasks,
             DistributedBatch.Scheduling policy, int... expectedWorker) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
-        try (Worker first = new Worker(2, ready, false, false);
-                Worker second = new Worker(2, ready, false, false)) {
+        int firstCount = (int) IntStream.of(expectedWorker).filter(index -> index == 0).count();
+        int secondCount = tasks.size() - firstCount;
+        try (Worker first = new Worker(firstCount, ready, false, false);
+                Worker second = new Worker(secondCount, ready, false, false)) {
             var endpoints = List.of(first.endpoint(), second.endpoint());
             var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
             var report = DistributedBatch.run(request, policy, result -> {});
+            checkTaskIds(report, tasks.size());
             check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
                     .equals(IntStream.of(expectedWorker).mapToObj(endpoints::get).toList()),
                     "Unexpected endpoint assignment under " + policy);
             check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
                     .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
                     "Unexpected simulation totals under " + policy);
-            check(report.completedTaskSpread() == 0, "Expected equal static worker task counts");
+            check(report.completedTaskSpread() == Math.abs(firstCount - secondCount),
+                    "Unexpected static worker task spread under " + policy);
+            if (secondCount == 0) {
+                var idle = report.workers().get(1);
+                check(idle.attempts() == 0 && idle.lastStatus() == null, "Idle endpoint received a request under " + policy);
+            }
             first.verify();
             second.verify();
+        }
+    }
+
+    private static void testRefusedWorker(List<DistributedBatch.Task> tasks, boolean unavailableFirst)
+            throws Exception {
+        try (Socket reserved = new Socket(); Worker healthy = new Worker(2, new CountDownLatch(0), false, false)) {
+            reserved.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            var refused = (InetSocketAddress) reserved.getLocalSocketAddress();
+            var endpoints = unavailableFirst ? List.of(refused, healthy.endpoint()) : List.of(healthy.endpoint(), refused);
+            var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
+            var report = DistributedBatch.run(request, DistributedBatch.Scheduling.ROUND_ROBIN, ignored -> {});
+            var recovered = report.results().get(unavailableFirst ? 0 : 1);
+            check(recovered.status() == DistributedBatch.Status.COMPLETED && recovered.endpoint().equals(healthy.endpoint()),
+                    "Task assigned to the unavailable endpoint was not recovered.");
+            check(report.results().stream().map(DistributedBatch.Result::compromisedCount).toList()
+                    .equals(tasks.stream().map(DistributedBatch.Task::sequentialTotal).toList()),
+                    "Refused connection changed completed results.");
+            check(report.attempts().stream().anyMatch(attempt -> attempt.outcome().endpoint().equals(refused)
+                    && attempt.outcome().failureKind() == DistributedBatch.FailureKind.CONNECTION_REFUSED),
+                    "Attempt history did not retain the refused connection.");
+            healthy.verify();
         }
     }
 
@@ -216,6 +245,11 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void checkTaskIds(DistributedBatch.Report report, int taskCount) {
+        check(report.results().stream().map(DistributedBatch.Result::taskId).toList()
+                .equals(IntStream.rangeClosed(1, taskCount).boxed().toList()), "Allocation changed input task IDs.");
+    }
+
     private static void testWeightedAllocation(List<DistributedBatch.Task> tasks) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker fast = new Worker(3, ready, false, false);
@@ -223,6 +257,7 @@ public final class DistributedBatchChecks {
             var workers = List.of(new DistributedBatch.WorkerCapacity(fast.endpoint(), 2),
                     new DistributedBatch.WorkerCapacity(slow.endpoint(), 1));
             var report = DistributedBatch.runWeighted(tasks, workers, OPTIONS, result -> {});
+            checkTaskIds(report, tasks.size());
             check(report.results().stream().map(DistributedBatch.Result::endpoint).toList()
                     .equals(List.of(fast.endpoint(), fast.endpoint(), fast.endpoint(), slow.endpoint())),
                     "Weighted allocation did not assign the remainder to the strongest worker");
@@ -330,11 +365,17 @@ public final class DistributedBatchChecks {
         System.out.println("PASS: Dynamic allocation, progress and input-ordered results");
         testStaticAllocation(tasks, DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1, 1);
         testStaticAllocation(tasks, DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0, 1);
+        testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1);
+        testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0);
+        testStaticAllocation(tasks.subList(0, 1), DistributedBatch.Scheduling.CONTIGUOUS, 0);
+        testStaticAllocation(tasks.subList(0, 1), DistributedBatch.Scheduling.ROUND_ROBIN, 0);
         System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
         testWeightedAllocation(tasks);
         System.out.println("PASS: Weighted capacity allocation preserves totals");
         testStaticRecovery(tasks);
         System.out.println("PASS: Static scheduling recovers unstarted tasks without charging a retry");
+        testRefusedWorker(tasks.subList(0, 2), true);
+        testRefusedWorker(tasks.subList(0, 2), false);
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);

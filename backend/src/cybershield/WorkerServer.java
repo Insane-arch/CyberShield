@@ -118,6 +118,15 @@ public class WorkerServer {
         return result;
     }
 
+    private static int readIntegerProperty(String name, int defaultValue) {
+        String value = System.getProperty(name, Integer.toString(defaultValue));
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException failure) {
+            throw new IllegalArgumentException("Java property " + name + " must be a whole number.", failure);
+        }
+    }
+
     private static int processSession(
             Socket connection,
             int readTimeoutMs, WorkerSessionDeadline deadline, DurableTaskResults durableResults) throws IOException {
@@ -246,7 +255,7 @@ public class WorkerServer {
             }
         }
 
-        private static Configuration fromArguments(String[] args) {
+        static Configuration fromArguments(String[] args) {
             if (args.length > 5) {
                 throw new IllegalArgumentException("Too many arguments.");
             }
@@ -263,16 +272,14 @@ public class WorkerServer {
             int maxSessions = args.length >= 4
                     ? parsePositiveInteger(args[3], "Maximum sessions") : DEFAULT_MAX_SESSIONS;
             int healthPort = args.length == 5 ? parsePositiveInteger(args[4], "Health port") : 0;
-            int sessionTimeoutMs = Integer.parseInt(System.getProperty("cybershield.sessionTimeoutMs", "0"));
-            int backlog = Integer.parseInt(System.getProperty("cybershield.connectionBacklog",
-                    Integer.toString(DEFAULT_CONNECTION_BACKLOG)));
+            int sessionTimeoutMs = readIntegerProperty("cybershield.sessionTimeoutMs", 0);
+            int backlog = readIntegerProperty("cybershield.connectionBacklog", DEFAULT_CONNECTION_BACKLOG);
             return new Configuration(new InetSocketAddress(bindAddress, port), readTimeoutMs, maxSessions, healthPort,
                     sessionTimeoutMs, backlog);
         }
     }
 
-    private static Set<InetAddress> allowedPeers() {
-        String property = System.getProperty("cybershield.allowedPeers");
+    static Set<InetAddress> allowedPeers(String property) {
         if (property == null) {
             return Set.of();
         }
@@ -295,10 +302,10 @@ public class WorkerServer {
         DurableTaskResults durableResults;
         try {
             config = Configuration.fromArguments(args);
-            peers = allowedPeers();
+            peers = allowedPeers(System.getProperty("cybershield.allowedPeers"));
             String resultPath = System.getProperty("cybershield.durableResultsDirectory");
             durableResults = resultPath == null ? null : new DurableTaskResults(java.nio.file.Path.of(resultPath),
-                    Integer.parseInt(System.getProperty("cybershield.durableResultsLimit", "10000")));
+                    readIntegerProperty("cybershield.durableResultsLimit", 10_000));
         } catch (IllegalArgumentException | IOException failure) {
             configurationError(failure.getMessage());
             return;

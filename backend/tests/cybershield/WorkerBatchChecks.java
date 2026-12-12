@@ -272,6 +272,18 @@ public final class WorkerBatchChecks {
                     } catch (java.nio.file.FileAlreadyExistsException expected) {
                         check(Files.readAllLines(csv).size() == 3, "Overwriting altered original CSV");
                     }
+                    var invalid = new BatchDiagnostics.Event(snapshot.executionId(), 1, 0, null, 0, 0, 0,
+                            null, null, 0);
+                    var failed = new BatchDiagnostics.Snapshot(snapshot.executionId(), 0, List.of(invalid));
+                    var partial = directory.resolve("partial.csv");
+                    try {
+                        failed.exportCsv(partial);
+                        throw new AssertionError("An invalid trace unexpectedly exported.");
+                    } catch (NullPointerException expected) {
+                        check(Files.notExists(partial), "Failed trace left a published CSV.");
+                    } finally {
+                        Files.deleteIfExists(partial);
+                    }
                 } finally {
                     Files.deleteIfExists(csv);
                     Files.delete(directory);

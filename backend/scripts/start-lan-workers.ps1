@@ -3,21 +3,27 @@ param(
     [string]$BindAddress,
 
     [ValidateRange(1, 10000)]
-    [int]$Sessions = 6
+    [int]$Sessions = 6,
+
+    [string]$ClassDirectory = "out"
 )
 
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$classes = Join-Path $root "out"
-$java = (Get-Command java.exe -ErrorAction Stop).Source
+$classes = if ([IO.Path]::IsPathRooted($ClassDirectory)) {
+    [IO.Path]::GetFullPath($ClassDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $root $ClassDirectory))
+}
+$java = (Get-Command java.exe -CommandType Application -ErrorAction Stop).Source
 
 $ports = @(5001, 5002, 5003)
 
 $workerClass = Join-Path $classes "cybershield\WorkerServer.class"
 
-if (-not (Test-Path -LiteralPath $workerClass)) {
-    throw "Compile the distributed backend first."
+if (-not (Test-Path -LiteralPath $workerClass -PathType Leaf)) {
+    throw "WorkerServer.class is missing in $classes. Compile the distributed backend first."
 }
 
 $addresses = @(
@@ -67,36 +73,48 @@ try {
             -FilePath $java `
             -ArgumentList $arguments `
             -WorkingDirectory $root `
+            -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $logDirectory "worker-$port.log") `
             -RedirectStandardError (Join-Path $logDirectory "worker-$port.err.log") `
             -PassThru
 
         $workers += $process
+        $null = $process.Handle
 
         Write-Host "Worker $port started. PID: $($process.Id)"
     }
 
-    Start-Sleep -Seconds 2
+    $startup = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object LocalAddress -eq $BindAddress)
+        $active = @()
+        $missing = @()
 
-    foreach ($worker in $workers) {
-        $worker.Refresh()
+        for ($index = 0; $index -lt $workers.Count; $index++) {
+            $worker = $workers[$index]
+            $port = $ports[$index]
+            $worker.Refresh()
 
-        if ($worker.HasExited) {
-            throw "Worker process exited during startup."
+            if ($worker.HasExited) {
+                throw "Worker on port $port exited with code $($worker.ExitCode) during startup."
+            }
+
+            $listener = $listeners | Where-Object { $_.LocalPort -eq $port -and $_.OwningProcess -eq $worker.Id }
+            if ($listener) {
+                $active += $listener
+            } else {
+                $missing += $port
+            }
         }
-    }
 
-    $active = @(
-        Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.LocalAddress -eq $BindAddress -and
-            $_.LocalPort -in $ports -and
-            $_.OwningProcess -in $workers.Id
+        if ($missing.Count -gt 0 -and $startup.ElapsedMilliseconds -lt 5000) {
+            Start-Sleep -Milliseconds 100
         }
-    )
+    } while ($missing.Count -gt 0 -and $startup.ElapsedMilliseconds -lt 5000)
 
-    if ($active.Count -ne 3) {
-        throw "Not all workers are listening."
+    if ($missing.Count -gt 0) {
+        throw "Workers never listened on expected ports: $($missing -join ', ')."
     }
 
     $active |
@@ -110,9 +128,9 @@ try {
 catch {
     foreach ($worker in $workers) {
         if (-not $worker.HasExited) {
-            Stop-Process -Id $worker.Id -ErrorAction SilentlyContinue
+            Stop-Process -InputObject $worker -ErrorAction SilentlyContinue
         }
     }
 
-    throw
+    throw [InvalidOperationException]::new("$($_.Exception.Message) Logs: $logDirectory", $_.Exception)
 }

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -21,10 +22,11 @@ final class ExperimentProvenance {
         String status = git(root, "status", "--porcelain=v1", "--untracked-files=normal");
         rows.add("checkoutState\t" + (status == null ? "unknown" : status.isEmpty() ? "clean" : "dirty"));
         try (var paths = Files.walk(classes)) {
-            var files = paths.filter(path -> path.toString().endsWith(".class") && Files.isRegularFile(path)).sorted().toList();
+            var files = paths.filter(path -> path.toString().endsWith(".class") && Files.isRegularFile(path))
+                    .sorted(Comparator.comparing(path -> artifactName(classes, path))).toList();
             var bundle = ExperimentEvidence.sha256();
             for (Path file : files) {
-                String relative = classes.relativize(file).toString().replace('\\', '/');
+                String relative = artifactName(classes, file);
                 bundle.update(relative.getBytes(StandardCharsets.UTF_8));
                 bundle.update((byte) 0);
                 bundle.update(digest(file));
@@ -41,6 +43,10 @@ final class ExperimentProvenance {
             rows.add("mpjImplementationVersion\t" + version(library));
         }
         return List.copyOf(rows);
+    }
+
+    private static String artifactName(Path root, Path file) {
+        return root.relativize(file).toString().replace('\\', '/');
     }
 
     static String revision(Path root) throws InterruptedException {

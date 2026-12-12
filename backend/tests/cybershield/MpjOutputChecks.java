@@ -26,11 +26,55 @@ public final class MpjOutputChecks {
         check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {}).lines()
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
+        verifyNewlineFormats();
+        verifyMultibyteBoundary();
+        verifyEmptySubprocess();
         verifySubprocess();
         verifyObserverFailure();
         verifySlowObserver();
         verifyLaunchDiagnostics();
+        verifyRankFailureDiagnostics();
+        verifyRankBounds();
+        verifyTimeoutBounds();
         System.out.println("PASS: MPJ output retention line, byte and single-line limits.");
+    }
+
+    private static void verifyRankBounds() {
+        var timeout = Duration.ofSeconds(1);
+        MpjProcess.validateLimits(1, timeout);
+        MpjProcess.validateLimits(12, timeout);
+        for (int ranks : new int[] {0, 13}) {
+            try {
+                MpjProcess.validateLimits(ranks, timeout);
+                throw new AssertionError("Accepted out-of-range MPI ranks: " + ranks);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("between 1 and 12"), "Wrong MPI rank diagnostic.");
+            }
+        }
+    }
+
+    private static void verifyTimeoutBounds() {
+        for (Duration timeout : List.of(Duration.ZERO, Duration.ofNanos(-1))) {
+            try {
+                MpjProcess.validateLimits(1, timeout);
+                throw new AssertionError("Accepted a nonpositive MPI timeout: " + timeout);
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("positive MPJ timeout"), "Wrong MPI timeout diagnostic.");
+            }
+        }
+    }
+
+    private static void verifyRankFailureDiagnostics() throws Exception {
+        String diagnostic = "Exception in thread \"rank-1\" java.lang.IllegalStateException: fixture rank failed";
+        var launch = MpjProcess.execute(fixtureProcess("rank-failure"), Duration.ofSeconds(5), "rank-fixture",
+                new MpjOutputLimits(0, 0, 256), ignored -> {});
+        check(launch.output().equals(List.of(diagnostic)) && MpjProcess.rankFailed(launch.output()),
+                "An MPJ rank error was lost when launcher exit status was zero.");
+        String event = new MpjRankEvent(1, MpjRankEvent.Phase.FAILED, 4).protocolLine();
+        launch = MpjProcess.execute(fixtureProcess("rank-event-failure"), Duration.ofSeconds(5), "rank-event-fixture",
+                new MpjOutputLimits(0, 0, 256), ignored -> {});
+        check(launch.output().equals(List.of(event)) && MpjProcess.rankFailed(launch.output()),
+                "An explicit rank failure event must fail a launch even without a Java exception.");
     }
 
     private static void verifyLaunchDiagnostics() throws Exception {
@@ -81,6 +125,38 @@ public final class MpjOutputChecks {
         }
     }
 
+    private static void verifyNewlineFormats() throws Exception {
+        var observed = new ArrayList<String>();
+        var input = new ByteArrayInputStream("first\rsecond\r\n\nthird\rfourth".getBytes(StandardCharsets.UTF_8));
+        var capture = MpjOutput.collect(input, new MpjOutputLimits(2, 64, 256), observed::add);
+        check(observed.equals(List.of("first", "second", "", "third", "fourth")),
+                "Mixed line endings merged lines or invented an empty line.");
+        check(capture.lines().equals(List.of("third", "fourth"))
+                && capture.stats().equals(new MpjOutputStats(3, 11, 0)),
+                "Line endings were charged to the retention budget.");
+    }
+
+    private static void verifyMultibyteBoundary() throws Exception {
+        String prefix = "x".repeat(254) + "\u00e9";
+        var input = new ByteArrayInputStream((prefix + "\u03a9\n").getBytes(StandardCharsets.UTF_8));
+        var capture = MpjOutput.collect(input, new MpjOutputLimits(1, 256, 256), ignored -> {});
+        check(capture.lines().equals(List.of(prefix)) && capture.stats().equals(new MpjOutputStats(0, 2, 1)),
+                "The byte budget altered a complete UTF-8 character at the line boundary.");
+
+        String truncated = "x".repeat(255);
+        input = new ByteArrayInputStream((truncated + "\u00e9\n").getBytes(StandardCharsets.UTF_8));
+        capture = MpjOutput.collect(input, new MpjOutputLimits(1, 256, 256), ignored -> {});
+        check(capture.lines().equals(List.of(truncated)) && capture.stats().equals(new MpjOutputStats(0, 2, 1)),
+                "A partial UTF-8 character changed the diagnostic text or byte totals.");
+    }
+
+    private static void verifyEmptySubprocess() throws Exception {
+        var run = MpjProcess.execute(fixtureProcess("empty"), Duration.ofSeconds(5), "empty-output",
+                MpjOutputLimits.DEFAULT, line -> { throw new AssertionError("Unexpected output: " + line); });
+        check(run.output().isEmpty() && run.outputStats().equals(MpjOutputStats.NONE),
+                "Empty output changed retention statistics.");
+    }
+
     private static void verifySubprocess() throws Exception {
         var run = MpjProcess.execute(fixtureProcess(), Duration.ofSeconds(10), "output-fixture",
                 new MpjOutputLimits(3, 64, 256), line -> {});
@@ -110,6 +186,17 @@ public final class MpjOutputChecks {
 
     public static final class OutputFixture {
         public static void main(String[] args) {
+            if (args.length == 1 && "empty".equals(args[0])) {
+                return;
+            }
+            if (args.length == 1 && "rank-event-failure".equals(args[0])) {
+                System.out.println(new MpjRankEvent(1, MpjRankEvent.Phase.FAILED, 4).protocolLine());
+                return;
+            }
+            if (args.length == 1 && "rank-failure".equals(args[0])) {
+                System.err.println("Exception in thread \"rank-1\" java.lang.IllegalStateException: fixture rank failed");
+                return;
+            }
             if (args.length == 1 && "exit-failure".equals(args[0])) {
                 System.out.println("Fixture exited with an error");
                 System.exit(7);

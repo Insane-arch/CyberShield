@@ -14,12 +14,18 @@ $verified = $false
 function Invoke-Verification([string]$Name, [scriptblock]$Command) {
     $log = Join-Path $workspace "$Name.log"
     $ErrorActionPreference = "Continue"
-    & $Command *> $log
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = "Stop"
-    if ($code -ne 0) {
+    try {
+        & $Command *> $log
+        $succeeded = $?
+        $code = $LASTEXITCODE
+    } catch {
+        $_ | Out-File -LiteralPath $log -Append
         Get-Content -LiteralPath $log -Tail 40 | Out-Host
-        throw "$Name returned exit code $code."
+        throw [InvalidOperationException]::new("$Name failed. Full log: $log", $_.Exception)
+    }
+    if (!$succeeded -or $code -ne 0) {
+        Get-Content -LiteralPath $log -Tail 40 | Out-Host
+        throw "$Name returned exit code $code. Full log: $log"
     }
     Write-Host "PASS: $Name"
 }
@@ -38,12 +44,17 @@ try {
         Select-Object -ExpandProperty FullName)
 
     Invoke-Verification "fresh-build" { & (Join-Path $scripts "build-mpj.ps1") -CoreOnly:$CoreOnly }
+    $buildCheckArguments = @()
+    if ($CoreOnly) {
+        $buildCheckArguments += "-CoreOnly"
+    }
+    Invoke-Verification "build-portability" { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts "test-build-portability.ps1") @buildCheckArguments }
     Invoke-Verification "core-test-compilation" { & $javac -encoding UTF-8 -cp $core -d $testClasses @testSources }
     $coreClasspath = $testClasses + [IO.Path]::PathSeparator + $core
     $suites = @("SimulationChecks", "CoordinatorRetryChecks", "DistributedBatchChecks", "WorkerProtocolChecks",
         "WorkerBatchChecks", "WorkerConfigurationChecks", "WorkerMonitorChecks", "WorkerHealthIntegrationChecks",
         "SocketBatchBenchmarkChecks", "GraphCheckpointChecks", "CheckpointRecoveryProcessChecks",
-        "WorkerSessionDeadlineChecks", "MpjOutputChecks", "MpjProcessTreeChecks")
+        "WorkerSessionDeadlineChecks", "MpjOutputChecks", "MpjProcessTreeChecks", "ExperimentProvenanceChecks")
     $suites += @("DurableTaskIdentityChecks", "DurableTaskResultsChecks", "DurableWorkerChecks")
     foreach ($suite in $suites) {
         Invoke-Verification $suite { & $java -cp $coreClasspath "cybershield.$suite" }
@@ -67,14 +78,14 @@ try {
         Invoke-Verification "ExperimentArchiveChecks" {
             & $java -cp $coreClasspath cybershield.ExperimentArchiveChecks $core
         }
-        Invoke-Verification "DistributedBackendMatrixChecks" {
-            & $java -cp $coreClasspath cybershield.DistributedBackendMatrixChecks $core
-        }
         $mpjClasspath = @($testClasses, $core, (Join-Path $core "mpi"), (Join-Path $env:MPJ_HOME "lib\mpj.jar")) -join
             [IO.Path]::PathSeparator
         $mpjTests = @(Get-ChildItem -LiteralPath (Join-Path $workspace "tests\cybershieldmpi") -Filter "*.java" -File |
             Select-Object -ExpandProperty FullName)
         Invoke-Verification "mpj-test-compilation" { & $javac -encoding UTF-8 -cp $mpjClasspath -d $testClasses @mpjTests }
+        Invoke-Verification "DistributedBackendMatrixChecks" {
+            & $java -cp $coreClasspath cybershield.DistributedBackendMatrixChecks $testClasses $core
+        }
         Invoke-Verification "BatchResultChecks" { & $java -cp $mpjClasspath cybershieldmpi.BatchResultChecks }
         Invoke-Verification "ChainPartitionChecks" { & $java -cp $mpjClasspath cybershieldmpi.ChainPartitionChecks }
         Invoke-Verification "SequentialStepReferenceChecks" {

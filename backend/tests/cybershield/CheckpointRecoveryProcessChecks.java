@@ -19,6 +19,7 @@ public final class CheckpointRecoveryProcessChecks {
     public static void main(String[] args) throws Exception {
         Path directory = Files.createTempDirectory("cybershield-cross-jvm-checkpoint-");
         try {
+            verifyMissingCheckpoint(directory);
             try (Worker first = startWorker()) {
                 check(runClient("start", directory, first.port()).contains("PASS durable result before interruption"),
                         "First client did not interrupt after its durable result");
@@ -43,6 +44,24 @@ public final class CheckpointRecoveryProcessChecks {
             Files.delete(directory);
         }
         System.out.println("PASS: Separate client JVMs persisted, resumed and reread one TCP checkpoint.");
+    }
+
+    private static void verifyMissingCheckpoint(Path directory) throws Exception {
+        try (var unused = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            var endpoint = (InetSocketAddress) unused.getLocalSocketAddress();
+            var request = new DistributedBatch.Request(DistributedBatch.chainWorkload(8, 7, 1),
+                    List.of(endpoint), new DistributedBatch.Options(100, 100, 0));
+            var resume = new CheckpointedBatch.Configuration(directory, 1, true);
+            try {
+                CheckpointedBatch.run(request, resume, progress -> {
+                    throw new AssertionError("Missing checkpoint reached the workload.");
+                });
+                throw new AssertionError("Resumed without a checkpoint file.");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("Resume requires an existing checkpoint file.")
+                        && Files.notExists(resume.checkpointFile()), "Wrong missing-checkpoint diagnostic.");
+            }
+        }
     }
 
     private static void verifyAbruptClientExit(Path parent) throws Exception {

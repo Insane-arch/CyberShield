@@ -105,6 +105,13 @@ count as the baseline. Strong scaling efficiency divides relative speedup by
 relative worker count. Weak scaling efficiency compares elapsed time at the
 same number of tasks per worker.
 
+Both sweep scripts accept -ClassDirectory when the build uses an alternate
+class output. Pass -OutputDirectory to save a sweep to a fresh evidence
+directory. The TCP summary leaves the speedup and efficiency fields blank
+when the baseline or the measured case has a zero mean. The MPI summary
+checks trial identities, positive timings, and matching workload fields
+before comparing rank counts. Each measured case retains its trial CSV.
+
 Four socket workers also verified 24 tasks with 300 computers and 299 steps
 each. Across two measured trials on the same laptop, the sequential mean was
 132.604 ms and the TCP mean was 69.064 ms. This workload differed from the

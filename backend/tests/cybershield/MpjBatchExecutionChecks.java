@@ -1,6 +1,7 @@
 package cybershield;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -13,8 +14,57 @@ public final class MpjBatchExecutionChecks {
         }
     }
 
+    private static void expectInvalidResult(List<String> lines, String diagnostic) {
+        try {
+            MpjBatchResult.parse(lines);
+            throw new AssertionError("Accepted invalid MPI result: " + lines);
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().contains(diagnostic), "Wrong result diagnostic: " + expected.getMessage());
+        }
+    }
+
+    private static void verifyMissingStarter(Path classes) throws IOException {
+        Path home = Files.createTempDirectory("cybershield-incomplete-mpj-");
+        Path library = home.resolve("lib");
+        Path jar = library.resolve("mpj.jar");
+        try {
+            Files.createDirectory(library);
+            Files.createFile(jar);
+            try {
+                new MpjBatchExecution.Environment(home, classes);
+                throw new AssertionError("Accepted an MPJ installation without starter.jar.");
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("lib/starter.jar"), "Missing starter jar was not identified.");
+            }
+        } finally {
+            Files.deleteIfExists(jar);
+            Files.deleteIfExists(library);
+            Files.delete(home);
+        }
+    }
+
+    private static void verifyMissingEntryPoint(Path mpjHome) throws Exception {
+        Path classes = Files.createTempDirectory("cybershield-missing-mpi-classes-");
+        try {
+            var empty = new MpjBatchExecution.Environment(mpjHome, classes);
+            var config = new MpjBatchExecution.Configuration(empty, 1, 8, 7, 1, false, Duration.ofSeconds(5));
+            try {
+                MpjBatchExecution.run(config, line -> {
+                    throw new AssertionError("Launcher output before entry-point validation.");
+                });
+                throw new AssertionError("Missing BatchSimulation class was accepted.");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("compile BatchSimulation"), "Missing MPI class was not identified.");
+            }
+        } finally {
+            Files.delete(classes);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        verifyMissingStarter(Path.of(args[0]));
         var environment = MpjBatchExecution.Environment.discover(Path.of(args[0]));
+        verifyMissingEntryPoint(environment.mpjHome());
         var configuration = new MpjBatchExecution.Configuration(environment, 5, 8, 7, 2, true, Duration.ofSeconds(30));
         List<String> streamed = new ArrayList<>();
         var run = MpjBatchExecution.run(configuration, streamed::add);
@@ -26,6 +76,19 @@ public final class MpjBatchExecutionChecks {
         check(run.result().tasks().stream().map(MpjBatchResult.Task::workerTotal).toList().equals(expected),
                 "Structured MPI totals disagree with the common sequential workload");
         check(MpjBatchResult.parse(run.result().toLines()).equals(run.result()), "Structured result round trip failed");
+        var duplicate = new ArrayList<>(run.result().toLines());
+        duplicate.set(2, duplicate.get(1));
+        expectInvalidResult(duplicate, "Invalid MPI result for task 2");
+        var malformed = new ArrayList<>(run.result().toLines());
+        String[] fields = malformed.get(1).split(",", -1);
+        fields[3] = "invalid-rank";
+        malformed.set(1, String.join(",", fields));
+        expectInvalidResult(malformed, "invalid-rank");
+        var wrongAggregate = new ArrayList<>(run.result().toLines());
+        String[] header = wrongAggregate.get(0).split(",", -1);
+        header[6] = Integer.toString(run.result().compromisedTotal() + 1);
+        wrongAggregate.set(0, String.join(",", header));
+        expectInvalidResult(wrongAggregate, "MPI batch total disagrees");
         try {
             MpjBatchResult.parse(run.result().toLines().subList(0, 2));
             throw new AssertionError("Accepted incomplete structured output");
