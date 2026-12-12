@@ -28,6 +28,15 @@ The optional health listener retains its separate configuration. The
 address allowlist provides filtering only. Use these plaintext protocols
 on the project network.
 
+## Negotiation failures
+
+A complete framed greeting with an unsupported version, capability mask or
+task count receives a rejection status before the worker closes the session.
+A connection that ends during the greeting closes before acknowledgement.
+The coordinator treats a rejected or incomplete acknowledgement as a failed
+attempt. Select legacy mode explicitly for an older worker. Framed retries
+open a fresh connection and negotiate the configured protocol again.
+
 ## Worker configuration
 
 WorkerServer accepts up to five positional arguments in this order.
