@@ -16,6 +16,18 @@ The fixed commands use Sultan's compiled `out` path. They can be invoked from
 Hamza's build without replacing Hamza's Java classes with matching names.
 Retain the existing launch, parse and cancellation code for the fixed modes.
 
+## Integrated class directories
+
+From the repository root, build the desktop with scripts/build-desktop.ps1
+and the backend with backend/scripts/build-mpj.ps1. Set the desktop
+Distributed workspace class path to the absolute backend/out directory.
+Core backend classes live directly under backend/out, with MPI entry points
+under backend/out/mpi. The merged desktop build keeps its own classpath
+and launches backend commands with the selected backend classes.
+
+Use scripts/test-collaborator-compatibility.ps1 -BackendClasses .\backend\out
+to verify TCP. Add -Mpi, with MPJ_HOME configured, to also exercise local MPI.
+
 ## Configurable TCP tasks
 
 Build a `DistributedBatch.Request` with workload tasks, distinct worker
