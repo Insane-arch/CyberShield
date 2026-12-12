@@ -22,6 +22,14 @@ public final class WorkerConfigurationChecks {
                 || configuration.maxSessions() != 1) {
             throw new AssertionError("Worker configuration did not retain validated settings");
         }
+        try {
+            new WorkerServer.Configuration(endpoint, 1, 1, endpoint.getPort());
+            throw new AssertionError("Accepted the simulation port as the health port.");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("differ from the simulation port")) {
+                throw new AssertionError("Wrong health port diagnostic", expected);
+            }
+        }
         expectInvalid(new InetSocketAddress(loopback, 0), 1, 1);
         expectInvalid(InetSocketAddress.createUnresolved("worker.invalid", 5000), 1, 1);
         expectInvalid(endpoint, 0, 1);
