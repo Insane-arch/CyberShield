@@ -374,18 +374,19 @@ public class CyberShieldGUI extends JFrame {
         JScrollPane diagramScroll =
                 new JScrollPane(diagramPanel);
 
-        diagramScroll.setBorder(
-                BorderFactory.createTitledBorder(
-                        "Network diagram"));
+        JPanel diagram = new JPanel(new BorderLayout(0, 4));
+        diagram.setBorder(BorderFactory.createTitledBorder("Network diagram"));
+        diagram.add(diagramPanel.createControls(), BorderLayout.NORTH);
+        diagram.add(diagramScroll, BorderLayout.CENTER);
 
-        diagramScroll.setMinimumSize(
+        diagram.setMinimumSize(
                 new Dimension(240, 180));
 
         JSplitPane splitPane =
                 new JSplitPane(
                         JSplitPane.HORIZONTAL_SPLIT,
                         tableScroll,
-                        diagramScroll);
+                        diagram);
 
         splitPane.setResizeWeight(0.36);
         splitPane.setDividerLocation(340);
@@ -402,9 +403,19 @@ public class CyberShieldGUI extends JFrame {
                 BorderFactory.createTitledBorder(
                         "Simulation status"));
 
+        summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD));
         footer.add(summaryLabel);
         footer.add(statusLabel);
 
+        JPanel playback = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
+        JComboBox<String> speed = new JComboBox<>(new String[]{"0.5?", "1?", "2?"});
+        speed.setSelectedIndex(1);
+        JLabel speedLabel = new JLabel("Playback speed");
+        speedLabel.setLabelFor(speed);
+        speed.addActionListener(event -> runTimer.setInitialDelay(new int[]{800, 400, 200}[speed.getSelectedIndex()]));
+        playback.add(speedLabel);
+        playback.add(speed);
+        footer.add(playback);
         root.add(footer, BorderLayout.SOUTH);
 
         // Button events.
@@ -910,7 +921,7 @@ public class CyberShieldGUI extends JFrame {
                 session.topology);
 
         summaryLabel.setText(
-                "Computers: " + network.getSize()
+                "Step " + currentStep + "    |    Computers: " + network.getSize()
                 + "    |    Compromised: " + compromised
                 + "    |    Healthy: "
                 + (network.getSize() - compromised));

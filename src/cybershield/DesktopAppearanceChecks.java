@@ -73,16 +73,25 @@ public final class DesktopAppearanceChecks {
             for(int i=0;i<names.length;i++){tabs.setSelectedIndex(i);require(tabs.getComponentAt(i)==panels[i]&&tabs.getSelectedComponent()==panels[i],"Workspace identity: "+names[i]);}
             require(results.getTabCount()==2,"Nested results preserved");
             NetworkDiagramPanel diagram=new NetworkDiagramPanel();diagram.setSize(760,560);
+            JPanel diagramTools = diagram.createControls();
+            JLabel inspection = (JLabel) ((BorderLayout) diagramTools.getLayout()).getLayoutComponent(BorderLayout.CENTER);
             Network network=new Network(7);for(int i=1;i<7;i++)network.connect(i,i+1);
             network.getComputer(1).compromise();diagram.showNetwork(network,"Chain");
             require(diagram.getAccessibleContext().getAccessibleDescription().contains("1 compromised"),"Diagram snapshot reflects initial state");
+            var nextNode = diagram.getActionMap().get("nextNode");
+            nextNode.actionPerformed(null);
+            nextNode.actionPerformed(null);
+            require(inspection.getText().contains("Computer 2") && inspection.getText().contains("Healthy"),
+                    "Keyboard inspection identifies the copied node state");
             network.getComputer(2).compromise();
             require(diagram.getAccessibleContext().getAccessibleDescription().contains("1 compromised"),"Snapshot does not read mutable network");
             diagram.showNetwork(network,"Chain");require(diagram.getAccessibleContext().getAccessibleDescription().contains("2 compromised"),"Updated state reflected");
+            require(inspection.getText().contains("Compromised"), "Selected node updates with the next snapshot");
             var image=new java.awt.image.BufferedImage(760,560,java.awt.image.BufferedImage.TYPE_INT_RGB);
             Graphics2D graphics=image.createGraphics();try{diagram.paint(graphics);}finally{graphics.dispose();}
             diagram.showNetwork(new Network(41),"Chain");require(diagram.getAccessibleContext().getAccessibleDescription().contains("Diagram limit"),"Large-network diagram limit preserved");
             diagram.clearNetwork();require(diagram.getAccessibleContext().getAccessibleDescription().contains("No network"),"Reset clears snapshot");
+            require(inspection.getText().equals("Select a computer to inspect"), "Reset clears node inspection");
             // Reapplying the visual layer must not duplicate button listeners.
             DesktopAppearance.polishTables(tabs);action.setEnabled(true);action.doClick(0);require(calls.get()==2,"Repeated styling preserves action ownership");
         });

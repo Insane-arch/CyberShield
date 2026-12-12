@@ -4,7 +4,12 @@ package cybershield;
 // Desktop visualization.
 
 import java.awt.*;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.ActionEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import javax.swing.*;
 
 /** Renders a copied simulation snapshot; animation never mutates the network. */
@@ -20,6 +25,13 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
     private String topology = "";
     private int computerCount;
     private final Timer animation;
+    private final JLabel inspection = new JLabel("Select a computer to inspect");
+    private double zoom = 1;
+    private double offsetX;
+    private double offsetY;
+    private int selected = -1;
+    private Point dragOrigin;
+    private boolean dragged;
 
     public NetworkDiagramPanel() {
         setBackground(DesktopAppearance.SURFACE);
@@ -31,6 +43,113 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
             repaint();
         });
         animation.setCoalesce(true);
+        setFocusable(true);
+        getAccessibleContext().setAccessibleDescription("No network initialized.");
+        MouseAdapter pointer = new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event) && hasGraph() && event.getY() >= 120) {
+                    requestFocusInWindow();
+                    dragOrigin = event.getPoint();
+                    dragged = false;
+                }
+            }
+
+            @Override public void mouseDragged(MouseEvent event) {
+                if (dragOrigin == null || zoom <= 1) return;
+                if (!dragged && dragOrigin.distance(event.getPoint()) < 4) return;
+                dragged = true;
+                offsetX += event.getX() - dragOrigin.x;
+                offsetY += event.getY() - dragOrigin.y;
+                dragOrigin = event.getPoint();
+                clampPan();
+                repaint();
+            }
+
+            @Override public void mouseReleased(MouseEvent event) {
+                if (dragOrigin != null && !dragged) inspect(nodeAt(event.getPoint()));
+                dragOrigin = null;
+            }
+        };
+        addMouseListener(pointer);
+        addMouseMotionListener(pointer);
+        bind(KeyEvent.VK_RIGHT, "nextNode", () -> {
+            if (hasGraph()) inspect((selected + 1) % computerCount);
+        });
+        bind(KeyEvent.VK_LEFT, "previousNode", () -> {
+            if (hasGraph()) inspect(selected <= 0 ? computerCount - 1 : selected - 1);
+        });
+        bind(KeyEvent.VK_ESCAPE, "clearNode", () -> inspect(-1));
+    }
+
+    JPanel createControls() {
+        JPanel tools = new JPanel(new BorderLayout(8, 4));
+        JPanel zoomControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 3, 0));
+        addControl(zoomControls, "?", "Zoom out", () -> changeZoom(zoom / 1.25));
+        addControl(zoomControls, "+", "Zoom in", () -> changeZoom(zoom * 1.25));
+        addControl(zoomControls, "Fit", "Fit topology in view", () -> changeZoom(1));
+        tools.add(zoomControls, BorderLayout.NORTH);
+        inspection.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+        tools.add(inspection, BorderLayout.CENTER);
+        return tools;
+    }
+
+    private static void addControl(JPanel tools, String text, String description, Runnable action) {
+        JButton button = new JButton(text);
+        button.setToolTipText(description);
+        button.getAccessibleContext().setAccessibleName(description);
+        button.addActionListener(event -> action.run());
+        tools.add(button);
+    }
+
+    private void bind(int key, String name, Runnable action) {
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(key, 0), name);
+        getActionMap().put(name, new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { action.run(); }
+        });
+    }
+
+    private void changeZoom(double value) {
+        if (!hasGraph()) return;
+        zoom = Math.max(1, Math.min(3, value));
+        clampPan();
+        repaint();
+    }
+
+    private void clampPan() {
+        double limitX = (zoom - 1) * getWidth() / 2.0;
+        double limitY = (zoom - 1) * Math.max(0, getHeight() - 120) / 2.0;
+        offsetX = Math.clamp(offsetX, -limitX, limitX);
+        offsetY = Math.clamp(offsetY, -limitY, limitY);
+    }
+
+    private AffineTransform graphTransform() {
+        double centerX = getWidth() / 2.0;
+        double centerY = (120 + getHeight()) / 2.0;
+        AffineTransform transform = AffineTransform.getTranslateInstance(centerX + offsetX, centerY + offsetY);
+        transform.scale(zoom, zoom);
+        transform.translate(-centerX, -centerY);
+        return transform;
+    }
+
+    private boolean hasGraph() {
+        return compromised.length > 0 && getWidth() >= 260 && getHeight() >= 180;
+    }
+
+    private void inspect(int node) {
+        selected = node;
+        updateInspection();
+        repaint();
+    }
+
+    private void updateInspection() {
+        String description = selected < 0 ? "Select a computer to inspect" : describe(selected);
+        inspection.setText(description);
+        inspection.setToolTipText(description);
+    }
+
+    private String describe(int node) {
+        return "Computer " + (node + 1) + " ? " + (compromised[node] ? "Compromised" : "Healthy")
+                + (isolated[node] ? " ? Isolated" : "") + (protectedNodes[node] ? " ? Protected" : "");
     }
 
     public void showNetwork(Network network, String topology) {
@@ -38,6 +157,11 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         if (network == null) { clearNetwork(); return; }
         int size = network.getSize();
         boolean comparable = size == computerCount && java.util.Objects.equals(this.topology, topology) && compromised.length == size;
+        if (!comparable) {
+            zoom = 1;
+            offsetX = offsetY = 0;
+            inspect(-1);
+        }
         boolean[] previous = compromised;
         long[] previousPulses = pulses;
         this.topology = topology;
@@ -66,6 +190,7 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
             }
         }
         getAccessibleContext().setAccessibleDescription(topology + ": " + size + " computers, " + count + " compromised, " + (size-count) + " healthy.");
+        updateInspection();
         if (isShowing() && hasPulse(now)) animation.start(); else animationStop();
         repaint();
     }
@@ -78,7 +203,11 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         getAccessibleContext().setAccessibleDescription("No network initialized."); repaint();
     }
     private void clearSnapshot() {
-        animationStop(); compromised=new boolean[0]; isolated=new boolean[0]; protectedNodes=new boolean[0];
+        animationStop();
+        zoom = 1;
+        offsetX = offsetY = 0;
+        inspect(-1);
+        compromised=new boolean[0]; isolated=new boolean[0]; protectedNodes=new boolean[0];
         connections=new boolean[0][0]; pulses=new long[0];
     }
     private void requireEventThread() {
@@ -104,9 +233,11 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
             g.setFont(getFont().deriveFont(Font.PLAIN,12f));
             if(computerCount>MAX_VISIBLE_COMPUTERS){g.drawString("Diagram limit: "+MAX_VISIBLE_COMPUTERS+" computers.",16,53);g.drawString("Use the table for this larger network.",16,75);return;}
             drawLegend(g);
-            if(getWidth()<280||getHeight()<240){g.setColor(DesktopAppearance.INK);g.drawString("Enlarge the panel to view the diagram.",16,135);return;}
+            if(!hasGraph()){g.setColor(DesktopAppearance.INK);g.drawString("Enlarge the panel to view the diagram.",16,135);return;}
             g.setColor(DesktopAppearance.isDark() ? DesktopAppearance.BORDER : GRID);
             for(int x=16;x<getWidth()-8;x+=19)for(int y=125;y<getHeight()-12;y+=19)g.fillOval(x,y,2,2);
+            g.clipRect(0, 120, getWidth(), getHeight() - 120);
+            g.transform(graphTransform());
             Point[] positions=createPositions();int radius=nodeRadius(positions);
             long now=System.nanoTime();
             for(int a=0;a<computerCount;a++)for(int b=a+1;b<computerCount;b++){
@@ -114,6 +245,15 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
                 boolean blocked=isolated[a]||isolated[b];g.setColor(blocked?ISOLATED:CONNECTION);
                 g.setStroke(blocked?new BasicStroke(1.5f,BasicStroke.CAP_BUTT,BasicStroke.JOIN_ROUND,10f,new float[]{5f,5f},0f):new BasicStroke(1.7f));
                 g.drawLine(positions[a].x,positions[a].y,positions[b].x,positions[b].y);
+                if (!blocked && compromised[a] && compromised[b] && DesktopAppearance.motionEnabled()) {
+                    long newest = Math.max(pulses[a], pulses[b]);
+                    double age = (now - newest) / (double) PULSE_NANOS;
+                    if (newest != 0 && age >= 0 && age < 1) {
+                        g.setColor(new Color(190, 42, 55, (int) (145 * (1 - age))));
+                        g.setStroke(new BasicStroke(2.5f));
+                        g.drawLine(positions[a].x, positions[a].y, positions[b].x, positions[b].y);
+                    }
+                }
             }
             for(int index=0;index<computerCount;index++)drawComputer(g,positions[index],index,radius,now);
         }finally{g.dispose();}
@@ -121,7 +261,10 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
 
     private void drawLegend(Graphics2D g) {
         int count=0; for(boolean c:compromised)if(c)count++;
-        g.setColor(DesktopAppearance.MUTED);g.drawString((computerCount-count)+" healthy  /  "+count+" compromised",16,47);
+        int percent = Math.round(100f * count / computerCount);
+        g.setColor(DesktopAppearance.MUTED);
+        g.drawString((computerCount-count) + " healthy (" + (100-percent) + "%)  /  " + count
+                + " compromised (" + percent + "%)",16,47);
         g.setColor(HEALTHY);g.fillOval(16,62,10,10);g.setColor(DesktopAppearance.INK);g.drawString("Healthy",31,72);
         g.setColor(COMPROMISED);g.fillOval(105,62,10,10);g.setColor(DesktopAppearance.INK);g.drawString("Compromised",120,72);
         g.setColor(DesktopAppearance.MUTED);g.drawString("P = protected  |  I = isolated",16,94);
@@ -130,7 +273,7 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
 
     private Point[] createPositions() {
         Point[] positions=new Point[computerCount];
-        double left=35,right=getWidth()-35,top=145,bottom=getHeight()-42,w=right-left,h=bottom-top;
+        double left=35,right=getWidth()-35,top=143,bottom=Math.max(top,getHeight()-36),w=right-left,h=bottom-top;
         if("Chain".equals(topology)){
             int columns=Math.min(computerCount,Math.min(8,Math.max(2,(getWidth()-40)/75)));
             int rows=(computerCount+columns-1)/columns;
@@ -154,6 +297,12 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
     }
     private void drawComputer(Graphics2D g,Point p,int index,int r,long now){
         Color fill=compromised[index]?COMPROMISED:HEALTHY;
+        if (index == selected) {
+            int focus = r + 8;
+            g.setColor(DesktopAppearance.PRIMARY);
+            g.setStroke(new BasicStroke(2f));
+            g.drawOval(p.x - focus, p.y - focus, focus * 2, focus * 2);
+        }
         if(DesktopAppearance.motionEnabled()&&pulses[index]!=0){double t=(now-pulses[index])/(double)PULSE_NANOS;if(t>=0&&t<1){int halo=r+4+(int)(10*t);g.setColor(new Color(190,42,55,(int)(130*(1-t))));g.setStroke(new BasicStroke(2f));g.drawOval(p.x-halo,p.y-halo,halo*2,halo*2);}}
         if(protectedNodes[index]||isolated[index]){int ring=r+4;g.setColor(isolated[index]?ISOLATED:PROTECTED);g.setStroke(new BasicStroke(2f));g.drawOval(p.x-ring,p.y-ring,ring*2,ring*2);}
         g.setColor(new Color(20,35,55,25));g.fillOval(p.x-r,p.y-r+2,r*2,r*2);
@@ -164,10 +313,29 @@ public class NetworkDiagramPanel extends JPanel implements Scrollable {
         if(!flags.isEmpty()){g.setFont(getFont().deriveFont(Font.BOLD,10f));g.setColor(isolated[index]?ISOLATED:PROTECTED);drawCentered(g,flags,p.x,p.y+r+14);}
     }
     private void drawCentered(Graphics2D g,String s,int x,int y){g.drawString(s,x-g.getFontMetrics().stringWidth(s)/2,y);}
-    @Override public String getToolTipText(MouseEvent e){
-        if(computerCount<=0||computerCount>MAX_VISIBLE_COMPUTERS||getWidth()<280||getHeight()<240)return null;
-        Point[] points=createPositions();int radius=nodeRadius(points)+5;
-        for(int i=0;i<points.length;i++)if(points[i].distance(e.getPoint())<=radius)return "Computer "+(i+1)+" — "+(compromised[i]?"Compromised":"Healthy")+(isolated[i]?" | Isolated":"")+(protectedNodes[i]?" | Protected":"");
-        return null;
+    private int nodeAt(Point point) {
+        if (!hasGraph() || point.y < 120) return -1;
+        Point2D graphPoint;
+        try {
+            graphPoint = graphTransform().inverseTransform(point, null);
+        } catch (java.awt.geom.NoninvertibleTransformException impossible) {
+            return -1;
+        }
+        Point[] points = createPositions();
+        double closest = nodeRadius(points) + 5;
+        int result = -1;
+        for (int i = 0; i < points.length; i++) {
+            double distance = points[i].distance(graphPoint);
+            if (distance <= closest) {
+                closest = distance;
+                result = i;
+            }
+        }
+        return result;
+    }
+
+    @Override public String getToolTipText(MouseEvent event) {
+        int node = nodeAt(event.getPoint());
+        return node < 0 ? null : describe(node);
     }
 }
