@@ -1,7 +1,8 @@
 param(
     [ValidateRange(1, 12)]
     [int[]]$Ranks = @(1, 3, 5),
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$ClassDirectory = "out"
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,7 +26,7 @@ if (Test-Path -LiteralPath $OutputDirectory) {
 $baseline = $null
 $baselineRanks = $rankCounts[0]
 $summary = foreach ($rankCount in $rankCounts) {
-    $output = @(& $launcher -Program BatchSpeedupBenchmark -Ranks $rankCount 6>&1)
+    $output = @(& $launcher -Program BatchSpeedupBenchmark -Ranks $rankCount -ClassDirectory $ClassDirectory 6>&1)
     $code = $LASTEXITCODE
     $output | ForEach-Object { Write-Host $_ }
     if ($code -ne 0) {
