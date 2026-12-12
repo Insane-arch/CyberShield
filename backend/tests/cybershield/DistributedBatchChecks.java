@@ -190,6 +190,24 @@ public final class DistributedBatchChecks {
         }
     }
 
+    private static void testRefusedWorker(List<DistributedBatch.Task> tasks, boolean unavailableFirst)
+            throws Exception {
+        try (Socket reserved = new Socket(); Worker healthy = new Worker(2, new CountDownLatch(0), false, false)) {
+            reserved.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            var refused = (InetSocketAddress) reserved.getLocalSocketAddress();
+            var endpoints = unavailableFirst ? List.of(refused, healthy.endpoint()) : List.of(healthy.endpoint(), refused);
+            var request = new DistributedBatch.Request(tasks, endpoints, OPTIONS);
+            var report = DistributedBatch.run(request, DistributedBatch.Scheduling.ROUND_ROBIN, ignored -> {});
+            var recovered = report.results().get(unavailableFirst ? 0 : 1);
+            check(recovered.status() == DistributedBatch.Status.COMPLETED && recovered.endpoint().equals(healthy.endpoint()),
+                    "Task assigned to the unavailable endpoint was not recovered.");
+            check(report.attempts().stream().anyMatch(attempt -> attempt.outcome().endpoint().equals(refused)
+                    && attempt.outcome().failureKind() == DistributedBatch.FailureKind.CONNECTION_REFUSED),
+                    "Attempt history did not retain the refused connection.");
+            healthy.verify();
+        }
+    }
+
     private static void testReassignment(DistributedBatch.Task task) throws Exception {
         CountDownLatch ready = new CountDownLatch(0);
         try (Worker lost = new Worker(1, ready, true, false);
@@ -335,6 +353,7 @@ public final class DistributedBatchChecks {
         System.out.println("PASS: Weighted capacity allocation preserves totals");
         testStaticRecovery(tasks);
         System.out.println("PASS: Static scheduling recovers unstarted tasks without charging a retry");
+        testRefusedWorker(tasks.subList(0, 2), true);
         testReassignment(tasks.get(0));
         System.out.println("PASS: Lost worker request reassigned to a healthy endpoint");
         testTerminalStates(tasks);
