@@ -5,6 +5,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).ProviderPath
 $workspace = Join-Path $tempRoot ("CyberShield build check " + [guid]::NewGuid().ToString("N"))
 $null = New-Item -ItemType Directory -Path $workspace
+Push-Location -LiteralPath $tempRoot
 
 try {
     foreach ($directory in @("src", "mpi-java", "scripts")) {
@@ -76,6 +77,7 @@ try {
         $env:MPJ_HOME = $mpjHome
     }
 } finally {
+    Pop-Location
     $resolved = (Resolve-Path -LiteralPath $workspace).ProviderPath
     if ($resolved -ne $workspace) {
         throw "Unexpected build check directory. Preserved files at $resolved."
