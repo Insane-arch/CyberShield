@@ -14,12 +14,18 @@ $verified = $false
 function Invoke-Verification([string]$Name, [scriptblock]$Command) {
     $log = Join-Path $workspace "$Name.log"
     $ErrorActionPreference = "Continue"
-    & $Command *> $log
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = "Stop"
-    if ($code -ne 0) {
+    try {
+        & $Command *> $log
+        $succeeded = $?
+        $code = $LASTEXITCODE
+    } catch {
+        $_ | Out-File -LiteralPath $log -Append
         Get-Content -LiteralPath $log -Tail 40 | Out-Host
-        throw "$Name returned exit code $code."
+        throw [InvalidOperationException]::new("$Name failed. Full log: $log", $_.Exception)
+    }
+    if (!$succeeded -or $code -ne 0) {
+        Get-Content -LiteralPath $log -Tail 40 | Out-Host
+        throw "$Name returned exit code $code. Full log: $log"
     }
     Write-Host "PASS: $Name"
 }
