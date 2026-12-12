@@ -54,7 +54,7 @@ try {
     $suites = @("SimulationChecks", "CoordinatorRetryChecks", "DistributedBatchChecks", "WorkerProtocolChecks",
         "WorkerBatchChecks", "WorkerConfigurationChecks", "WorkerMonitorChecks", "WorkerHealthIntegrationChecks",
         "SocketBatchBenchmarkChecks", "GraphCheckpointChecks", "CheckpointRecoveryProcessChecks",
-        "WorkerSessionDeadlineChecks", "MpjOutputChecks", "MpjProcessTreeChecks")
+        "WorkerSessionDeadlineChecks", "MpjOutputChecks", "MpjProcessTreeChecks", "ExperimentProvenanceChecks")
     $suites += @("DurableTaskIdentityChecks", "DurableTaskResultsChecks", "DurableWorkerChecks")
     foreach ($suite in $suites) {
         Invoke-Verification $suite { & $java -cp $coreClasspath "cybershield.$suite" }
