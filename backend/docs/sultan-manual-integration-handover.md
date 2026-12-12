@@ -166,6 +166,21 @@ ran on different laptops. For the batch, check 12 verified task rows and
 aggregate 604. If cluster setup fails, record the error and keep the verified
 local multicore path available for the demonstration.
 
+## Switching authorized networks
+
+1. Stop the project's workers and MPJ daemons on the previous network.
+   Remove the lab firewall rules scoped to those addresses.
+2. Connect both laptops to the new authorized network. On each laptop,
+   use Get-NetIPConfiguration and Get-NetConnectionProfile to confirm the
+   active interface, IPv4 address and network profile.
+3. Apply the lab's scoped firewall configuration to the new peer addresses.
+   Update the worker bind addresses, coordinator endpoint list and MPJ
+   machines file. The desktop's Tools > Update network endpoints dialog
+   can update its endpoint list and generate a machines file.
+4. Restart the worker or daemon processes with the new configuration.
+   Check the TCP health port and run the MPI rank smoke test before recording
+   a physical result.
+
 ## Benchmark commands
 
 Local baselines and raw CSVs are in the [benchmark guide](socket-benchmark.md).
