@@ -30,3 +30,5 @@ The distributed workspace identifies managed loopback TCP, configured TCP, local
 Performance charts display measured time in its recorded scope. Computation, CUDA including transfers, and subprocess wall time have separate views. Speedup divides the matching sequential time by the selected mode's time. Efficiency divides speedup by recorded parallelism where available. Missing ratios are marked **Unavailable**, and distributed allocation bars show each observed executor's share of verified tasks.
 
 **View ? Settings** can save a default compiled backend directory. A missing or invalid saved directory falls back to automatic discovery. **Restore defaults** stages the default appearance, motion, and backend settings. Choose **Save settings** to apply them. The full shortcut reference is under **Help ? Keyboard shortcuts**.
+
+The status bar briefly reports saved runs and execution or configuration errors while you work. Use each workspace's results and output to inspect the full details.

@@ -181,6 +181,7 @@ final class CpuDashboardPanel extends JPanel {
             setRunning(true);
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
+            DesktopAppearance.notifyStatus(this, "Check the CPU configuration.", true);
         }
     }
 
@@ -207,6 +208,7 @@ final class CpuDashboardPanel extends JPanel {
             setRunning(true);
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
+            DesktopAppearance.notifyStatus(this, "Check the CPU configuration.", true);
         }
     }
 
@@ -217,6 +219,7 @@ final class CpuDashboardPanel extends JPanel {
             status.setText("CPU run cancelled.");
         } else if (failure != null) {
             status.setText("CPU run failed. " + failure.getMessage());
+            DesktopAppearance.notifyStatus(this, "CPU operation failed. See CPU parallelism.", true);
         } else {
             status.setText(success);
         }

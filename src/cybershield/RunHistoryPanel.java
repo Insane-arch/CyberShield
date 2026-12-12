@@ -146,10 +146,14 @@ final class RunHistoryPanel extends JPanel {
         Thread.ofPlatform().name("CyberShield-history-save").start(() -> {
             try {
                 store.save(entry);
-                SwingUtilities.invokeLater(this::requestReload);
+                SwingUtilities.invokeLater(() -> {
+                    DesktopAppearance.notifyStatus(this, entry.workspace() + " run saved", false);
+                    requestReload();
+                });
             } catch (IOException failure) {
                 SwingUtilities.invokeLater(() -> {
                     status.setText("Could not save run history.");
+                    DesktopAppearance.notifyStatus(this, status.getText(), true);
                     status.setToolTipText(failure.getMessage());
                 });
             }

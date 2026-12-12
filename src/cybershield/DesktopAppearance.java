@@ -204,6 +204,14 @@ public final class DesktopAppearance {
         bar.revalidate(); bar.repaint();
     }
 
+    static void notifyStatus(Component source, String message, boolean error) {
+        Window window = SwingUtilities.getWindowAncestor(source);
+        if (window instanceof JFrame frame && frame.isShowing()
+                && frame.getContentPane() instanceof JTabbedPane tabs && tabs.getUI() instanceof NavigationUI navigation) {
+            navigation.notifyStatus(message, error);
+        }
+    }
+
     private static Graphics2D smooth(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -225,6 +233,24 @@ public final class DesktopAppearance {
         private MouseAdapter pointer;
         private HierarchyListener visibilityListener;
         private Timer resizeTimer;
+        private Timer statusTimer;
+        private String notice = "";
+        private boolean noticeError;
+
+        private void notifyStatus(String message, boolean error) {
+            notice = message;
+            noticeError = error;
+            tabPane.getAccessibleContext().setAccessibleDescription(message);
+            statusTimer.restart();
+            tabPane.repaint();
+        }
+
+        private void clearStatus() {
+            statusTimer.stop();
+            notice = "";
+            tabPane.getAccessibleContext().setAccessibleDescription(null);
+            tabPane.repaint();
+        }
         private int sidebarWidth = 218;
         private int widthFrom = 218;
         private int widthTarget = 218;
@@ -268,11 +294,14 @@ public final class DesktopAppearance {
                     setSidebarWidth((int) Math.round(widthFrom + (widthTarget - widthFrom) * ease(elapsed)));
                 }
             });
+            statusTimer = new Timer(7000, event -> clearStatus());
+            statusTimer.setRepeats(false);
             visibilityListener = event -> {
                 if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !tabPane.isShowing()) {
                     animator.stop();
                     resizeTimer.stop();
                     setSidebarWidth(widthTarget);
+                    clearStatus();
                 }
             };
             tabPane.addHierarchyListener(visibilityListener);
@@ -288,6 +317,7 @@ public final class DesktopAppearance {
         @Override protected void uninstallListeners() {
             animator.stop();
             resizeTimer.stop();
+            clearStatus();
             tabPane.removeHierarchyListener(visibilityListener);
             if (pointer != null) { tabPane.removeMouseListener(pointer); tabPane.removeMouseMotionListener(pointer); }
             super.uninstallListeners();
@@ -307,7 +337,15 @@ public final class DesktopAppearance {
                 g.drawLine(x, y, tabPane.getWidth(), y);
                 g.setColor(MUTED);
                 g.setFont(tabPane.getFont().deriveFont(Font.PLAIN, 12f));
-                g.drawString(tabPane.getTitleAt(selectedIndex), x + 12, y + 17);
+                String workspace = tabPane.getTitleAt(selectedIndex);
+                g.drawString(workspace, x + 12, y + 17);
+                if (!notice.isEmpty()) {
+                    int from = x + 24 + g.getFontMetrics().stringWidth(workspace);
+                    int right = tabPane.getWidth() - 12;
+                    g.clipRect(from, y, Math.max(0, right - from), 26);
+                    g.setColor(noticeError ? ERROR : SUCCESS);
+                    g.drawString(notice, Math.max(from, right - g.getFontMetrics().stringWidth(notice)), y + 17);
+                }
             } finally {
                 g.dispose();
             }

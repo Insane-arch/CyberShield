@@ -141,6 +141,7 @@ final class ComparisonDashboardPanel extends JPanel {
             request = request();
         } catch (ParseException | IllegalArgumentException failure) {
             status.setText("Check the comparison settings.");
+            DesktopAppearance.notifyStatus(this, status.getText(), true);
             views.setSelectedIndex(2);
             output.setText(failure.getMessage());
             return;
@@ -158,6 +159,9 @@ final class ComparisonDashboardPanel extends JPanel {
                 failure -> SwingUtilities.invokeLater(() -> {
                     output.append(System.lineSeparator() + failure.getMessage());
                     finish(failure instanceof InterruptedException ? "Comparison cancelled." : "Comparison failed.");
+                    if (!(failure instanceof InterruptedException)) {
+                        DesktopAppearance.notifyStatus(this, "Comparison failed. See Run output.", true);
+                    }
                 }));
     }
 

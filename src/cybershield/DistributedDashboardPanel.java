@@ -164,7 +164,12 @@ final class DistributedDashboardPanel extends JPanel {
                 catch(java.net.SocketException failure){throw new IllegalArgumentException("Cannot verify local network adapters.",failure);}
             }
             tcp=mpi?null:selectedConfiguration(); mpj=mpi?(cluster?selectedClusterConfiguration():selectedMpiConfiguration()):null; }
-        catch(IllegalArgumentException e){status.setForeground(DesktopAppearance.ERROR);status.setText(e.getMessage());return;}
+        catch (IllegalArgumentException e) {
+            status.setForeground(DesktopAppearance.ERROR);
+            status.setText(e.getMessage());
+            DesktopAppearance.notifyStatus(this, "Check the distributed configuration.", true);
+            return;
+        }
         boolean managed=localWorkers.isSelected();
         String modeLabel = mpi ? mpj.executionLabel() : managed ? "Managed loopback TCP" : "Configured TCP workers";
         executionMode.setText(mpi ? modeLabel + " ? " + mpj.ranks() + " ranks" : modeLabel);
@@ -200,6 +205,9 @@ final class DistributedDashboardPanel extends JPanel {
                     status.setForeground(cancelled ? DesktopAppearance.MUTED
                             : verified != null ? DesktopAppearance.SUCCESS : DesktopAppearance.ERROR);
                     status.setToolTipText(diagnostic == null || diagnostic.isBlank() ? null : diagnostic);
+                    if (!cancelled && verified == null) {
+                        DesktopAppearance.notifyStatus(this, "Distributed execution failed. See Run output.", true);
+                    }
                     if(!cancelled&&verified!=null){populate(mpi?mpiRows:workerRows,verified.result());history.accept(ExternalHistoryCapture.distributed(verified,tcp,mpj,managed));
                         results.setSelectedIndex(mpi?2:1);performance.showComparison(mode,verified);
                         String speedup=verified.speedup().isPresent()?String.format(Locale.ROOT,"%.3f×",verified.speedup().getAsDouble()):"Unavailable";

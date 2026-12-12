@@ -168,6 +168,7 @@ final class CudaSimulationPanel extends JPanel {
                     default -> CudaFailureFeedback.summary(failure);
                 });
                 if (failure != null && controller.state() == CudaExecutionController.State.FAILED) {
+                    DesktopAppearance.notifyStatus(this, "CUDA execution failed. See Run output.", true);
                     output.append(System.lineSeparator() + CudaFailureFeedback.detail(failure));
                     status.setToolTipText(status.getText());
                 }
@@ -180,6 +181,7 @@ final class CudaSimulationPanel extends JPanel {
             progress.setIndeterminate(true);
         } catch (IllegalArgumentException failure) {
             status.setText(failure.getMessage());
+            DesktopAppearance.notifyStatus(this, "Check the CUDA configuration.", true);
         }
     }
 
