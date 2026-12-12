@@ -26,6 +26,7 @@ public final class MpjOutputChecks {
         check(MpjOutput.collect(required, new MpjOutputLimits(0, 0, 256), line -> {}).lines()
                 .equals(List.of("CS_GRAPH_RANK_V1 sample", MpjGraphResult.CHECKPOINT_SAVED_PREFIX + "2",
                         "Caused by: fixture")), "Required records were evicted or checkpoint records were not coalesced");
+        verifyEmptySubprocess();
         verifySubprocess();
         verifyObserverFailure();
         verifySlowObserver();
@@ -117,6 +118,13 @@ public final class MpjOutputChecks {
         }
     }
 
+    private static void verifyEmptySubprocess() throws Exception {
+        var run = MpjProcess.execute(fixtureProcess("empty"), Duration.ofSeconds(5), "empty-output",
+                MpjOutputLimits.DEFAULT, line -> { throw new AssertionError("Unexpected output: " + line); });
+        check(run.output().isEmpty() && run.outputStats().equals(MpjOutputStats.NONE),
+                "Empty output changed retention statistics.");
+    }
+
     private static void verifySubprocess() throws Exception {
         var run = MpjProcess.execute(fixtureProcess(), Duration.ofSeconds(10), "output-fixture",
                 new MpjOutputLimits(3, 64, 256), line -> {});
@@ -146,6 +154,9 @@ public final class MpjOutputChecks {
 
     public static final class OutputFixture {
         public static void main(String[] args) {
+            if (args.length == 1 && "empty".equals(args[0])) {
+                return;
+            }
             if (args.length == 1 && "rank-failure".equals(args[0])) {
                 System.err.println("Exception in thread \"rank-1\" java.lang.IllegalStateException: fixture rank failed");
                 return;
