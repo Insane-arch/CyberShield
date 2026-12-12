@@ -161,9 +161,13 @@ java -jar $starter -np 2 -dev niodev -machinesfile .\machines -wdir D:\CyberShie
 & "$env:MPJ_HOME\bin\mpjdaemon.bat" -halt
 ```
 
-Confirm both rank greetings and use daemon or process logs to verify that ranks
-ran on different laptops. For the batch, check 12 verified task rows and
-aggregate 604. If cluster setup fails, record the error and keep the verified
+Save the rank smoke-test output. Check that the two CS_MPI_RANK_HOST_V1
+records list rank 0 and rank 1 with size 2. Match each host and IPv4 field
+against the active addresses on the two laptops. Use the corresponding
+daemon or process logs to confirm placement if a hostname is ambiguous.
+For the batch, check 12 verified task rows and aggregate 604.
+The [December 10 physical MPI record](../../docs/testing/final-physical-mpi.md)
+shows the evidence captured during the integrated release. If cluster setup fails, record the error and keep the verified
 local multicore path available for the demonstration.
 
 ### MPI hostname checks
