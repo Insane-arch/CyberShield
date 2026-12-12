@@ -188,6 +188,10 @@ public final class DistributedBatchChecks {
                     "Unexpected simulation totals under " + policy);
             check(report.completedTaskSpread() == Math.abs(firstCount - secondCount),
                     "Unexpected static worker task spread under " + policy);
+            if (secondCount == 0) {
+                var idle = report.workers().get(1);
+                check(idle.attempts() == 0 && idle.lastStatus() == null, "Idle endpoint received a request under " + policy);
+            }
             first.verify();
             second.verify();
         }
@@ -356,6 +360,8 @@ public final class DistributedBatchChecks {
         testStaticAllocation(tasks, DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0, 1);
         testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.CONTIGUOUS, 0, 0, 1);
         testStaticAllocation(tasks.subList(0, 3), DistributedBatch.Scheduling.ROUND_ROBIN, 0, 1, 0);
+        testStaticAllocation(tasks.subList(0, 1), DistributedBatch.Scheduling.CONTIGUOUS, 0);
+        testStaticAllocation(tasks.subList(0, 1), DistributedBatch.Scheduling.ROUND_ROBIN, 0);
         System.out.println("PASS: Static contiguous and round-robin policies preserve totals and assigned endpoints");
         testWeightedAllocation(tasks);
         System.out.println("PASS: Weighted capacity allocation preserves totals");
