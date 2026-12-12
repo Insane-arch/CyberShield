@@ -12,11 +12,14 @@ public final class GraphMpiEngine {
         }
         var local = new GraphPartitionState(config.partition(), rank, exchanged);
         int[] defended = exchanged.clone();
-        int[] isolated = config.isolated();
-        int[] protectedNodes = config.protectedNodes();
-        for (int vertex : isolated) defended[vertex] = 0;
-        boolean[] protectedSet = new boolean[defended.length];
-        for (int vertex : protectedNodes) protectedSet[vertex] = true;
+        boolean[] blocksAcquisition = new boolean[defended.length];
+        for (int vertex : config.isolated()) {
+            defended[vertex] = 0;
+            blocksAcquisition[vertex] = true;
+        }
+        for (int vertex : config.protectedNodes()) {
+            blocksAcquisition[vertex] = true;
+        }
         int[] vertices = local.vertices();
         int[] before = local.snapshot();
         local.advance(defended);
@@ -24,16 +27,11 @@ public final class GraphMpiEngine {
         int[] state = local.snapshot();
         for (int index = 0; index < vertices.length; index++) {
             int vertex = vertices[index];
-            result[vertex] = isolatedContains(isolated, vertex) || protectedSet[vertex]
-                    ? before[index] : state[index];
+            result[vertex] = blocksAcquisition[vertex] ? before[index] : state[index];
         }
         return result;
     }
 
-    private static boolean isolatedContains(int[] isolated, int vertex) {
-        for (int value : isolated) if (value == vertex) return true;
-        return false;
-    }
 
     public static int changedCount(int[] before, int[] after) {
         if (before == null || after == null || before.length != after.length) {
