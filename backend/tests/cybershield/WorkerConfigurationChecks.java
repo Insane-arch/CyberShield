@@ -58,6 +58,7 @@ public final class WorkerConfigurationChecks {
         verifyMalformedPeers();
         verifyDuplicatePeers();
         verifyEndpointWhitespace();
+        expectInvalidArguments("Too many arguments", "127.0.0.1", "5000", "1000", "1", "5001", "extra");
         String overflow = "2147483648";
         expectInvalidArguments("Port must be a positive integer", "127.0.0.1", overflow);
         expectInvalidArguments("Read timeout must be a positive integer", "127.0.0.1", "5000", overflow);
