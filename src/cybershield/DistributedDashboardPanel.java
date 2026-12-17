@@ -16,10 +16,11 @@ final class DistributedDashboardPanel extends JPanel {
             runMpi = new JButton("Run local MPI batch"), runCluster = new JButton("Run physical MPI batch"),
             cancel = new JButton("Cancel run"), networkSetup = new JButton("Update network…");
     private final JSpinner ranks = new JSpinner(new SpinnerNumberModel(3, MpjConfiguration.MIN_RANKS, MpjConfiguration.MAX_RANKS, 1));
-    private final JSpinner connectTimeout = new JSpinner(new SpinnerNumberModel(5000, 1, 3_600_000, 500)),
-            readTimeout = new JSpinner(new SpinnerNumberModel(10000, 1, 3_600_000, 500));
+    private final JSpinner connectTimeout = new JSpinner(new SpinnerNumberModel(DesktopPreferences.timeout("connect", 5000), 1, 3_600_000, 500)),
+            readTimeout = new JSpinner(new SpinnerNumberModel(DesktopPreferences.timeout("read", 10000), 1, 3_600_000, 500));
     private final JLabel status = new JLabel("Workers have not been contacted."),
             timing = new JLabel("Timing appears after a verified run."), networkStatus = new JLabel("No physical network profile selected.");
+    private final JCheckBox configure = new JCheckBox("Show configuration", true);
     private final JLabel executionMode = new JLabel("No execution selected");
     private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
@@ -87,14 +88,23 @@ final class DistributedDashboardPanel extends JPanel {
         GridBagConstraints filler = constraints(0,3); filler.weighty=1; mpi.add(Box.createVerticalGlue(),filler);
         JPanel sides = new JPanel(new GridLayout(1,2,9,0)); sides.setAlignmentX(Component.LEFT_ALIGNMENT); sides.add(tcp); sides.add(mpi); config.add(sides);
         networkStatus.setForeground(DesktopAppearance.MUTED); networkStatus.setAlignmentX(Component.LEFT_ALIGNMENT); config.add(Box.createVerticalStrut(5)); config.add(networkStatus);
-        top.add(config,BorderLayout.CENTER); add(top,BorderLayout.NORTH);
+        top.add(config,BorderLayout.CENTER);
+        add(top,BorderLayout.NORTH);
 
+        for (JTextField host : hosts) host.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
         output.setEditable(false); output.setFont(new Font("Consolas",Font.PLAIN,12)); output.setMargin(new Insets(8,8,8,8));
         output.getAccessibleContext().setAccessibleName("Coordinator output");
         results.addTab("Run output",new JScrollPane(output));
         results.addTab("Worker results",resultTable(workerRows,"Worker results"));
         results.addTab("MPI results",resultTable(mpiRows,"MPI rank results"));
-        results.addTab("Performance",performance); add(results,BorderLayout.CENTER);
+        results.addTab("Performance",performance);
+        configure.addActionListener(event -> {
+            config.setVisible(configure.isSelected());
+            top.revalidate();
+        });
+        headActions.add(configure, 0);
+
+        add(results, BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new GridLayout(2,2,7,6)); actions.add(run); actions.add(runMpi); actions.add(runCluster); actions.add(cancel);
         actions.addComponentListener(new java.awt.event.ComponentAdapter(){ @Override public void componentResized(java.awt.event.ComponentEvent e){ GridLayout layout=(GridLayout)actions.getLayout(); int rows=actions.getWidth()>=880?1:2; if(layout.getRows()!=rows){layout.setRows(rows);actions.revalidate();} } });
@@ -146,7 +156,9 @@ final class DistributedDashboardPanel extends JPanel {
         if(active!=null){JOptionPane.showMessageDialog(this,"Finish or cancel the current execution first.");return;}
         DesktopNetwork.Profile chosen=DesktopNetwork.choose(this,root,hosts.getFirst().getText());
         if(chosen==null)return;
+        if (!configure.isSelected()) configure.doClick(0);
         profile=chosen;
+        DesktopAppearance.notifyStatus(this, "Network profile updated. Connectivity unverified.", false);
         for(JTextField host:hosts)host.setText(profile.peer());
         localWorkers.setSelected(false);ranks.setValue(2);machines.setText(profile.machines().toString());
         networkStatus.setText("Local: "+profile.local()+"  |  Peer: "+profile.peer()+"  |  Profile applied; verify connectivity.");
@@ -165,11 +177,13 @@ final class DistributedDashboardPanel extends JPanel {
             }
             tcp=mpi?null:selectedConfiguration(); mpj=mpi?(cluster?selectedClusterConfiguration():selectedMpiConfiguration()):null; }
         catch (IllegalArgumentException e) {
+            if (!configure.isSelected()) configure.doClick(0);
             status.setForeground(DesktopAppearance.ERROR);
             status.setText(e.getMessage());
             DesktopAppearance.notifyStatus(this, "Check the distributed configuration.", true);
             return;
         }
+        if (configure.isSelected()) configure.doClick(0);
         boolean managed=localWorkers.isSelected();
         String modeLabel = mpi ? mpj.executionLabel() : managed ? "Managed loopback TCP" : "Configured TCP workers";
         executionMode.setText(mpi ? modeLabel + " · " + mpj.ranks() + " ranks" : modeLabel);
@@ -201,7 +215,8 @@ final class DistributedDashboardPanel extends JPanel {
                     // Cancellation may arrive after computation but before the EDT handles the result.
                     boolean cancelled=cancellationRequested;
                     if(diagnostic!=null&&!diagnostic.isBlank())output.append(System.lineSeparator()+diagnostic);
-                    status.setText(cancelled ? mode + " run cancelled." : completion);
+                    status.setText(cancelled && (cluster || (!mpi && !managed)) ? "Local run stopped. Check remote processes."
+                            : cancelled ? mode + " run cancelled." : completion);
                     status.setForeground(cancelled ? DesktopAppearance.MUTED
                             : verified != null ? DesktopAppearance.SUCCESS : DesktopAppearance.ERROR);
                     status.setToolTipText(diagnostic == null || diagnostic.isBlank() ? null : diagnostic);
@@ -212,7 +227,7 @@ final class DistributedDashboardPanel extends JPanel {
                         results.setSelectedIndex(mpi?2:1);performance.showComparison(mode,verified);
                         String speedup=verified.speedup().isPresent()?String.format(Locale.ROOT,"%.3f×",verified.speedup().getAsDouble()):"Unavailable";
                         timing.setText(String.format(Locale.ROOT,"Local computation %.3f ms  |  %s process %.3f ms  |  Speedup incl. launch %s",verified.localCompute().toNanos()/1_000_000.0,mode,verified.result().elapsed().toNanos()/1_000_000.0,speedup));
-                    }else{timing.setText("Timing requires a verified run.");if(cancelled&&activeCluster)output.append("\nRemote ranks may require manual cleanup.");}
+                    }else{timing.setText("Timing requires a verified run.");if(cancelled && (activeCluster || (!mpi && !managed))) output.append("\nCheck remote processes before retrying.");}
                 }finally{active=null;activeCluster=false;cancellationRequested=false;run.setEnabled(true);runMpi.setEnabled(true);runCluster.setEnabled(true);networkSetup.setEnabled(true);cancel.setEnabled(false);}
             });
         });

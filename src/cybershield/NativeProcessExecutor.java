@@ -29,6 +29,16 @@ import java.util.concurrent.TimeoutException;
  * handling and configurable execution timeouts.
  */
 public final class NativeProcessExecutor {
+    private final java.util.Map<String, String> environment;
+
+    public NativeProcessExecutor() {
+        this(java.util.Map.of());
+    }
+
+    NativeProcessExecutor(java.util.Map<String, String> environment) {
+        this.environment = java.util.Map.copyOf(environment);
+    }
+
 
     public static final Duration DEFAULT_TIMEOUT =
             Duration.ofMinutes(5);
@@ -177,6 +187,7 @@ public final class NativeProcessExecutor {
                 new ProcessBuilder(arguments);
 
         builder.directory(directory.toFile());
+        builder.environment().putAll(environment);
 
         builder.redirectErrorStream(false);
 

@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.*;
 
 final class DesktopOverview {
-    private record Snapshot(String cuda, String gpu, String tcp, String mpi, List<String> recent) {}
+    private record Snapshot(String cuda, String gpu, String tcp, String mpi, List<String> recent, int available) {}
 
     private final JFrame owner;
     private final JTabbedPane workspaces;
@@ -42,7 +42,9 @@ final class DesktopOverview {
         page.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         JPanel cards = new JPanel(new GridLayout(0, 2, 12, 12));
         int cores = Runtime.getRuntime().availableProcessors();
-        cards.add(DesktopAppearance.card("Local CPU", cores + " logical processors", true));
+        String cpu = System.getenv("PROCESSOR_IDENTIFIER");
+        cards.add(DesktopAppearance.card("Processor · " + cores + " logical CPUs",
+                cpu == null ? System.getProperty("os.arch") : cpu.replace(", GenuineIntel", ""), true));
         cards.add(DesktopAppearance.card("Java runtime", Runtime.version().toString(), true));
         JLabel cuda = new JLabel();
         JLabel gpu = new JLabel();
@@ -52,7 +54,12 @@ final class DesktopOverview {
         addReading(cards, "CUDA device probe", gpu);
         addReading(cards, "Distributed backend", tcp);
         addReading(cards, "MPJ Express", mpi);
-        page.add(cards, BorderLayout.NORTH);
+        JLabel readiness = new JLabel("Checking local dependencies…");
+        readiness.setFont(readiness.getFont().deriveFont(java.awt.Font.BOLD, 17f));
+        JPanel summary = new JPanel(new BorderLayout(0, 10));
+        summary.add(readiness, BorderLayout.NORTH);
+        summary.add(cards, BorderLayout.CENTER);
+        page.add(summary, BorderLayout.NORTH);
 
         JList<String> recent = new JList<>();
         recent.setVisibleRowCount(5);
@@ -64,7 +71,7 @@ final class DesktopOverview {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         JButton check = new JButton("Refresh");
-        check.addActionListener(event -> refresh(check, cuda, gpu, tcp, mpi, recent));
+        check.addActionListener(event -> refresh(check, readiness, cuda, gpu, tcp, mpi, recent));
         actions.add(check);
         for (int index : new int[] {1, 2, 3, 5}) {
             JButton go = new JButton(workspaces.getTitleAt(index));
@@ -78,7 +85,10 @@ final class DesktopOverview {
         page.add(actions, BorderLayout.SOUTH);
         DesktopAppearance.polishTables(page);
         dialog.setContentPane(page);
+        dialog.getRootPane().registerKeyboardAction(event -> dialog.dispose(),
+                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
+        dialog.setSize(Math.max(800, dialog.getWidth()), dialog.getHeight());
         dialog.setMinimumSize(new Dimension(dialog.getWidth(), dialog.getHeight()));
         dialog.setLocationRelativeTo(owner);
         dialog.addWindowListener(new WindowAdapter() {
@@ -100,8 +110,9 @@ final class DesktopOverview {
         cards.add(card);
     }
 
-    private void refresh(JButton button, JLabel cuda, JLabel gpu, JLabel tcp, JLabel mpi, JList<String> recent) {
+    private void refresh(JButton button, JLabel readiness, JLabel cuda, JLabel gpu, JLabel tcp, JLabel mpi, JList<String> recent) {
         button.setEnabled(false);
+        readiness.setText("Checking local dependencies…");
         for (JLabel reading : new JLabel[] {cuda, gpu, tcp, mpi}) {
             reading.setText("Checking...");
             reading.setToolTipText(null);
@@ -118,12 +129,15 @@ final class DesktopOverview {
                 button.setEnabled(true);
                 try {
                     Snapshot current = get();
+                    readiness.setText(current.available() + " of 4 local dependency checks passed");
                     showReading(cuda, current.cuda());
                     showReading(gpu, current.gpu());
                     showReading(tcp, current.tcp());
                     showReading(mpi, current.mpi());
                     recent.setListData(current.recent().toArray(String[]::new));
                 } catch (ExecutionException failure) {
+                    readiness.setText("Dependency check failed");
+                    readiness.setToolTipText(failure.getCause().toString());
                     for (JLabel reading : new JLabel[] {cuda, gpu, tcp, mpi}) showReading(reading, "Check failed");
                     recent.setListData(new String[] {"Refresh failed. Try again."});
                 } catch (InterruptedException interrupted) {
@@ -140,29 +154,34 @@ final class DesktopOverview {
     }
 
     private static Snapshot inspect(HistoryStore history) throws InterruptedException {
+        int available = 0;
         String cuda = "Project directory unavailable";
         String gpu = "Device information unavailable";
         String tcp = "Project directory unavailable";
-        String mpi = "MPJ_HOME is missing or invalid";
+        String mpi = "Choose MPJ Express in Settings";
         try {
             ProjectPaths paths = ProjectPaths.discover();
             boolean executable = Files.isRegularFile(paths.getCudaDeviceInfoExecutable());
-            cuda = executable && Files.isRegularFile(paths.getCudaContainmentExecutable())
-                    ? "Both executables found" : "CUDA build required";
-            tcp = DesktopNetwork.preferredBackend(paths.getProjectRoot()) == null
-                    ? "Compiled classes unavailable" : "Local classes found";
+            boolean built = executable && Files.isRegularFile(paths.getCudaContainmentExecutable());
+            cuda = built ? "Both executables found" : "Build CUDA binaries · see F1";
+            boolean backend = DesktopNetwork.preferredBackend(paths.getProjectRoot()) != null;
+            tcp = backend ? "Local classes found" : "Select compiled classes in Settings";
+            if (backend) available++;
+            if (built) available++;
             if (executable) {
                 var result = new CudaDeviceInfoService(paths).retrieve();
+                if (result.isReady()) available++;
                 gpu = result.isReady() ? result.getDevice(0).name()
                         + (result.deviceCount() > 1 ? " (+" + (result.deviceCount() - 1) + ")" : "")
-                        : "CUDA device probe unavailable";
+                        : "Check GPU information in CUDA";
             }
         } catch (IllegalStateException unavailable) {
-            gpu = "CUDA device probe unavailable";
+            gpu = "Check GPU information in CUDA";
         }
         try {
-            MpjEnvironment.discover();
+            MpjEnvironment.preferred();
             mpi = "Runtime libraries found";
+            available++;
         } catch (IllegalArgumentException unavailable) {
             // The setup message remains visible.
         }
@@ -177,6 +196,6 @@ final class DesktopOverview {
         } catch (IOException unavailable) {
             recent = List.of("History unavailable");
         }
-        return new Snapshot(cuda, gpu, tcp, mpi, recent);
+        return new Snapshot(cuda, gpu, tcp, mpi, recent, available);
     }
 }

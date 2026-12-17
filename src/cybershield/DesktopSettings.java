@@ -19,7 +19,29 @@ final class DesktopSettings {
     }
 
     private static void show(JFrame owner, JTabbedPane workspaces) {
-        JCheckBox dark = new JCheckBox("Obsidian (uncheck for Porcelain on next launch)", DesktopPreferences.flag("dark"));
+        JComboBox<String> theme = new JComboBox<>(new String[]{"Obsidian", "Porcelain"});
+        theme.setSelectedIndex(DesktopPreferences.flag("dark") ? 0 : 1);
+        JLabel themeLabel = new JLabel("Theme on next launch");
+        themeLabel.setLabelFor(theme);
+        JTextField mpj = new JTextField(DesktopPreferences.mpjHome(), 34);
+        JButton browseMpj = new JButton("Browse");
+        browseMpj.addActionListener(event -> browse(mpj));
+        JPanel runtime = new JPanel(new BorderLayout(6, 0));
+        runtime.add(mpj, BorderLayout.CENTER);
+        runtime.add(browseMpj, BorderLayout.EAST);
+        JLabel runtimeLabel = new JLabel("MPJ Express directory (blank uses MPJ_HOME)");
+        runtimeLabel.setLabelFor(mpj);
+        JSpinner connect = new JSpinner(new SpinnerNumberModel(DesktopPreferences.timeout("connect", 5000), 1, 3600000, 500));
+        JSpinner read = new JSpinner(new SpinnerNumberModel(DesktopPreferences.timeout("read", 10000), 1, 3600000, 500));
+        JPanel timeouts = new JPanel(new GridLayout(1, 4, 8, 0));
+        JLabel connectLabel = new JLabel("Connect (ms)");
+        connectLabel.setLabelFor(connect);
+        JLabel readLabel = new JLabel("Read (ms)");
+        readLabel.setLabelFor(read);
+        timeouts.add(connectLabel);
+        timeouts.add(connect);
+        timeouts.add(readLabel);
+        timeouts.add(read);
         JCheckBox motion = new JCheckBox("Reduce motion", !DesktopAppearance.motionEnabled());
         if (Boolean.getBoolean("cybershield.reduceMotion")) {
             motion.setEnabled(false);
@@ -41,7 +63,10 @@ final class DesktopSettings {
 
         JButton defaults = new JButton("Restore defaults");
         defaults.addActionListener(event -> {
-            dark.setSelected(true);
+            theme.setSelectedIndex(0);
+            mpj.setText("");
+            connect.setValue(5000);
+            read.setValue(10000);
             motion.setSelected(Boolean.getBoolean("cybershield.reduceMotion"));
             backend.setText("");
         });
@@ -49,12 +74,18 @@ final class DesktopSettings {
         actions.add(defaults);
         JLabel validation = new JLabel(" ");
         validation.setForeground(DesktopAppearance.ERROR);
-        JPanel page = new JPanel(new GridLayout(0, 1, 0, 6));
-        page.add(dark);
+        JPanel page = new JPanel(new GridLayout(0, 1, 0, 4));
+        page.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        page.add(themeLabel);
+        page.add(theme);
         page.add(motion);
         page.add(backendLabel);
         page.add(field);
         page.add(guidance);
+        page.add(runtimeLabel);
+        page.add(runtime);
+        page.add(new JLabel("Default TCP timeouts on next launch"));
+        page.add(timeouts);
         page.add(actions);
         page.add(validation);
         DesktopAppearance.polishTables(page);
@@ -64,8 +95,11 @@ final class DesktopSettings {
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null,
                 new String[]{save, "Cancel"}, save) == JOptionPane.OK_OPTION) {
             try {
-                DesktopPreferences.setBackendDirectory(backend.getText());
-                DesktopPreferences.putFlag("dark", dark.isSelected());
+                IntegerInputs.commit(connect, "Connect timeout");
+                IntegerInputs.commit(read, "Read timeout");
+                DesktopPreferences.saveExecution(backend.getText(), mpj.getText(), (int) connect.getValue(), (int) read.getValue());
+                DesktopPreferences.putFlag("dark", theme.getSelectedIndex() == 0);
+                DesktopAppearance.notifyStatus(workspaces, "Settings saved. Restart to apply startup preferences.", false);
                 DesktopAppearance.setReducedMotion(motion.isSelected());
                 workspaces.repaint();
                 return;

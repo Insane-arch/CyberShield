@@ -68,20 +68,41 @@ final class DesktopNetwork {
         JComboBox<Address> local = new JComboBox<>();
         JTextField peer = new JTextField(previousPeer == null || previousPeer.equals("127.0.0.1") ? "" : previousPeer, 18);
         JLabel error = new JLabel(" "); error.setForeground(DesktopAppearance.ERROR);
-        Runnable refresh = () -> {
-            try {
-                Address previous = (Address) local.getSelectedItem();
-                List<Address> active = addresses();
-                local.setModel(new DefaultComboBoxModel<>(active.toArray(Address[]::new)));
-                if (previous != null) {
-                    active.stream().filter(address -> address.ip().equals(previous.ip())).findFirst()
-                            .ifPresent(local::setSelectedItem);
+        JButton refreshButton = new JButton("Refresh adapters");
+        refreshButton.addActionListener(event -> {
+            refreshButton.setEnabled(false);
+            local.setEnabled(false);
+            Address previous = (Address) local.getSelectedItem();
+            error.setText("Reading adapters…");
+            new SwingWorker<List<Address>, Void>() {
+                @Override protected List<Address> doInBackground() throws SocketException {
+                    return addresses();
                 }
-                error.setText(local.getItemCount() == 0 ? "No active LAN IPv4 address found." : " ");
-            } catch (SocketException failure) { error.setText("Cannot inspect adapters: " + failure.getMessage()); }
-        };
-        JButton refreshButton = new JButton("Refresh adapters"); refreshButton.addActionListener(e -> refresh.run());
-        JPanel form = new JPanel(new GridLayout(0,1,4,6));
+
+                @Override protected void done() {
+                    try {
+                        List<Address> active = get();
+                        local.setModel(new DefaultComboBoxModel<>(active.toArray(Address[]::new)));
+                        if (previous != null) {
+                            active.stream().filter(address -> address.ip().equals(previous.ip())).findFirst()
+                                    .ifPresent(local::setSelectedItem);
+                        }
+                        error.setText(active.isEmpty() ? "No active LAN IPv4 address found." : " ");
+                    } catch (java.util.concurrent.ExecutionException failure) {
+                        local.removeAllItems();
+                        error.setText("Cannot inspect adapters: " + failure.getCause().getMessage());
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        error.setText("Adapter refresh interrupted.");
+                    } finally {
+                        local.setEnabled(true);
+                        refreshButton.setEnabled(true);
+                    }
+                }
+            }.execute();
+        });
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         JLabel localLabel = new JLabel("Local IPv4 address and adapter");
         localLabel.setLabelFor(local);
         JLabel peerLabel = new JLabel("Peer IPv4 address");
@@ -91,13 +112,18 @@ final class DesktopNetwork {
         form.add(refreshButton);
         form.add(peerLabel);
         form.add(peer);
-        JTextArea note = new JTextArea("Applies the peer IP to all three TCP workers, sets MPI ranks to two, and creates a new local machines file.\n\nNo firewall, hosts file, daemon or network adapter is changed. Both machines must already be on the same authorized LAN. Use Help > Test guide for the setup commands.", 6, 42);
+        JTextArea note = new JTextArea("Apply sets all three TCP hosts to the peer address and prepares a two-rank MPI machines file. Use an authorized LAN. See F1 for worker setup.", 4, 44);
         note.setWrapStyleWord(true); note.setLineWrap(true); note.setEditable(false); note.setOpaque(false);
-        form.add(note); form.add(error); refresh.run();
+        form.add(note);
+        form.add(error);
+        for (Component child : form.getComponents()) ((JComponent) child).setAlignmentX(Component.LEFT_ALIGNMENT);
+        DesktopAppearance.polishTables(form);
+        refreshButton.doClick(0);
         for (;;) {
             int result = JOptionPane.showConfirmDialog(parent, form, "Update network endpoints", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (result != JOptionPane.OK_OPTION) return null;
             try {
+                if (!local.isEnabled()) continue;
                 Address selected = (Address)local.getSelectedItem();
                 if (selected == null) throw new IllegalArgumentException("Select an active local adapter.");
                 return saveProfile(root, selected.ip(), peer.getText());

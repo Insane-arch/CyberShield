@@ -38,6 +38,17 @@ public final class DesktopAppearanceChecks {
             require(!expected.equals(DesktopNetwork.findBackend(root)),"Incomplete backend rejected");
             Files.createFile(classes.resolve("MultiWorkerCoordinator.class"));
             require(expected.equals(DesktopNetwork.findBackend(root)),"Integrated backend discovered");
+            Path libraries = Files.createDirectories(root.resolve("mpj/lib"));
+            Files.createFile(libraries.resolve("starter.jar"));
+            try {
+                MpjEnvironment.at(libraries.getParent().toString());
+                throw new AssertionError("Incomplete MPJ accepted");
+            } catch (IllegalArgumentException invalid) {
+                require(invalid.getMessage().contains("mpj.jar"), "Missing MPJ library guidance");
+            }
+            Files.createFile(libraries.resolve("mpj.jar"));
+            require(MpjEnvironment.at(libraries.getParent().toString()).home().equals(libraries.getParent()),
+                    "Runtime override resolves the selected installation");
             var preferences = java.util.prefs.Preferences.userRoot().node("CyberShieldChecks/" + java.util.UUID.randomUUID());
             try {
                 DesktopPreferences.setBackendDirectory(preferences, expected.toString());

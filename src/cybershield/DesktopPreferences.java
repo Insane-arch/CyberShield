@@ -58,6 +58,23 @@ final class DesktopPreferences {
         return directory.normalize();
     }
 
+    static int timeout(String key, int fallback) {
+        int value = PREFERENCES.getInt(key, fallback);
+        return value >= 1 && value <= 3_600_000 ? value : fallback;
+    }
+
+    static String mpjHome() {
+        return PREFERENCES.get("mpjHome", "");
+    }
+
+    static void saveExecution(String backend, String mpj, int connect, int read) {
+        if (!mpj.isBlank()) MpjEnvironment.at(mpj);
+        setBackendDirectory(backend);
+        PREFERENCES.put("mpjHome", mpj.strip());
+        PREFERENCES.putInt("connect", connect);
+        PREFERENCES.putInt("read", read);
+    }
+
     static void restoreWindow(JFrame frame) {
         Dimension minimum = frame.getMinimumSize();
         Rectangle saved = new Rectangle(PREFERENCES.getInt("window.x", frame.getX()),

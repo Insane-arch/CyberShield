@@ -19,15 +19,14 @@ final class MpjExecutionService {
             + "\\s+(\\d{1,3})\\s+(\\d{1,3})"
             + "\\s+(\\d{1,3})\\s+(PASS|FAIL)\\s*$");
 
-    private final NativeProcessExecutor processes =
-            new NativeProcessExecutor();
 
     DistributedResult execute(
             MpjConfiguration config,
             Consumer<String> output)
             throws IOException, InterruptedException {
 
-        var environment = MpjEnvironment.discover();
+        var environment = MpjEnvironment.preferred();
+        var processes = new NativeProcessExecutor(java.util.Map.of("MPJ_HOME", environment.home().toString()));
         var core = config.classes();
         var mpi = core.resolve("mpi");
 
