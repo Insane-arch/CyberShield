@@ -17,11 +17,15 @@ The network diagram displays a copied simulation snapshot. A pulse marks a newly
 
 **Application overview** displays the local processor count, Java version, CUDA build and device probe, compiled distributed classes, MPJ runtime libraries, and the five most recent saved runs. Use **Refresh** after building components or updating history. Verify GPU execution and remote connectivity through the relevant workspace tests. Desktop TCP backend discovery checks the integrated `backend/out` first and retains the previous fallbacks.
 
-![Network simulation workspace at launch](premium-desktop-baseline.png)
+### Appearance
 
-The screenshot shows the initial desktop upgrade running on Windows with 125% display scaling.
+Obsidian is the default for a new profile. Existing preferences are respected. Press **Ctrl+,**, select **Obsidian** or **Porcelain**, then choose **Save settings**. The palette changes immediately without rebuilding the simulation. **Reduce motion** is also remembered.
 
-Choose **Dark theme on next launch** in **View → Settings** to save the theme preference. Reopen CyberShield to apply the selected palette to all workspaces. **Reduce motion** takes effect immediately and is remembered between launches.
+![Obsidian after one step on a seven-computer chain](obsidian-network.png)
+
+![Porcelain after one step on the same topology](porcelain-network.png)
+
+The diagram shows healthy and compromised proportions. Select a computer to inspect its neighbors. The CPU workspace shows elapsed time after execution.
 
 The CPU workspace separates workload, execution mode and benchmark inputs. Results retain final state, step history, per-mode timing, scheduling views and CSV export. CUDA shows the selected launch geometry and verified scenario count. Check **GPU information** for live diagnostics and **Help → Test guide** for build commands.
 
@@ -29,8 +33,18 @@ The distributed workspace identifies managed loopback TCP, configured TCP, local
 
 Performance charts display measured time in its recorded scope. Computation, CUDA including transfers, and subprocess wall time have separate views. Speedup divides the matching sequential time by the selected mode's time. Efficiency divides speedup by recorded parallelism where available. Missing ratios are marked **Unavailable**, and distributed allocation bars show each observed executor's share of verified tasks.
 
-**View → Settings** can save a default compiled backend directory. A missing or invalid saved directory falls back to automatic discovery. **Restore defaults** stages the default appearance, motion, and backend settings. Choose **Save settings** to apply them. The full shortcut reference is under **Help → Keyboard shortcuts**.
+### Execution settings and feedback
 
-The status bar briefly reports saved runs and execution or configuration errors while you work. Use each workspace's results and output to inspect the full details.
+In **View → Settings**, choose the compiled backend directory and MPJ Express installation, or leave them blank for automatic backend discovery and the MPJ_HOME environment variable. Set TCP connect and read timeouts in milliseconds. Restart to use the new startup defaults. **Restore defaults** stages changes until you choose **Save settings**. See **Help → Keyboard shortcuts** for the full shortcut list.
 
-In **History and reports**, filter by workspace or search saved metadata, then select a row to see the execution mode, result count and details. Use **Clear filters** to return to all runs. **Export CSV** preserves the recorded data and **Save report** generates the selected presentation format.
+In Distributed, use **Show configuration** to reopen the controls after starting a run. Readiness checks describe local prerequisites. Run a batch against authorized endpoints to verify connectivity. After cancelling a physical job, check the remote workers independently.
+
+Press **Escape** to dismiss a transient status message. The CUDA, distributed and comparison transcripts retain up to 131,072 characters and mark omitted output. Verification and exports use the full results.
+
+### History and reports
+
+Filter by workspace, execution mode, verification and local date or search saved metadata. Use **Clear filters** to reset. Select a benchmark under **Result rows**, then open **Timing trend** to see up to ten recent verified measurements with matching settings and timing scope. A trend needs two comparable runs.
+
+**Preview** shows plain text and summarizes runs over 1,000 rows. Long previews may be shortened. **Export CSV** preserves recorded data. Choose **Save report** for plain text or Markdown and enable result rows for the full table.
+
+See the [Obsidian release notes](obsidian.md) for build steps, verification and limitations.
