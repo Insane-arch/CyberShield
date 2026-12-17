@@ -6,3 +6,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | --- | --- | --- | --- | --- |
 | HAMZA | 1.1 shell, fullscreen, themes and responsive layouts | Reused. Fresh build, all 21 application checks, appearance, shell, reduced motion, fullscreen, network and dual theme visual run passed | ccb2ecf | Single Windows display |
 | HAMZA | Palette, focus and presentation | Command checks, shell tests and palette capture passed | 1a4b127 | Only enabled actions appear |
+| HAMZA | Scenario engine, serialization and advisor | Template round trips, 128 nodes, isolation, protection and CPU parity passed | a8a81d1 | Deterministic candidate set, single source, Java engines only |
