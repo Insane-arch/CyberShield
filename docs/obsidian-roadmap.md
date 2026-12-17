@@ -8,3 +8,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Palette, focus and presentation | Command checks, shell tests and palette capture passed | 1a4b127 | Only enabled actions appear |
 | HAMZA | Scenario engine, serialization and advisor | Template round trips, 128 nodes, isolation, protection and CPU parity passed | a8a81d1 | Deterministic candidate set, single source, Java engines only |
 | HAMZA | Editor, comparison and replay | UI test passed for undo, redo, batch, application and step selection | 4d04072 | 24 queued scenarios, 40 edits, 128 steps, 128 nodes |
+| HAMZA | Execution advisor | Real comparison and mismatched configuration exclusion passed | 064ea35 | Remote availability is never inferred |

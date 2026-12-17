@@ -35,6 +35,7 @@ final class DistributedDashboardPanel extends JPanel {
     private boolean activeCluster, cancellationRequested;
     private final Path root;
     private DesktopNetwork.Profile profile;
+    private final ClusterDashboard clusterDashboard=new ClusterDashboard();
 
     DistributedDashboardPanel() { this(ignored -> {}); }
     DistributedDashboardPanel(Consumer<HistoryRecord> history) {
@@ -124,6 +125,12 @@ final class DistributedDashboardPanel extends JPanel {
             top.revalidate();
         });
         headActions.add(configure, 0);
+        var diagnostics=new JButton("Worker diagnostics");
+        diagnostics.addActionListener(e -> {
+            try {clusterDashboard.show(this,selectedConfiguration(),number(ranks),machines.getText().strip(),profile);}
+            catch(IllegalArgumentException invalid){status.setText(invalid.getMessage());}
+        });
+        headActions.add(diagnostics);
 
         add(results, BorderLayout.CENTER);
 
@@ -249,6 +256,7 @@ final class DistributedDashboardPanel extends JPanel {
                     status.setForeground(cancelled ? DesktopAppearance.MUTED
                             : verified != null ? DesktopAppearance.SUCCESS : DesktopAppearance.ERROR);
                     status.setToolTipText(diagnostic == null || diagnostic.isBlank() ? null : diagnostic);
+                    if (!cancelled && verified != null && !mpi) clusterDashboard.verified(tcp);
                     if (!cancelled && verified == null) {
                         DesktopAppearance.notifyStatus(this, "Distributed execution failed. See Run output.", true);
                     }
