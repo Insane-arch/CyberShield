@@ -255,6 +255,10 @@ public final class DesktopAppearance {
         }
     }
 
+    static void compact(JTabbedPane tabs, boolean compact) {
+        if (tabs.getUI() instanceof NavigationUI navigation) navigation.setCompact(compact);
+    }
+
     static void configureNavigation(JTabbedPane tabs) {
         tabs.setTabPlacement(JTabbedPane.LEFT);
         tabs.setTabLayoutPolicy(JTabbedPane.WRAP_TAB_LAYOUT);

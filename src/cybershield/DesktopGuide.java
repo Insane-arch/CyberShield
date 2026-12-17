@@ -30,6 +30,9 @@ final class DesktopGuide {
         shortcuts.addActionListener(event -> JOptionPane.showMessageDialog(frame, """
                 F1                    Test guide
                 F11                   Fullscreen / restore (Esc to exit)
+                Ctrl+K                Search commands
+                Ctrl+Shift+P           Presentation
+                Ctrl+Shift+F           Focus results
                 Ctrl+B                Compact sidebar
                 Ctrl+,                Settings
                 Escape                Dismiss a notice or close a dialog

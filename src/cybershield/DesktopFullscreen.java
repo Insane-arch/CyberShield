@@ -32,6 +32,7 @@ final class DesktopFullscreen extends ComponentAdapter implements KeyEventDispat
         menu.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
         menu.addActionListener(e -> toggle());
         view.add(menu);
+        new DesktopCommands(frame, (JTabbedPane) frame.getContentPane(), menu);
         button.setIcon(new Icon() {
             public int getIconWidth() { return 16; }
             public int getIconHeight() { return 16; }

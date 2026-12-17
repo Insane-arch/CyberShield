@@ -1,0 +1,7 @@
+# Obsidian 3.0 development tracker
+
+Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin after fetching. The integrated backend sources match Sultan’s `origin/sultan-release-hardening` at `f5a7862`. The older distributed development tip was `7d89ad1`.
+
+| Owner | Feature | Implementation and verification | Commit | Limits |
+| --- | --- | --- | --- | --- |
+| HAMZA | 1.1 shell, fullscreen, themes and responsive layouts | Reused. Fresh build, all 21 application checks, appearance, shell, reduced motion, fullscreen, network and dual theme visual run passed | ccb2ecf | Single Windows display |
