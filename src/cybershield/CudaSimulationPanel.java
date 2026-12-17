@@ -225,7 +225,7 @@ final class CudaSimulationPanel extends JPanel {
 
     @Override
     public void removeNotify() {
-        cancelSimulation();
+        if (!DesktopFullscreen.changing(this)) cancelSimulation();
         super.removeNotify();
     }
 }

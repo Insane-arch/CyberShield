@@ -93,7 +93,7 @@ final class DesktopPreferences {
         if (flag("window.maximized")) frame.setExtendedState(Frame.MAXIMIZED_BOTH);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) {
-                if (frame.getGraphicsConfiguration().getDevice().getFullScreenWindow() == frame) return;
+                if (frame.isUndecorated()) return;
                 int state = frame.getExtendedState();
                 putFlag("window.maximized", (state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH);
                 if (state == Frame.NORMAL) {

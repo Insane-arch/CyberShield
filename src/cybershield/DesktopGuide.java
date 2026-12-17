@@ -29,7 +29,7 @@ final class DesktopGuide {
         JMenuItem shortcuts = new JMenuItem("Keyboard shortcuts");
         shortcuts.addActionListener(event -> JOptionPane.showMessageDialog(frame, """
                 F1                    Test guide
-                F11                   Fullscreen / restore
+                F11                   Fullscreen / restore (Esc to exit)
                 Ctrl+B                Compact sidebar
                 Ctrl+,                Settings
                 Escape                Dismiss a notice or close a dialog

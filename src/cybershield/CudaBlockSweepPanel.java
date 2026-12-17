@@ -285,7 +285,7 @@ final class CudaBlockSweepPanel extends JPanel {
     }
 
     @Override public void removeNotify() {
-        cancel();
+        if (!DesktopFullscreen.changing(this)) cancel();
         super.removeNotify();
     }
 

@@ -156,7 +156,7 @@ final class CudaDiagnosticsPanel extends JPanel {
     }
 
     @Override public void removeNotify() {
-        if (worker != null) {
+        if (!DesktopFullscreen.changing(this) && worker != null) {
             worker.cancel(true);
         }
         super.removeNotify();

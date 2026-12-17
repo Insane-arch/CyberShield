@@ -166,7 +166,10 @@ final class DistributedDashboardPanel extends JPanel {
         status.setForeground(DesktopAppearance.MUTED);status.setText("Endpoints updated. Restart workers/daemons if required and run a test.");
     }
     private void cancelRun(){if(active!=null){cancellationRequested=true;cancel.setEnabled(false);status.setText("Cancelling distributed run…");active.interrupt();}}
-    @Override public void removeNotify(){cancelRun();super.removeNotify();}
+    @Override public void removeNotify(){
+        if (!DesktopFullscreen.changing(this)) cancelRun();
+        super.removeNotify();
+    }
 
     private void start(boolean mpi,boolean cluster) {
         if(active!=null)return;

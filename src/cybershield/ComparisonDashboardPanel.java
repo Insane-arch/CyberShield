@@ -192,7 +192,7 @@ final class ComparisonDashboardPanel extends JPanel {
     }
 
     @Override public void removeNotify() {
-        cancelRun();
+        if (!DesktopFullscreen.changing(this)) cancelRun();
         super.removeNotify();
     }
 }

@@ -164,20 +164,17 @@ public final class CudaDeviceInfoPanel extends JPanel {
     public void addNotify() {
 
         super.addNotify();
-
-        refresh();
+        if (!DesktopFullscreen.changing(this)) refresh();
     }
 
     @Override
     public void removeNotify() {
-
-        if (worker != null) {
+        if (!DesktopFullscreen.changing(this) && worker != null) {
 
             worker.cancel(true);
 
             worker = null;
         }
-
         super.removeNotify();
     }
 

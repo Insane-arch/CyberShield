@@ -263,19 +263,9 @@ public final class DesktopAppearance {
         });
         view.add(compact);
         view.add(DesktopSettings.menuItem(frame, tabs));
-        JCheckBoxMenuItem fullscreen = new JCheckBoxMenuItem("Fullscreen");
-        fullscreen.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0));
-        fullscreen.addActionListener(event -> {
-            if (fullscreen.isSelected()) {
-                GraphicsDevice screen = frame.getGraphicsConfiguration().getDevice();
-                screen.setFullScreenWindow(frame);
-            } else {
-                frame.getGraphicsConfiguration().getDevice().setFullScreenWindow(null);
-            }
-        });
         view.add(maximize);
-        view.add(fullscreen);
         bar.add(view);
+        DesktopFullscreen.install(frame, bar, view, maximize);
         bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER));
         bar.revalidate(); bar.repaint();
     }
