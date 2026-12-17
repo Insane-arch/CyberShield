@@ -6,10 +6,15 @@ The sidebar opens the network simulation, CUDA, CPU, distributed, performance co
 | --- | --- |
 | F1 | Open the interactive test guide |
 | Ctrl+Shift+N | Open shared network configuration |
-| F11 | Enter or exit fullscreen |
+| F11 | Toggle borderless fullscreen on the current display |
+| Escape | Leave fullscreen when the main window has focus |
 | Ctrl+, | Open desktop settings |
 | Ctrl+B | Expand or collapse the sidebar |
 | Alt+1 through Alt+6 | Open a workspace directly |
+
+The button at the right of the menu bar also toggles fullscreen. F11 restores the previous size, position and maximized state. Modal dialogs handle their own Escape key. **View → Maximize / restore** keeps the Windows title bar and is available in windowed mode.
+
+Below 1,140 logical pixels of workspace width the sidebar automatically shows icons. Widen the window to return to your saved sidebar preference. Hover over an icon to see its name and keyboard shortcut.
 
 Use **Reduce motion** in **View → Settings** to suppress decorative transitions and propagation pulses. The JVM option `-Dcybershield.reduceMotion=true` starts the application with reduced motion.
 
@@ -39,7 +44,7 @@ In **View → Settings**, choose the compiled backend directory and MPJ Express 
 
 In Distributed, use **Show configuration** to reopen the controls after starting a run. Readiness checks describe local prerequisites. Run a batch against authorized endpoints to verify connectivity. After cancelling a physical job, check the remote workers independently.
 
-Press **Escape** to dismiss a transient status message. The CUDA, distributed and comparison transcripts retain up to 131,072 characters and mark omitted output. Verification and exports use the full results.
+In windowed mode, press **Escape** to dismiss a transient status message. The CUDA, distributed and comparison transcripts retain up to 131,072 characters and mark omitted output. Verification and exports use the full results.
 
 ### History and reports
 
