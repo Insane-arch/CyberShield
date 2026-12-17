@@ -78,8 +78,8 @@ final class CudaOptimizationPanel extends JPanel {
             return numeric.getTableCellRendererComponent(grid, String.format(Locale.ROOT, format, value),
                     selected, focus, row, column);
         });
-        var baselineBar = createBar(new Color(47, 91, 159));
-        var optimizedBar = createBar(new Color(12, 125, 115));
+        var baselineBar = createBar(DesktopAppearance.SERIES_ONE);
+        var optimizedBar = createBar(DesktopAppearance.SERIES_TWO);
         table.getColumnModel().getColumn(4).setCellRenderer((grid, value, selected, focus, row, column) ->
                 renderBar(baselineBar, (double) value, selected ? grid.getSelectionBackground() : grid.getBackground()));
         table.getColumnModel().getColumn(5).setCellRenderer((grid, value, selected, focus, row, column) ->

@@ -17,8 +17,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
 final class CudaPerformancePanel extends JPanel {
-    private static final Color CPU = new Color(47, 91, 159);
-    private static final Color GPU = new Color(12, 125, 115);
+    private static final Color CPU = DesktopAppearance.SERIES_ONE;
+    private static final Color GPU = DesktopAppearance.SERIES_TWO;
 
     private final JTabbedPane charts = new JTabbedPane();
 

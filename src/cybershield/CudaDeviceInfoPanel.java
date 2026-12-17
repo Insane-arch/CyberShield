@@ -15,10 +15,6 @@ import java.util.concurrent.ExecutionException;
  */
 public final class CudaDeviceInfoPanel extends JPanel {
 
-    private static final Color NAVY = new Color(15, 23, 42);
-    private static final Color CYAN = new Color(34, 211, 238);
-    private static final Color GREEN = new Color(22, 163, 74);
-    private static final Color RED = new Color(220, 38, 38);
 
     private final CudaDeviceInfoService service;
 
@@ -71,7 +67,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
 
         JPanel header = new JPanel(new BorderLayout(12, 10));
 
-        header.setBackground(NAVY);
+        header.setBackground(DesktopAppearance.SURFACE);
 
         header.setBorder(
                 BorderFactory.createEmptyBorder(18, 20, 18, 20)
@@ -80,9 +76,9 @@ public final class CudaDeviceInfoPanel extends JPanel {
         JLabel title = new JLabel("CUDA GPU Information");
 
         title.setFont(new Font("SansSerif", Font.BOLD, 25));
-        title.setForeground(CYAN);
+        title.setForeground(DesktopAppearance.INK);
 
-        status.setForeground(Color.WHITE);
+        status.setForeground(DesktopAppearance.INK);
 
         JPanel heading = new JPanel(new GridLayout(2, 1, 0, 8));
         heading.setOpaque(false);
@@ -116,7 +112,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
 
         memoryBar.setStringPainted(true);
         memoryBar.setString("GPU memory utilization: --");
-        memoryBar.setForeground(GREEN);
+        memoryBar.setForeground(DesktopAppearance.SERIES_ONE);
         memoryBar.setPreferredSize(new Dimension(300, 25));
 
         controls.add(memoryBar, BorderLayout.SOUTH);
@@ -205,7 +201,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
         clearDisplay();
 
         status.setText("Detecting CUDA devices...");
-        status.setForeground(CYAN);
+        status.setForeground(DesktopAppearance.INK);
 
         refreshButton.setEnabled(false);
 
@@ -329,7 +325,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
                 "READY | GPU information successfully retrieved"
         );
 
-        status.setForeground(new Color(74, 222, 128));
+        status.setForeground(DesktopAppearance.SUCCESS);
 
         showSelectedDevice();
     }
@@ -338,7 +334,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
 
         status.setText("UNAVAILABLE | GPU retrieval failed");
 
-        status.setForeground(new Color(248, 113, 113));
+        status.setForeground(DesktopAppearance.ERROR);
 
         status.setToolTipText(message);
 
@@ -348,7 +344,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
 
         deviceSelector.setEnabled(false);
 
-        memoryBar.setForeground(RED);
+        memoryBar.setForeground(DesktopAppearance.ERROR);
 
         memoryBar.setString("GPU information unavailable");
     }
@@ -500,7 +496,7 @@ public final class CudaDeviceInfoPanel extends JPanel {
                 (int) Math.round(memory.memoryUsagePercent())
         );
 
-        memoryBar.setForeground(GREEN);
+        memoryBar.setForeground(DesktopAppearance.SERIES_ONE);
 
         memoryBar.setString(
                 String.format(

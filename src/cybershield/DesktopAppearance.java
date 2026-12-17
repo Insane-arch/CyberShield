@@ -13,20 +13,17 @@ import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.*;
 import javax.swing.plaf.metal.DefaultMetalTheme;
 import javax.swing.plaf.metal.MetalLookAndFeel;
-import javax.swing.plaf.metal.OceanTheme;
 import javax.swing.table.DefaultTableCellRenderer;
 
 /** Visual layer only: preserves existing Swing controls and execution contracts. */
 public final class DesktopAppearance {
-    static final Color NAVY = new Color(0x0C1626), CYAN = new Color(0x22D3EE);
-    private static final Color SIDEBAR_TEXT = new Color(0xDEEAF6), SELECTED = new Color(0x1E374D),
-            NAVY_END = new Color(0x132336), ON_ACCENT = Color.WHITE;
-    static Color INK = new Color(0x0F172A), MUTED = new Color(0x526379),
-            CANVAS = new Color(0xF1F5F9), BORDER = new Color(0xDCE5EF),
-            SURFACE = Color.WHITE, PRIMARY = new Color(0x08708B),
-            SUCCESS = new Color(0x047857), ERROR = new Color(0xB91C1C);
-    private static Color stripe = new Color(0xF7FAFD), hover = new Color(0xE1F2F8),
-            disabled = new Color(0xE6EBF1), selected = new Color(0xCFFAFE);
+    static Color INK, MUTED, CANVAS, BORDER, SURFACE, PRIMARY, SUCCESS, ERROR, WARNING;
+    private static Color sidebar, stripe, hover, disabled, selected, strong;
+    static final Color SERIES_ONE = new Color(0x60606B);
+    static final Color SERIES_TWO = new Color(0x767688);
+    static final Color SERIES_THREE = new Color(0x52525A);
+    static { palette(true); }
+
     private static boolean dark;
     private static final String[] DESCRIPTIONS = {
             "Interactive propagation and containment", "Native GPU execution and diagnostics",
@@ -47,21 +44,28 @@ public final class DesktopAppearance {
         install(DesktopPreferences.flag("dark"));
     }
 
-    static void install(boolean darkTheme) {
+    private static void palette(boolean darkTheme) {
         dark = darkTheme;
-        CANVAS = shade(0xF1F5F9, 0x080F1C);
-        SURFACE = shade(0xFFFFFF, 0x111E30);
-        BORDER = shade(0xDCE5EF, 0x26384D);
-        INK = shade(0x0F172A, 0xF1F5F9);
-        MUTED = shade(0x526379, 0x94A3B8);
-        PRIMARY = shade(0x08708B, 0x22D3EE);
-        SUCCESS = shade(0x047857, 0x34D399);
-        ERROR = shade(0xB91C1C, 0xF87171);
-        stripe = shade(0xF7FAFD, 0x142237);
-        hover = shade(0xE1F2F8, 0x17263A);
-        disabled = shade(0xE6EBF1, 0x1B293B);
-        selected = shade(0xCFFAFE, 0x25475C);
-        MetalLookAndFeel.setCurrentTheme(dark ? new DarkMetalTheme() : new OceanTheme());
+        CANVAS = shade(0xF5F4F1, 0x111113);
+        sidebar = shade(0xECEBE8, 0x161618);
+        SURFACE = shade(0xFFFFFF, 0x1A1A1D);
+        BORDER = shade(0xDCDAD6, 0x2B2B30);
+        strong = shade(0xAAA9A5, 0x414148);
+        INK = shade(0x242426, 0xF4F4F5);
+        MUTED = shade(0x646468, 0xA1A1AA);
+        PRIMARY = shade(0x242426, 0xE4E4E7);
+        SUCCESS = shade(0x32664B, 0x85B59D);
+        ERROR = shade(0x993F48, 0xD68A90);
+        WARNING = shade(0x825918, 0xC2A477);
+        stripe = shade(0xFAF9F7, 0x222226);
+        hover = shade(0xE7E6E3, 0x29292E);
+        disabled = stripe;
+        selected = shade(0xDEDDDA, 0x303035);
+    }
+
+    static void install(boolean darkTheme) {
+        palette(darkTheme);
+        MetalLookAndFeel.setCurrentTheme(new DesktopMetalTheme());
         try { UIManager.setLookAndFeel(new MetalLookAndFeel()); }
         catch (UnsupportedLookAndFeelException ignored) { }
         UIDefaults defaults = UIManager.getDefaults();
@@ -102,10 +106,14 @@ public final class DesktopAppearance {
         UIManager.put("Table.rowHeight", 32);
         UIManager.put("Table.selectionBackground", selected);
         UIManager.put("Table.selectionForeground", INK);
-        UIManager.put("TableHeader.background", NAVY);
-        UIManager.put("TableHeader.foreground", ON_ACCENT);
+        UIManager.put("TableHeader.background", sidebar);
+        UIManager.put("TableHeader.foreground", INK);
         UIManager.put("TableHeader.font", new FontUIResource("Segoe UI", Font.BOLD, 13));
-        UIManager.put("ProgressBar.foreground", PRIMARY);
+        UIManager.put("ProgressBar.foreground", SERIES_ONE);
+        UIManager.put("ProgressBar.selectionForeground", Color.WHITE);
+        UIManager.put("ProgressBar.selectionBackground", INK);
+        UIManager.put("Separator.foreground", BORDER);
+        UIManager.put("ScrollPane.border", BorderFactory.createLineBorder(BORDER));
         UIManager.put("ProgressBar.background", disabled);
         UIManager.put("TabbedPane.background", CANVAS);
         UIManager.put("TabbedPane.foreground", INK);
@@ -128,8 +136,8 @@ public final class DesktopAppearance {
         return new Color(dark ? darkValue : light);
     }
 
-    private static final class DarkMetalTheme extends DefaultMetalTheme {
-        @Override public String getName() { return "CyberShield Dark"; }
+    private static final class DesktopMetalTheme extends DefaultMetalTheme {
+        @Override public String getName() { return dark ? "Obsidian" : "Porcelain"; }
         @Override protected ColorUIResource getPrimary1() { return new ColorUIResource(BORDER); }
         @Override protected ColorUIResource getPrimary2() { return new ColorUIResource(selected); }
         @Override protected ColorUIResource getPrimary3() { return new ColorUIResource(hover); }
@@ -137,7 +145,7 @@ public final class DesktopAppearance {
         @Override protected ColorUIResource getSecondary2() { return new ColorUIResource(BORDER); }
         @Override protected ColorUIResource getSecondary3() { return new ColorUIResource(SURFACE); }
         @Override protected ColorUIResource getBlack() { return new ColorUIResource(INK); }
-        @Override protected ColorUIResource getWhite() { return new ColorUIResource(CANVAS); }
+        @Override protected ColorUIResource getWhite() { return new ColorUIResource(SURFACE); }
         @Override public ColorUIResource getFocusColor() { return new ColorUIResource(PRIMARY); }
         @Override public ColorUIResource getInactiveControlTextColor() { return new ColorUIResource(MUTED); }
         @Override public ColorUIResource getInactiveSystemTextColor() { return new ColorUIResource(MUTED); }
@@ -146,8 +154,8 @@ public final class DesktopAppearance {
     static void configureNavigation(JTabbedPane tabs) {
         tabs.setTabPlacement(JTabbedPane.LEFT);
         tabs.setTabLayoutPolicy(JTabbedPane.WRAP_TAB_LAYOUT);
-        tabs.setBackground(NAVY);
-        tabs.setForeground(SIDEBAR_TEXT);
+        tabs.setBackground(sidebar);
+        tabs.setForeground(MUTED);
         tabs.setFont(new Font("Segoe UI", Font.BOLD, 13));
         tabs.setUI(new NavigationUI());
         for (int index = 0; index < tabs.getTabCount(); index++) {
@@ -284,12 +292,12 @@ public final class DesktopAppearance {
             super.installListeners();
             animator = new Timer(16, e -> {
                 if (tabPane == null || !tabPane.isShowing() || reducedMotion) { animator.stop(); if (tabPane != null) tabPane.repaint(); return; }
-                if (System.nanoTime() - started >= 220_000_000L) animator.stop();
+                if (System.nanoTime() - started >= 160_000_000L) animator.stop();
                 tabPane.repaint();
             });
             animator.setCoalesce(true);
             resizeTimer = new Timer(16, event -> {
-                double elapsed = (System.nanoTime() - widthStarted) / 210_000_000.0;
+                double elapsed = (System.nanoTime() - widthStarted) / 220_000_000.0;
                 if (!motionEnabled() || elapsed >= 1) {
                     resizeTimer.stop();
                     setSidebarWidth(widthTarget);
@@ -363,7 +371,7 @@ public final class DesktopAppearance {
             if (targetY == Integer.MIN_VALUE || reducedMotion || !tabPane.isShowing()) {
                 targetY = next; currentY = fromY = next; if (animator != null) animator.stop(); return next;
             }
-            double elapsed = (now - started) / 220_000_000.0;
+            double elapsed = (now - started) / 160_000_000.0;
             currentY = fromY + (targetY - fromY)*ease(elapsed);
             if (next != targetY) { fromY = currentY; targetY = next; started = now; animator.start(); }
             else if (elapsed >= 1) animator.stop();
@@ -376,46 +384,46 @@ public final class DesktopAppearance {
                 int w = calculateTabAreaWidth(p, runCount, maxTabWidth);
                 int x = tabPane.getInsets().left, y = tabPane.getInsets().top;
                 g.clipRect(x, y, w, tabPane.getHeight()-y);
-                g.setPaint(new GradientPaint(x, y, NAVY, x + w, y + tabPane.getHeight(), NAVY_END));
+                g.setColor(sidebar);
                 g.fillRect(x, y, w, tabPane.getHeight());
                 // Brand mark and product title.
-                g.setColor(new Color(27, 65, 84)); g.fillRoundRect(x+16, y+19, 37, 37, 12, 12);
-                drawShield(g, x+25, y+26, 19, CYAN);
-                g.setFont(new Font("Segoe UI", Font.BOLD, 22)); g.setColor(ON_ACCENT);
+                g.setColor(DesktopAppearance.selected); g.fillRoundRect(x+16, y+19, 37, 37, 12, 12);
+                drawShield(g, x+25, y+26, 19, INK);
+                g.setFont(new Font("Segoe UI", Font.BOLD, 19)); g.setColor(INK);
                 if (sidebarWidth >= 150) g.drawString("CyberShield", x+62, y+36);
-                g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(new Color(154, 179, 202));
-                if (sidebarWidth >= 160) g.drawString("PDC CONTROL CENTER", x+63, y+51);
-                g.setColor(new Color(48, 70, 91)); g.drawLine(x+16, y+72, x+w-16, y+72);
-                g.setFont(new Font("Segoe UI", Font.BOLD, 10)); g.setColor(new Color(137, 163, 187));
+                g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(MUTED);
+                if (sidebarWidth >= 160) g.drawString("Containment simulator", x+63, y+51);
+                g.setColor(BORDER); g.drawLine(x+16, y+72, x+w-16, y+72);
+                g.setFont(new Font("Segoe UI", Font.BOLD, 10)); g.setColor(MUTED);
                 if (sidebarWidth >= 110) g.drawString("WORKSPACES", x+19, y+94);
                 if (selectedIndex >= 0 && selectedIndex < rects.length) {
                     Rectangle b = rects[selectedIndex];
                     int animated = (int)Math.round(selectedY(b.y));
-                    g.setColor(SELECTED); g.fillRoundRect(b.x+1, animated+4, b.width-2, b.height-8, 15, 15);
-                    g.setColor(CYAN); g.fillRoundRect(b.x+1, animated+12, 4, b.height-24, 4, 4);
+                    g.setColor(DesktopAppearance.selected); g.fillRoundRect(b.x+1, animated+4, b.width-2, b.height-8, 10, 10);
+                    g.setColor(INK); g.fillRoundRect(b.x+1, animated+12, 4, b.height-24, 4, 4);
                 }
                 super.paintTabArea(g, p, selectedIndex);
                 int footer = tabPane.getHeight()-62;
                 int bottom = rects.length == 0 ? 0 : rects[Math.max(0,tabPane.getTabCount()-1)].y + rects[Math.max(0,tabPane.getTabCount()-1)].height;
                 if (sidebarWidth >= 190 && footer > bottom+18) {
-                    g.setColor(new Color(48,70,91)); g.drawLine(x+16, footer, x+w-16, footer);
-                    g.setFont(new Font("Segoe UI", Font.BOLD, 11)); g.setColor(SIDEBAR_TEXT);
+                    g.setColor(BORDER); g.drawLine(x+16, footer, x+w-16, footer);
+                    g.setFont(new Font("Segoe UI", Font.BOLD, 11)); g.setColor(MUTED);
                     g.drawString("F1  ·  Test guide", x+19, footer+21);
-                    g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(new Color(144,168,189));
+                    g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(MUTED);
                     g.drawString("Ctrl+Shift+N  ·  Network setup", x+19, footer+40);
                 }
             } finally { g.dispose(); }
         }
         @Override protected void paintTabBackground(Graphics graphics, int p, int i, int x, int y, int w, int h, boolean selected) {
             if (!selected && hover == i) {
-                graphics.setColor(new Color(25, 46, 65)); graphics.fillRoundRect(x+1,y+4,w-2,h-8,15,15);
+                graphics.setColor(DesktopAppearance.hover); graphics.fillRoundRect(x+1,y+4,w-2,h-8,10,10);
             }
         }
         @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean selected) { }
         @Override protected void paintText(Graphics graphics, int p, Font font, FontMetrics fm, int i, String title, Rectangle r, boolean selected) {
             Graphics2D g = smooth(graphics);
             try {
-                Rectangle b = rects[i]; Color color = selected ? CYAN : SIDEBAR_TEXT;
+                Rectangle b = rects[i]; Color color = selected ? INK : MUTED;
                 g.clip(b);
                 int iconX = sidebarWidth < 80 ? b.x + (b.width - 18) / 2 : b.x + 14;
                 drawNavIcon(g, i, iconX, b.y + (b.height - 18) / 2, color);
@@ -426,7 +434,7 @@ public final class DesktopAppearance {
             } finally { g.dispose(); }
         }
         @Override protected void paintFocusIndicator(Graphics g, int p, Rectangle[] bounds, int i, Rectangle icon, Rectangle text, boolean selected) {
-            if (selected && tabPane.hasFocus()) { Rectangle r=bounds[i]; g.setColor(CYAN); g.drawRoundRect(r.x+7,r.y+7,r.width-15,r.height-15,12,12); }
+            if (selected && tabPane.hasFocus()) { Rectangle r=bounds[i]; g.setColor(INK); g.drawRoundRect(r.x+7,r.y+7,r.width-15,r.height-15,12,12); }
         }
     }
 
@@ -444,7 +452,7 @@ public final class DesktopAppearance {
         try {
             p.translate(x,y); p.setColor(color); p.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
             switch(index) {
-                case 0 -> { p.drawLine(4,4,14,4); p.drawLine(4,4,9,14); p.drawLine(14,4,9,14); for(int[] v:new int[][]{{4,4},{14,4},{9,14}}){p.setColor(NAVY);p.fillOval(v[0]-2,v[1]-2,5,5);p.setColor(color);p.drawOval(v[0]-2,v[1]-2,5,5);} }
+                case 0 -> { p.drawLine(4,4,14,4); p.drawLine(4,4,9,14); p.drawLine(14,4,9,14); for(int[] v:new int[][]{{4,4},{14,4},{9,14}}){p.setColor(sidebar);p.fillOval(v[0]-2,v[1]-2,5,5);p.setColor(color);p.drawOval(v[0]-2,v[1]-2,5,5);} }
                 case 1 -> {p.drawRoundRect(1,3,16,11,3,3);p.drawOval(5,5,7,7);p.drawLine(5,16,13,16);}
                 case 2 -> {p.drawRoundRect(4,4,10,10,2,2);p.drawRect(7,7,4,4);for(int k:new int[]{6,9,12}){p.drawLine(k,1,k,4);p.drawLine(k,14,k,17);p.drawLine(1,k,4,k);p.drawLine(14,k,17,k);}}
                 case 3 -> {p.drawRoundRect(6,1,6,5,2,2);p.drawRoundRect(1,12,6,5,2,2);p.drawRoundRect(11,12,6,5,2,2);p.drawLine(9,6,9,9);p.drawLine(4,9,14,9);p.drawLine(4,9,4,12);p.drawLine(14,9,14,12);}
@@ -482,7 +490,7 @@ public final class DesktopAppearance {
                 g.setColor(box.isEnabled() && checked ? PRIMARY : MUTED);
                 g.drawRoundRect(x + 1, y + 1, 14, 14, 5, 5);
                 if (checked) {
-                    g.setColor(!box.isEnabled() ? MUTED : dark ? NAVY : ON_ACCENT);
+                    g.setColor(!box.isEnabled() ? MUTED : CANVAS);
                     g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                     g.drawPolyline(new int[] {x + 4, x + 7, x + 12}, new int[] {y + 8, y + 11, y + 5}, 3);
                 }
@@ -495,7 +503,7 @@ public final class DesktopAppearance {
     private static final class InputBorder extends AbstractBorder implements UIResource {
         @Override public Insets getBorderInsets(Component c,Insets i){i.set(6,9,6,9);return i;}
         @Override public void paintBorder(Component c,Graphics graphics,int x,int y,int w,int h){
-            Graphics2D g=smooth(graphics);try{g.setColor(c.hasFocus()?PRIMARY:BORDER);g.setStroke(new BasicStroke(c.hasFocus()?1.6f:1f));g.drawRoundRect(x+1,y+1,Math.max(0,w-3),Math.max(0,h-3),9,9);}finally{g.dispose();}
+            Graphics2D g=smooth(graphics);try{g.setColor(c.hasFocus()?PRIMARY:strong);g.setStroke(new BasicStroke(c.hasFocus()?1.6f:1f));g.drawRoundRect(x+1,y+1,Math.max(0,w-3),Math.max(0,h-3),9,9);}finally{g.dispose();}
         }
     }
 
@@ -517,7 +525,7 @@ public final class DesktopAppearance {
 
     static JPanel card(String title,String value,boolean available){
         JPanel panel=new JPanel(new BorderLayout(0,8)){
-            @Override protected void paintComponent(Graphics graphics){Graphics2D g=smooth(graphics);try{g.setColor(shade(0xE0E7F0, 0x080F1C));g.fillRoundRect(1,3,getWidth()-2,getHeight()-3,15,15);g.setColor(SURFACE);g.fillRoundRect(1,0,getWidth()-3,getHeight()-4,15,15);g.setColor(BORDER);g.drawRoundRect(1,0,getWidth()-3,getHeight()-5,15,15);}finally{g.dispose();}}
+            @Override protected void paintComponent(Graphics graphics){Graphics2D g=smooth(graphics);try{g.setColor(CANVAS);g.fillRoundRect(1,3,getWidth()-2,getHeight()-3,10,10);g.setColor(SURFACE);g.fillRoundRect(1,0,getWidth()-3,getHeight()-4,10,10);g.setColor(BORDER);g.drawRoundRect(1,0,getWidth()-3,getHeight()-5,10,10);}finally{g.dispose();}}
         }; panel.setOpaque(false);panel.setBorder(BorderFactory.createEmptyBorder(14,14,17,14));
         JLabel name=new JLabel(title);name.setForeground(MUTED);name.setFont(name.getFont().deriveFont(Font.BOLD,10f));
         JLabel status=new JLabel(value,new DotIcon(available?SUCCESS:MUTED),SwingConstants.LEADING);status.setFont(status.getFont().deriveFont(Font.BOLD,14f));status.setForeground(available?SUCCESS:MUTED);status.setIconTextGap(7);
@@ -534,7 +542,7 @@ public final class DesktopAppearance {
             table.setRowHeight(Math.max(32,table.getRowHeight()));table.setGridColor(BORDER);table.setShowVerticalLines(false);table.setIntercellSpacing(new Dimension(0,1));table.setFillsViewportHeight(true);
             if(table.getDefaultRenderer(Object.class) instanceof UIResource && !(table.getDefaultRenderer(Object.class) instanceof StripeRenderer))table.setDefaultRenderer(Object.class,new StripeRenderer(false));
             if(table.getDefaultRenderer(Number.class) instanceof UIResource && !(table.getDefaultRenderer(Number.class) instanceof StripeRenderer))table.setDefaultRenderer(Number.class,new StripeRenderer(true));
-            if(table.getTableHeader()!=null){table.getTableHeader().setBackground(NAVY);table.getTableHeader().setForeground(ON_ACCENT);table.getTableHeader().setFont(new Font("Segoe UI",Font.BOLD,13));table.getTableHeader().setPreferredSize(new Dimension(table.getTableHeader().getPreferredSize().width,34));}
+            if(table.getTableHeader()!=null){table.getTableHeader().setBackground(sidebar);table.getTableHeader().setForeground(INK);table.getTableHeader().setFont(new Font("Segoe UI",Font.BOLD,13));table.getTableHeader().setPreferredSize(new Dimension(table.getTableHeader().getPreferredSize().width,34));}
         }
         if(c instanceof JButton b && !(b instanceof BasicArrowButton) && b.getText()!=null && !b.getText().isBlank()){
             if(!(b.getUI() instanceof AnimatedButtonUI))b.setUI(new AnimatedButtonUI());
@@ -544,7 +552,7 @@ public final class DesktopAppearance {
             boolean destructive = name.startsWith("delete ") || name.startsWith("remove ");
             b.putClientProperty("cybershield.primary", primary);
             b.putClientProperty("cybershield.destructive", destructive);
-            b.setForeground(primary ? (dark ? NAVY : ON_ACCENT) : destructive ? ERROR : INK);
+            b.setForeground(primary ? (CANVAS) : destructive ? ERROR : INK);
             b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             b.setRolloverEnabled(true);
         }
@@ -571,13 +579,13 @@ public final class DesktopAppearance {
     }
 
     private static final class SlimScrollUI extends BasicScrollBarUI {
-        @Override protected void configureScrollBarColors(){thumbColor=new Color(158,177,197);trackColor=CANVAS;}
+        @Override protected void configureScrollBarColors(){thumbColor=strong;trackColor=CANVAS;}
         @Override protected JButton createDecreaseButton(int orientation){return hiddenArrow();}
         @Override protected JButton createIncreaseButton(int orientation){return hiddenArrow();}
         private JButton hiddenArrow(){JButton b=new JButton();Dimension d=new Dimension(0,0);b.setPreferredSize(d);b.setMinimumSize(d);b.setMaximumSize(d);return b;}
         @Override protected Dimension getMinimumThumbSize(){return new Dimension(8,24);}
         @Override protected void paintTrack(Graphics g,JComponent c,Rectangle r){g.setColor(CANVAS);g.fillRect(r.x,r.y,r.width,r.height);}
-        @Override protected void paintThumb(Graphics graphics,JComponent c,Rectangle r){if(!c.isEnabled()||r.isEmpty())return;Graphics2D g=smooth(graphics);try{g.setColor(isDragging?PRIMARY:isThumbRollover()?new Color(99,126,149):thumbColor);g.fillRoundRect(r.x+2,r.y+2,Math.max(1,r.width-4),Math.max(1,r.height-4),9,9);}finally{g.dispose();}}
+        @Override protected void paintThumb(Graphics graphics,JComponent c,Rectangle r){if(!c.isEnabled()||r.isEmpty())return;Graphics2D g=smooth(graphics);try{g.setColor(isDragging?PRIMARY:isThumbRollover()?MUTED:thumbColor);g.fillRoundRect(r.x+2,r.y+2,Math.max(1,r.width-4),Math.max(1,r.height-4),9,9);}finally{g.dispose();}}
     }
 
     private static final class AnimatedButtonUI extends BasicButtonUI {
@@ -601,7 +609,7 @@ public final class DesktopAppearance {
         @Override protected void installListeners(AbstractButton button) {
             super.installListeners(button);
             timer = new Timer(16, event -> {
-                if (!button.isShowing() || reducedMotion || System.nanoTime() - started >= 145_000_000L) timer.stop();
+                if (!button.isShowing() || reducedMotion || System.nanoTime() - started >= 120_000_000L) timer.stop();
                 button.repaint();
             });
             timer.setCoalesce(true);
@@ -633,7 +641,7 @@ public final class DesktopAppearance {
 
         private double sample() {
             if (reducedMotion || !timer.isRunning()) return target;
-            double elapsed = (System.nanoTime() - started) / 145_000_000.0;
+            double elapsed = (System.nanoTime() - started) / 120_000_000.0;
             if (elapsed >= 1) timer.stop();
             return start + (target - start) * ease(elapsed);
         }
@@ -643,14 +651,14 @@ public final class DesktopAppearance {
             boolean primary = Boolean.TRUE.equals(button.getClientProperty("cybershield.primary"));
             boolean destructive = Boolean.TRUE.equals(button.getClientProperty("cybershield.destructive"));
             Color base = primary ? PRIMARY : SURFACE;
-            Color highlight = primary ? shade(0x067D98, 0x67E8F9) : destructive ? mix(SURFACE, ERROR, .08) : hover;
-            Color pressed = primary ? shade(0x07536A, 0x38BDF8) : destructive ? mix(SURFACE, ERROR, .14) : selected;
+            Color highlight = primary ? shade(0x39393E, 0xF4F4F5) : destructive ? mix(SURFACE, ERROR, .08) : hover;
+            Color pressed = primary ? shade(0x48484F, 0xCFCFD4) : destructive ? mix(SURFACE, ERROR, .14) : selected;
             double phase = sample();
             Color fill = !button.isEnabled() ? disabled
                     : phase <= 1 ? mix(base, highlight, phase) : mix(highlight, pressed, phase - 1);
             Color outline = BORDER;
             if (button.isEnabled()) {
-                if (primary) outline = mix(fill, NAVY, .12);
+                if (primary) outline = mix(fill, sidebar, .12);
                 if (destructive) outline = mix(BORDER, ERROR, .32);
             }
             Graphics2D g = smooth(graphics);
@@ -669,7 +677,7 @@ public final class DesktopAppearance {
 
         @Override protected void paintFocus(Graphics g, AbstractButton button, Rectangle view, Rectangle text, Rectangle icon) {
             boolean primary = Boolean.TRUE.equals(button.getClientProperty("cybershield.primary"));
-            g.setColor(primary ? (dark ? NAVY : ON_ACCENT) : PRIMARY);
+            g.setColor(primary ? (CANVAS) : PRIMARY);
             g.drawRoundRect(4, 4, button.getWidth() - 9, button.getHeight() - 9, 9, 9);
         }
     }

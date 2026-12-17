@@ -53,9 +53,9 @@ final class CudaBlockSweepTable extends JTable {
         setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) ->
                 number.getTableCellRendererComponent(table, String.format(Locale.ROOT, "%.6g", value),
                         selected, focus, row, column));
-        addChart(Column.SPREAD, new Color(47, 91, 159), "%.6g");
-        addChart(Column.TOTAL, new Color(12, 125, 115), "%.6g");
-        addChart(Column.SPEEDUP, new Color(111, 72, 162), "%.4f×");
+        addChart(Column.SPREAD, DesktopAppearance.SERIES_ONE, "%.6g");
+        addChart(Column.TOTAL, DesktopAppearance.SERIES_TWO, "%.6g");
+        addChart(Column.SPEEDUP, DesktopAppearance.SERIES_THREE, "%.4f×");
     }
 
     void showResult(List<CudaBenchmarkSummary> summaries, List<CudaBlockSweepResult.LaunchGeometry> launches) {

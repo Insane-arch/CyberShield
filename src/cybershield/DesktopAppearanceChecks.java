@@ -59,6 +59,8 @@ public final class DesktopAppearanceChecks {
         SwingUtilities.invokeAndWait(()->{
             for (boolean dark : new boolean[] {false, true}) {
                 DesktopAppearance.install(dark);
+                require(DesktopAppearance.CANVAS.getRGB() == (dark ? 0xFF111113 : 0xFFF5F4F1), "Theme canvas");
+                require(contrast(DesktopAppearance.PRIMARY, DesktopAppearance.CANVAS) > 7, "Action contrast");
                 require(contrast(new JLabel().getForeground(), new JPanel().getBackground()) >= 4.5,
                         "Panel text readability");
                 JTextField field = new JTextField("Keyboard input");

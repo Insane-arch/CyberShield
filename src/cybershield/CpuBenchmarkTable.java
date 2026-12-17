@@ -18,9 +18,9 @@ final class CpuBenchmarkTable extends JTable {
         getAccessibleContext().setAccessibleName(name);
         getColumnModel().getColumn(0).setPreferredWidth(180);
         getColumnModel().getColumn(3).setPreferredWidth(180);
-        addChart(3, new Color(47, 91, 159), "%.6f");
-        addChart(4, new Color(12, 125, 115), "%.4f×");
-        addChart(5, new Color(111, 72, 162), "%.2f%%");
+        addChart(3, DesktopAppearance.SERIES_ONE, "%.6f");
+        addChart(4, DesktopAppearance.SERIES_TWO, "%.4f×");
+        addChart(5, DesktopAppearance.SERIES_THREE, "%.2f%%");
     }
 
     void showResult(CpuBenchmarkResult result, CpuTimingSeries.Kind kind) {

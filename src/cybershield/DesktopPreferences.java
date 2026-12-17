@@ -17,7 +17,7 @@ final class DesktopPreferences {
     private DesktopPreferences() {}
 
     static boolean flag(String key) {
-        return PREFERENCES.getBoolean(key, false);
+        return PREFERENCES.getBoolean(key, key.equals("dark"));
     }
 
     static void putFlag(String key, boolean value) {

@@ -42,11 +42,11 @@ final class CudaMemoryTimingTable extends JTable {
         for (var column : Column.values()) {
             getColumnModel().getColumn(column.ordinal()).setPreferredWidth(column.type == Double.class ? 172 : 118);
         }
-        addChart(Column.BEFORE, new Color(47, 91, 159), "%.6g");
-        addChart(Column.AFTER, new Color(12, 125, 115), "%.6g");
-        addChart(Column.ACCELERATION, new Color(111, 72, 162), "%.4f×");
-        addChart(Column.BASE_SD, new Color(47, 91, 159), "%.6g");
-        addChart(Column.OPT_SD, new Color(12, 125, 115), "%.6g");
+        addChart(Column.BEFORE, DesktopAppearance.SERIES_ONE, "%.6g");
+        addChart(Column.AFTER, DesktopAppearance.SERIES_TWO, "%.6g");
+        addChart(Column.ACCELERATION, DesktopAppearance.SERIES_THREE, "%.4f×");
+        addChart(Column.BASE_SD, DesktopAppearance.SERIES_ONE, "%.6g");
+        addChart(Column.OPT_SD, DesktopAppearance.SERIES_TWO, "%.6g");
         var numeric = new DefaultTableCellRenderer();
         setDefaultRenderer(Double.class, (table, value, selected, focus, row, column) -> {
             int modelColumn = table.convertColumnIndexToModel(column);

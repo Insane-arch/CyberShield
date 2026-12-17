@@ -65,7 +65,7 @@ final class CudaSummaryPanel extends JPanel {
                 renderer.getTableCellRendererComponent(grid, String.format(Locale.ROOT, "%.6g", value),
                         selected, focus, row, column));
         var deviation = new JProgressBar(0, 1000);
-        deviation.setForeground(new Color(47, 91, 159));
+        deviation.setForeground(DesktopAppearance.SERIES_ONE);
         deviation.setStringPainted(true);
         table.getColumnModel().getColumn(10).setCellRenderer((grid, value, selected, focus, row, column) -> {
             double standardDeviation = (double) value;

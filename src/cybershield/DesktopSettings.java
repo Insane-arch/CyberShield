@@ -19,7 +19,7 @@ final class DesktopSettings {
     }
 
     private static void show(JFrame owner, JTabbedPane workspaces) {
-        JCheckBox dark = new JCheckBox("Dark theme on next launch", DesktopPreferences.flag("dark"));
+        JCheckBox dark = new JCheckBox("Obsidian (uncheck for Porcelain on next launch)", DesktopPreferences.flag("dark"));
         JCheckBox motion = new JCheckBox("Reduce motion", !DesktopAppearance.motionEnabled());
         if (Boolean.getBoolean("cybershield.reduceMotion")) {
             motion.setEnabled(false);
@@ -41,7 +41,7 @@ final class DesktopSettings {
 
         JButton defaults = new JButton("Restore defaults");
         defaults.addActionListener(event -> {
-            dark.setSelected(false);
+            dark.setSelected(true);
             motion.setSelected(Boolean.getBoolean("cybershield.reduceMotion"));
             backend.setText("");
         });
