@@ -240,6 +240,8 @@ public class CyberShieldGUI extends JFrame {
                         distributed,
                         runHistory::record));
 
+        ((ComparisonDashboardPanel) workspaces.getComponentAt(4)).useArchive(historyStore);
+
         // History workspace.
         workspaces.addTab(
                 "History and reports",

@@ -35,8 +35,7 @@ final class HistoryCapture {
         return completed("CPU parallelism", "CPU benchmark", settings, null, new RecordedBenchmark(false, rows));
     }
 
-    static HistoryRecord comparison(ComparisonRun run) {
-        var request = run.request();
+    static LinkedHashMap<String,String> comparisonSettings(ComparisonRequest request) {
         var load = request.workload();
         var settings = new LinkedHashMap<String, String>();
         settings.put("Topology", load.topology().toString());
@@ -45,7 +44,6 @@ final class HistoryCapture {
         settings.put("Repetitions", Integer.toString(load.repetitions()));
         settings.put("Tasks", Integer.toString(load.tasks()));
         settings.put("CPU workers", Integer.toString(request.cpuWorkers()));
-        settings.put("Selected modes", run.rows().stream().map(row -> row.mode().toString()).toList().toString());
         if (request.modes().contains(ComparisonMode.CUDA_GPU)) {
             settings.put("CUDA block size", Integer.toString(request.cudaBlockSize()));
         }
@@ -60,6 +58,13 @@ final class HistoryCapture {
             settings.put("MPI ranks", Integer.toString(request.mpi().ranks()));
             settings.put("MPI class directory", request.mpi().classes().toString());
         }
+        return settings;
+    }
+
+    static HistoryRecord comparison(ComparisonRun run) {
+        var request = run.request();
+        var settings = comparisonSettings(request);
+        settings.put("Selected modes", run.rows().stream().map(row -> row.mode().toString()).toList().toString());
         if (!run.note().isBlank()) {
             settings.put("Run note", run.note());
         }

@@ -137,7 +137,7 @@ final class DesktopCommands {
 
     private void collect(Component c, int index, List<Command> items) {
         if (c instanceof JButton button && button.getText() != null && button.isEnabled()
-                && button.getText().matches("Initialize network|Next step|Run.*|Pause|Reset|Application overview|Update network.*|Export.*|Save report.*|Preview|Reload history|Cancel.*")) {
+                && button.getText().matches("Execution advisor|Initialize network|Next step|Run.*|Pause|Reset|Application overview|Update network.*|Export.*|Save report.*|Preview|Reload history|Cancel.*")) {
             items.add(new Command(tabs.getTitleAt(index) + "   /   " + button.getText(), () -> {
                 if (!button.isEnabled()) return;
                 if (focus.isSelected() && focus.isEnabled()) focus.doClick(0);

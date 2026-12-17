@@ -35,6 +35,8 @@ final class ComparisonDashboardPanel extends JPanel {
     private final ComparisonResultTable processResults = new ComparisonResultTable(ComparisonTiming.PROCESS);
     private final JTextArea output = new ExecutionLog(12, 60);
     private Thread active;
+    private HistoryStore archive=HistoryStore.forUser();
+    void useArchive(HistoryStore store){archive=store;}
 
     ComparisonDashboardPanel(DistributedDashboardPanel distributed) {
         this(distributed, ignored -> {});
@@ -72,6 +74,32 @@ final class ComparisonDashboardPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(compare);
         actions.add(cancel);
+        var advise = new JButton("Execution advisor");
+        actions.add(advise);
+        advise.addActionListener(e -> {
+            final ComparisonRequest selection;
+            try { selection=request(); }
+            catch (ParseException | IllegalArgumentException invalid) { status.setText(invalid.getMessage()); return; }
+            advise.setEnabled(false);
+            advise.setText("Checking…");
+            new javax.swing.SwingWorker<String,Void>() {
+                protected String doInBackground() throws Exception { return ExecutionAdvisor.advise(selection, archive); }
+                protected void done() {
+                    advise.setEnabled(true);
+                    advise.setText("Execution advisor");
+                    if (!isDisplayable() || !ComparisonDashboardPanel.this.isShowing()) return;
+                    try {
+                        var text=new JTextArea(get(),19,62);
+                        text.setEditable(false);
+                        text.setLineWrap(true);
+                        text.setWrapStyleWord(true);
+                        text.setCaretPosition(0);
+                        javax.swing.JOptionPane.showMessageDialog(ComparisonDashboardPanel.this,new JScrollPane(text),
+                                "Execution advisor",javax.swing.JOptionPane.PLAIN_MESSAGE);
+                    } catch(Exception failure) {status.setText("Advisor unavailable: "+failure.getMessage());}
+                }
+            }.execute();
+        });
         status.getAccessibleContext().setAccessibleName("Comparison execution status");
         JPanel footer = new JPanel(new BorderLayout(4, 4));
         footer.add(actions, BorderLayout.NORTH);
