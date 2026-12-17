@@ -38,6 +38,45 @@ public final class DesktopFullscreenChecks {
         SwingUtilities.invokeAndWait(() -> {});
     }
 
+    private static void checkModalEscape() {
+        JButton toggle = java.util.Arrays.stream(frame.getJMenuBar().getComponents())
+                .filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(b -> b.getToolTipText() != null && b.getToolTipText().contains("F11"))
+                .findFirst().orElseThrow();
+        toggle.doClick(0);
+        require(frame.isUndecorated() && toggle.getToolTipText().contains("Esc"), "Fullscreen control");
+        var dialog = new JDialog(frame, "Modal keyboard check", true);
+        var field = new JTextField(20);
+        dialog.add(field);
+        dialog.pack();
+        dialog.setLocationRelativeTo(frame);
+        dialog.addWindowFocusListener(new WindowAdapter() {
+            @Override public void windowGainedFocus(WindowEvent event) {
+                KeyboardFocusManager.getCurrentKeyboardFocusManager().dispatchEvent(
+                        new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
+                                KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+                field.putClientProperty("tested", true);
+                dialog.dispose();
+            }
+        });
+        var timeout = new Timer(4000, e -> dialog.dispose());
+        timeout.setRepeats(false);
+        timeout.start();
+        try {
+            dialog.setVisible(true);
+            require(Boolean.TRUE.equals(field.getClientProperty("tested")), "Modal dialog did not receive focus");
+            require(frame.isUndecorated(), "Escape escaped the modal dialog");
+            toggle.doClick(0);
+            require(!frame.isUndecorated() && frame.getBounds().equals(WINDOW), "Toolbar restoration");
+            require(java.util.Arrays.stream(Frame.getFrames())
+                    .filter(f -> f instanceof CyberShieldGUI && f.isDisplayable()).count() == 1,
+                    "Single application window");
+        } finally {
+            timeout.stop();
+            dialog.dispose();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         var history = Files.createTempDirectory("fullscreen-checks");
         try {
@@ -86,6 +125,7 @@ public final class DesktopFullscreenChecks {
             SwingUtilities.invokeAndWait(() -> frame.setExtendedState(Frame.NORMAL));
             settle();
             SwingUtilities.invokeAndWait(() -> require(WINDOW.equals(frame.getBounds()), "Lost pre-maximize bounds"));
+            SwingUtilities.invokeAndWait(DesktopFullscreenChecks::checkModalEscape);
         } finally {
             SwingUtilities.invokeAndWait(() -> { if (frame != null) frame.dispose(); });
             Files.deleteIfExists(history);
