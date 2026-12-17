@@ -21,7 +21,7 @@ final class DesktopSettings {
     private static void show(JFrame owner, JTabbedPane workspaces) {
         JComboBox<String> theme = new JComboBox<>(new String[]{"Obsidian", "Porcelain"});
         theme.setSelectedIndex(DesktopPreferences.flag("dark") ? 0 : 1);
-        JLabel themeLabel = new JLabel("Theme on next launch");
+        JLabel themeLabel = new JLabel("Appearance");
         themeLabel.setLabelFor(theme);
         JTextField mpj = new JTextField(DesktopPreferences.mpjHome(), 34);
         JButton browseMpj = new JButton("Browse");
@@ -99,7 +99,8 @@ final class DesktopSettings {
                 IntegerInputs.commit(read, "Read timeout");
                 DesktopPreferences.saveExecution(backend.getText(), mpj.getText(), (int) connect.getValue(), (int) read.getValue());
                 DesktopPreferences.putFlag("dark", theme.getSelectedIndex() == 0);
-                DesktopAppearance.notifyStatus(workspaces, "Settings saved. Restart to apply startup preferences.", false);
+                DesktopAppearance.applyTheme(owner, workspaces, theme.getSelectedIndex() == 0);
+                DesktopAppearance.notifyStatus(workspaces, "Settings saved", false);
                 DesktopAppearance.setReducedMotion(motion.isSelected());
                 workspaces.repaint();
                 return;

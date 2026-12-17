@@ -88,6 +88,9 @@ public final class DesktopAppearance {
             UIManager.put(type + ".selectionForeground", INK);
         }
         UIManager.put("TextField.border", new InputBorder());
+        UIManager.put("OptionPane.buttonFont", new FontUIResource("Segoe UI", Font.PLAIN, 13));
+        UIManager.put("OptionPane.buttonPadding", 8);
+        UIManager.put("OptionPane.minimumSize", new Dimension(360, 112));
         UIManager.put("FormattedTextField.border", new InputBorder());
         UIManager.put("ToolTip.background", SURFACE);
         UIManager.put("ToolTip.foreground", INK);
@@ -113,7 +116,7 @@ public final class DesktopAppearance {
         UIManager.put("ProgressBar.selectionForeground", Color.WHITE);
         UIManager.put("ProgressBar.selectionBackground", INK);
         UIManager.put("Separator.foreground", BORDER);
-        UIManager.put("ScrollPane.border", BorderFactory.createLineBorder(BORDER));
+        UIManager.put("ScrollPane.border", new javax.swing.plaf.BorderUIResource.LineBorderUIResource(BORDER));
         UIManager.put("ProgressBar.background", disabled);
         UIManager.put("TabbedPane.background", CANVAS);
         UIManager.put("TabbedPane.foreground", INK);
@@ -149,6 +152,62 @@ public final class DesktopAppearance {
         @Override public ColorUIResource getFocusColor() { return new ColorUIResource(PRIMARY); }
         @Override public ColorUIResource getInactiveControlTextColor() { return new ColorUIResource(MUTED); }
         @Override public ColorUIResource getInactiveSystemTextColor() { return new ColorUIResource(MUTED); }
+    }
+
+    static void applyTheme(JFrame frame, JTabbedPane tabs, boolean obsidian) {
+        if (dark == obsidian) return;
+        Component focused = frame.getFocusOwner();
+        var old = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar};
+        install(obsidian);
+        var current = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar};
+        var colors = new java.util.IdentityHashMap<Color, Color>();
+        for (int index = 0; index < old.length; index++) colors.put(old[index], current[index]);
+        refreshWindow(frame, colors);
+        tabs.setUI(new NavigationUI());
+        tabs.setBackground(sidebar);
+        tabs.setForeground(MUTED);
+        ((NavigationUI) tabs.getUI()).setCompact(DesktopPreferences.flag("compact"));
+        frame.validate();
+        if (focused != null) focused.requestFocusInWindow();
+    }
+
+    private static void refreshWindow(Window window, java.util.Map<Color, Color> colors) {
+        remap(window, colors);
+        SwingUtilities.updateComponentTreeUI(window);
+        polishTables(window);
+        for (Window owned : window.getOwnedWindows()) {
+            if (owned instanceof JDialog && owned.isDisplayable()) refreshWindow(owned, colors);
+        }
+    }
+
+    private static void remap(Component component, java.util.Map<Color, Color> colors) {
+        Color foreground = colors.get(component.getForeground());
+        Color background = colors.get(component.getBackground());
+        // Preserve explicit semantic colors when Swing reinstalls its defaults.
+        if (foreground != null) component.setForeground(foreground);
+        if (background != null) component.setBackground(background);
+        if (component instanceof JComponent control && control.getBorder() instanceof javax.swing.border.LineBorder border
+                && colors.containsKey(border.getLineColor())) {
+            control.setBorder(BorderFactory.createLineBorder(colors.get(border.getLineColor()), border.getThickness()));
+        }
+        if (component instanceof JMenu menu) remap(menu.getPopupMenu(), colors);
+        if (component instanceof JTable table) {
+            table.setSelectionForeground(INK);
+            table.setSelectionBackground(selected);
+        }
+        if (component instanceof JList<?> list) {
+            list.setSelectionForeground(INK);
+            list.setSelectionBackground(selected);
+        }
+        if (component instanceof javax.swing.text.JTextComponent text) {
+            text.setSelectionColor(selected);
+            text.setSelectedTextColor(INK);
+            text.setCaretColor(INK);
+            text.setDisabledTextColor(MUTED);
+        }
+        if (component instanceof Container parent) {
+            for (Component child : parent.getComponents()) remap(child, colors);
+        }
     }
 
     static void configureNavigation(JTabbedPane tabs) {
@@ -195,6 +254,12 @@ public final class DesktopAppearance {
         compact.addActionListener(e -> {
             ((NavigationUI) tabs.getUI()).setCompact(compact.isSelected());
             DesktopPreferences.putFlag("compact", compact.isSelected());
+        });
+        tabs.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "dismissNotice");
+        tabs.getActionMap().put("dismissNotice", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) {
+                ((NavigationUI) tabs.getUI()).clearStatus();
+            }
         });
         view.add(compact);
         view.add(DesktopSettings.menuItem(frame, tabs));
@@ -247,11 +312,14 @@ public final class DesktopAppearance {
         private Timer statusTimer;
         private String notice = "";
         private boolean noticeError;
+        private long noticeStarted;
 
         private void notifyStatus(String message, boolean error) {
+            noticeStarted = System.nanoTime();
             notice = message;
             noticeError = error;
             tabPane.getAccessibleContext().setAccessibleDescription(message);
+            statusTimer.setInitialDelay(motionEnabled() ? 16 : 7000);
             statusTimer.restart();
             tabPane.repaint();
         }
@@ -305,7 +373,18 @@ public final class DesktopAppearance {
                     setSidebarWidth((int) Math.round(widthFrom + (widthTarget - widthFrom) * ease(elapsed)));
                 }
             });
-            statusTimer = new Timer(7000, event -> clearStatus());
+            statusTimer = new Timer(7000, event -> {
+                long elapsed = (System.nanoTime() - noticeStarted) / 1_000_000;
+                if (elapsed >= 7000) {
+                    clearStatus();
+                    return;
+                }
+                tabPane.repaint(0, tabPane.getHeight() - 26, tabPane.getWidth(), 26);
+                long delay = !motionEnabled() ? 7000 - elapsed
+                        : elapsed < 180 || elapsed >= 6820 ? 16 : 6820 - elapsed;
+                statusTimer.setInitialDelay((int) delay);
+                statusTimer.restart();
+            });
             statusTimer.setRepeats(false);
             visibilityListener = event -> {
                 if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !tabPane.isShowing()) {
@@ -354,6 +433,10 @@ public final class DesktopAppearance {
                     int from = x + 24 + g.getFontMetrics().stringWidth(workspace);
                     int right = tabPane.getWidth() - 12;
                     g.clipRect(from, y, Math.max(0, right - from), 26);
+                    if (motionEnabled()) {
+                        double age = (System.nanoTime() - noticeStarted) / 1_000_000.0;
+                        g.setComposite(AlphaComposite.SrcOver.derive((float) ease(Math.min(age, 7000 - age) / 180)));
+                    }
                     g.setColor(noticeError ? ERROR : SUCCESS);
                     g.drawString(notice, Math.max(from, right - g.getFontMetrics().stringWidth(notice)), y + 17);
                 }

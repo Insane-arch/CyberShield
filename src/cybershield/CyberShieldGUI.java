@@ -263,42 +263,18 @@ public class CyberShieldGUI extends JFrame {
         overviewButton.addActionListener(event -> overview.show());
         heading.add(overviewButton, BorderLayout.LINE_END);
 
-        JLabel authors = new JLabel("Muhammad Hamza Naseer - 247121  |  Sultan Majeed - 247187");
-        authors.setForeground(DesktopAppearance.MUTED);
-        heading.add(authors, BorderLayout.SOUTH);
-
-        // Network configuration.
-        JPanel configuration =
-                new JPanel(new FlowLayout(
-                        FlowLayout.LEFT, 10, 6));
-
-        configuration.add(new JLabel("Topology:"));
-        configuration.add(topologyBox);
-
-        configuration.add(new JLabel("Computers:"));
-        configuration.add(sizeSpinner);
-
-        configuration.add(new JLabel("Defence:"));
-        configuration.add(defenceBox);
-
-        // CPU execution configuration.
-        JPanel execution =
-                new JPanel(new FlowLayout(
-                        FlowLayout.LEFT, 10, 6));
-
-        execution.add(new JLabel("Execution:"));
-        execution.add(modeBox);
-
-        execution.add(new JLabel("Workers:"));
-        execution.add(workerSpinner);
-
-        execution.add(new JLabel(
-                "Settings apply when you initialize a network."));
+        JPanel configuration = new JPanel(new GridLayout(1, 5, 12, 0));
+        configuration.setOpaque(false);
+        configuration.add(field("Topology", topologyBox));
+        configuration.add(field("Computers", sizeSpinner));
+        configuration.add(field("Defence", defenceBox));
+        configuration.add(field("Execution", modeBox));
+        configuration.add(field("Workers", workerSpinner));
 
         // Simulation controls.
         JPanel actions =
                 new JPanel(new FlowLayout(
-                        FlowLayout.LEFT, 10, 4));
+                        FlowLayout.LEFT, 6, 0));
 
         actions.add(initializeButton);
         actions.add(stepButton);
@@ -306,16 +282,14 @@ public class CyberShieldGUI extends JFrame {
         actions.add(pauseButton);
         actions.add(resetButton);
 
-        JPanel controls = new JPanel();
-        controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
-
-        controls.setBorder(
-                BorderFactory.createTitledBorder(
-                        "Simulation controls"));
-
-        controls.add(configuration);
-        controls.add(execution);
-        controls.add(actions);
+        JPanel controls = new JPanel(new BorderLayout(0, 12));
+        controls.setBackground(DesktopAppearance.SURFACE);
+        controls.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(DesktopAppearance.BORDER),
+                BorderFactory.createEmptyBorder(12, 12, 12, 12)));
+        actions.setOpaque(false);
+        controls.add(configuration, BorderLayout.NORTH);
+        controls.add(actions, BorderLayout.CENTER);
 
         JPanel top =
                 new JPanel(new BorderLayout(0, 12));
@@ -388,7 +362,7 @@ public class CyberShieldGUI extends JFrame {
         JPanel playback = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
         JComboBox<String> speed = new JComboBox<>(new String[]{"0.5×", "1×", "2×"});
         speed.setSelectedIndex(1);
-        JLabel speedLabel = new JLabel("Playback speed");
+        JLabel speedLabel = new JLabel("Playback");
         speedLabel.setLabelFor(speed);
         speed.addActionListener(event -> runTimer.setInitialDelay(new int[]{800, 400, 200}[speed.getSelectedIndex()]));
         playback.add(speedLabel);
@@ -430,6 +404,17 @@ public class CyberShieldGUI extends JFrame {
         DesktopAppearance.polishTables(workspaces);
 
         refreshControls();
+    }
+
+    private static JPanel field(String title, javax.swing.JComponent input) {
+        JPanel field = new JPanel(new BorderLayout(0, 4));
+        field.setOpaque(false);
+        JLabel label = new JLabel(title);
+        label.setForeground(DesktopAppearance.MUTED);
+        label.setLabelFor(input);
+        field.add(label, BorderLayout.NORTH);
+        field.add(input, BorderLayout.CENTER);
+        return field;
     }
 
     private void refreshControls() {
@@ -764,7 +749,7 @@ public class CyberShieldGUI extends JFrame {
                     if (stable) {
 
                         running = false;
-
+                        DesktopAppearance.notifyStatus(CyberShieldGUI.this, "Simulation stable at step " + currentStep, false);
                         runTimer.stop();
                     }
 

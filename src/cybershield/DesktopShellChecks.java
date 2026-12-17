@@ -53,6 +53,18 @@ public final class DesktopShellChecks {
         tabs.setSelectedIndex(0);
         frame.validate();
         require(tabs.getSelectedComponent() == selectedAtLaunch, "Navigation retains the network workspace");
+        var mode = find(selectedAtLaunch, JComboBox.class, box -> box.getItemCount() > 0);
+        var selection = mode.getSelectedItem();
+        for (boolean dark : new boolean[]{true, false}) {
+            DesktopAppearance.applyTheme(frame, tabs, dark);
+            require(tabs.getSelectedComponent() == selectedAtLaunch && selection.equals(mode.getSelectedItem()),
+                    "Theme switch preserves workspace and input state");
+            require(selectedAtLaunch.getBackground().equals(DesktopAppearance.CANVAS), "Workspace theme refreshed");
+            require(tabs.getTabCount() == 6, "No duplicate workspaces");
+            var table = find(selectedAtLaunch, JTable.class, candidate -> true);
+            require(table.getForeground().equals(DesktopAppearance.INK), "Table foreground follows theme");
+            require(table.getSelectionForeground().equals(DesktopAppearance.INK), "Selected cells follow theme");
+        }
         var diagramView = find(tabs.getSelectedComponent(), NetworkDiagramPanel.class, diagram -> true);
         require(diagramView.getWidth() >= 260 && diagramView.getHeight() >= 125,
                 "Topology view fits the minimum window, got " + diagramView.getSize());

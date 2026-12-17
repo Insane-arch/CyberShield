@@ -32,11 +32,18 @@ final class DesktopGuide {
                 F11                   Fullscreen / restore
                 Ctrl+B                Compact sidebar
                 Ctrl+,                Settings
+                Escape                Dismiss a notice or close a dialog
                 Ctrl+Shift+N          Network endpoints
                 Alt+1 through Alt+6   Select a workspace
                 Left / Right          Inspect computers when the diagram has focus
                 """, "Keyboard shortcuts", JOptionPane.INFORMATION_MESSAGE));
         help.add(shortcuts);
+        JMenuItem about = new JMenuItem("About CyberShield");
+        about.addActionListener(event -> JOptionPane.showMessageDialog(frame,
+                "CyberShield · Network Attack Containment Simulator\n"
+                + "Muhammad Hamza Naseer · 247121\nSultan Majeed · 247187\nJava " + Runtime.version(),
+                "About CyberShield", JOptionPane.PLAIN_MESSAGE));
+        help.add(about);
         bar.add(help); frame.setJMenuBar(bar); frame.revalidate();
     }
 
@@ -48,7 +55,7 @@ final class DesktopGuide {
                 1. Open CyberShield from the desktop project directory.
                 2. Open Application overview to check dependencies. A file being present is not proof that the hardware or a remote service is running.
                 3. Build the desktop with scripts/build-desktop.ps1 and start with scripts/run-desktop.ps1.
-                4. Select a workspace using the left navigation.
+                4. Select a workspace using the sidebar or Alt+1 through Alt+6. Use Ctrl+B to collapse the sidebar.
                 5. Run a test, check matching results, and inspect History and reports for supported completed runs.
 
                 Do not run real malware or attack a live network. This is a simulation using synthetic network states.
@@ -64,6 +71,9 @@ final class DesktopGuide {
                 Reset and repeat with Protect middle: the expected total is three for this seven-node chain.
                 Repeat with Pooled Parallel; matching results are expected for identical settings.
 
+                Select a node to inspect its neighbors. Use the arrow keys with the canvas focused.
+                Zoom with + and −, drag the enlarged graph, and choose Fit to return to its default scale.
+
                 CPU PARALLELISM
                 Choose Chain, 100 computers, 99 steps, No defence.
                 Run CPU simulation, then choose a supported parallel execution mode and repeat the same workload.
@@ -78,9 +88,9 @@ final class DesktopGuide {
 
                 sm_86 is the target for the RTX 3060 laptop used during this project; choose an appropriate architecture on other hardware.
                 The build must pass. Verify out/CudaContainment.exe and out/CudaDeviceInfo.exe exist.
-                Restart the desktop to refresh its dependency snapshot.
+                Choose Refresh in Application overview to check local dependencies.
                 Open CUDA / GPU. Select 100 computers, 99 steps, 128 threads per block. Run CUDA.
-                Expected scenario totals: 100, 1, 50 with matching CPU/GPU results.
+                Check all four scenario rows for CPU/GPU and expected-state agreement.
                 Inspect GPU information, results and performance. Small workloads may be slower on the GPU due to overhead.
                 """);
         add(pages, "TCP workers", """
@@ -101,7 +111,7 @@ final class DesktopGuide {
         add(pages, "MPI", """
                 LOCAL MPI
                 MPJ_HOME must refer to the MPJ Express 0.44 installation containing lib/starter.jar and lib/mpj.jar.
-                Build the collaborator backend with scripts/build-mpj.ps1; temporarily clear JAVA_TOOL_OPTIONS if its stderr banner causes the build to fail.
+                From the project root, build with backend/scripts/build-mpj.ps1; temporarily clear JAVA_TOOL_OPTIONS if its stderr banner causes the build to fail.
                 Select the collaborator out directory and two ranks, then Run local MPI batch.
                 Expected: 12 matching tasks; sum 604.
 
@@ -139,8 +149,11 @@ final class DesktopGuide {
 
                 HISTORY AND REPORTS
                 Completed supported runs are stored in the history view. Select an entry, inspect its settings and results, and export CSV or save the report.
+                Filter by local date, execution or verification. Select a benchmark result row, then Timing trend to compare matching settings.
+                Preview shows plain text. Save report offers Markdown and plain text.
                 Physical and local MPI use different history labels. Failed or cancelled operations must not be presented as successful evidence.
                 """);
+        DesktopAppearance.polishTables(pages);
         pages.setPreferredSize(new Dimension(850, 480));
         JOptionPane.showMessageDialog(owner, pages, "CyberShield — operational test guide", JOptionPane.PLAIN_MESSAGE);
     }
