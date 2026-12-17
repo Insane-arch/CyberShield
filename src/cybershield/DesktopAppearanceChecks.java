@@ -68,12 +68,23 @@ public final class DesktopAppearanceChecks {
             }
         } finally {try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
         SwingUtilities.invokeAndWait(()->{
+            DesktopAppearance.install(true);
+            var chart = new JProgressBar();
             for (boolean dark : new boolean[] {false, true}) {
                 DesktopAppearance.install(dark);
                 require(DesktopAppearance.CANVAS.getRGB() == (dark ? 0xFF111113 : 0xFFF5F4F1), "Theme canvas");
                 require(contrast(DesktopAppearance.PRIMARY, DesktopAppearance.CANVAS) > 7, "Action contrast");
                 require(contrast(new JLabel().getForeground(), new JPanel().getBackground()) >= 4.5,
                         "Panel text readability");
+                var chartUI = (DesktopAppearance.ChartUI) chart.getUI();
+                require(contrast(chartUI.getSelectionBackground(), DesktopAppearance.SURFACE) >= 4.5,
+                        "Detached chart label follows active theme");
+                for (Color fill : new Color[]{DesktopAppearance.SERIES_ONE, DesktopAppearance.SERIES_TWO,
+                        DesktopAppearance.SERIES_THREE})
+                    require(contrast(chartUI.getSelectionForeground(), fill) >= 4.5, "Filled chart text contrast");
+                for (String type : new String[]{"ToolTip", "Menu", "CheckBoxMenuItem", "ComboBox", "TextArea"})
+                    require(contrast(UIManager.getColor(type + ".foreground"), UIManager.getColor(type + ".background")) >= 4.5,
+                            type + " contrast");
                 JTextField field = new JTextField("Keyboard input");
                 require(contrast(field.getForeground(), field.getBackground()) >= 4.5,
                         "Field text readability");

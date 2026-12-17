@@ -60,6 +60,15 @@ public final class DesktopShellChecks {
             require(tabs.getSelectedComponent() == selectedAtLaunch && selection.equals(mode.getSelectedItem()),
                     "Theme switch preserves workspace and input state");
             require(selectedAtLaunch.getBackground().equals(DesktopAppearance.CANVAS), "Workspace theme refreshed");
+            var section = find(tabs.getComponentAt(3), JPanel.class, panel ->
+                    panel.getBorder() instanceof javax.swing.border.CompoundBorder pair
+                            && pair.getOutsideBorder() instanceof javax.swing.border.LineBorder);
+            var pair = (javax.swing.border.CompoundBorder) section.getBorder();
+            var line = (javax.swing.border.LineBorder) pair.getOutsideBorder();
+            require(line.getLineColor().equals(DesktopAppearance.BORDER), "Nested panel border follows theme");
+            var log = find(tabs.getComponentAt(3), ExecutionLog.class, area -> true);
+            require(log.getBackground().equals(DesktopAppearance.SURFACE)
+                    && log.getForeground().equals(DesktopAppearance.INK), "Log follows theme");
             require(tabs.getTabCount() == 6, "No duplicate workspaces");
             var table = find(selectedAtLaunch, JTable.class, candidate -> true);
             require(table.getForeground().equals(DesktopAppearance.INK), "Table foreground follows theme");

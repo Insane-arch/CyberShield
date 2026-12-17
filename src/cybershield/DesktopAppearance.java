@@ -20,7 +20,7 @@ public final class DesktopAppearance {
     static Color INK, MUTED, CANVAS, BORDER, SURFACE, PRIMARY, SUCCESS, ERROR, WARNING;
     private static Color sidebar, stripe, hover, disabled, selected, strong;
     static final Color SERIES_ONE = new Color(0x60606B);
-    static final Color SERIES_TWO = new Color(0x767688);
+    static final Color SERIES_TWO = new Color(0x707081);
     static final Color SERIES_THREE = new Color(0x52525A);
     static { palette(true); }
 
@@ -93,6 +93,16 @@ public final class DesktopAppearance {
         UIManager.put("OptionPane.minimumSize", new Dimension(360, 112));
         UIManager.put("FormattedTextField.border", new InputBorder());
         UIManager.put("ToolTip.background", SURFACE);
+        UIManager.put("ToolTip.border", new javax.swing.plaf.BorderUIResource.CompoundBorderUIResource(
+                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+        UIManager.put("ComboBox.disabledBackground", stripe);
+        UIManager.put("ComboBox.selectionBackground", selected);
+        UIManager.put("ComboBox.selectionForeground", INK);
+        UIManager.put("Label.disabledForeground", MUTED);
+        UIManager.put("ScrollBar.track", CANVAS);
+        UIManager.put("ScrollBar.thumb", strong);
+        UIManager.put("PopupMenu.background", SURFACE);
+        UIManager.put("PopupMenu.border", new javax.swing.plaf.BorderUIResource.LineBorderUIResource(BORDER));
         UIManager.put("ToolTip.foreground", INK);
         UIManager.put("OptionPane.background", CANVAS);
         UIManager.put("OptionPane.messageForeground", INK);
@@ -112,6 +122,7 @@ public final class DesktopAppearance {
         UIManager.put("TableHeader.background", sidebar);
         UIManager.put("TableHeader.foreground", INK);
         UIManager.put("TableHeader.font", new FontUIResource("Segoe UI", Font.BOLD, 13));
+        UIManager.put("ProgressBarUI", ChartUI.class.getName());
         UIManager.put("ProgressBar.foreground", SERIES_ONE);
         UIManager.put("ProgressBar.selectionForeground", Color.WHITE);
         UIManager.put("ProgressBar.selectionBackground", INK);
@@ -127,12 +138,21 @@ public final class DesktopAppearance {
         UIManager.put("TitledBorder.titleColor", MUTED);
         UIManager.put("TitledBorder.font", new FontUIResource("Segoe UI", Font.BOLD, 12));
         UIManager.put("MenuBar.background", SURFACE);
-        UIManager.put("Menu.background", SURFACE);
-        UIManager.put("Menu.foreground", INK);
-        UIManager.put("MenuItem.background", SURFACE);
-        UIManager.put("MenuItem.foreground", INK);
-        UIManager.put("MenuItem.selectionBackground", hover);
-        UIManager.put("MenuItem.selectionForeground", INK);
+        for (String type : new String[]{"Menu", "MenuItem", "CheckBoxMenuItem"}) {
+            UIManager.put(type + ".background", SURFACE);
+            UIManager.put(type + ".foreground", INK);
+            UIManager.put(type + ".selectionBackground", hover);
+            UIManager.put(type + ".selectionForeground", INK);
+            UIManager.put(type + ".acceleratorForeground", MUTED);
+            UIManager.put(type + ".acceleratorSelectionForeground", INK);
+        }
+    }
+
+    // Table renderers may be detached while a theme changes. Read text colors at paint time.
+    public static final class ChartUI extends BasicProgressBarUI {
+        public static javax.swing.plaf.ComponentUI createUI(JComponent c) { return new ChartUI(); }
+        @Override protected Color getSelectionBackground() { return INK; }
+        @Override protected Color getSelectionForeground() { return Color.WHITE; }
     }
 
     private static Color shade(int light, int darkValue) {
@@ -157,9 +177,9 @@ public final class DesktopAppearance {
     static void applyTheme(JFrame frame, JTabbedPane tabs, boolean obsidian) {
         if (dark == obsidian) return;
         Component focused = frame.getFocusOwner();
-        var old = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar};
+        var old = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar, BORDER, stripe, selected, hover, strong};
         install(obsidian);
-        var current = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar};
+        var current = new Color[]{INK, MUTED, SUCCESS, ERROR, WARNING, SURFACE, PRIMARY, CANVAS, sidebar, BORDER, stripe, selected, hover, strong};
         var colors = new java.util.IdentityHashMap<Color, Color>();
         for (int index = 0; index < old.length; index++) colors.put(old[index], current[index]);
         refreshWindow(frame, colors);
@@ -180,16 +200,28 @@ public final class DesktopAppearance {
         }
     }
 
+    private static javax.swing.border.Border remapBorder(javax.swing.border.Border border,
+                                                        java.util.Map<Color, Color> colors) {
+        if (border instanceof UIResource) return border;
+        if (border instanceof javax.swing.border.LineBorder line && colors.containsKey(line.getLineColor()))
+            return new javax.swing.border.LineBorder(colors.get(line.getLineColor()), line.getThickness(), line.getRoundedCorners());
+        if (border instanceof javax.swing.border.CompoundBorder pair) {
+            var outside = remapBorder(pair.getOutsideBorder(), colors);
+            var inside = remapBorder(pair.getInsideBorder(), colors);
+            if (outside != pair.getOutsideBorder() || inside != pair.getInsideBorder())
+                return BorderFactory.createCompoundBorder(outside, inside);
+        }
+        return border;
+    }
+
     private static void remap(Component component, java.util.Map<Color, Color> colors) {
         Color foreground = colors.get(component.getForeground());
         Color background = colors.get(component.getBackground());
         // Preserve explicit semantic colors when Swing reinstalls its defaults.
         if (foreground != null) component.setForeground(foreground);
         if (background != null) component.setBackground(background);
-        if (component instanceof JComponent control && control.getBorder() instanceof javax.swing.border.LineBorder border
-                && colors.containsKey(border.getLineColor())) {
-            control.setBorder(BorderFactory.createLineBorder(colors.get(border.getLineColor()), border.getThickness()));
-        }
+        if (component instanceof JComponent control)
+            control.setBorder(remapBorder(control.getBorder(), colors));
         if (component instanceof JMenu menu) remap(menu.getPopupMenu(), colors);
         if (component instanceof JTable table) {
             table.setSelectionForeground(INK);
@@ -605,12 +637,12 @@ public final class DesktopAppearance {
             @Override protected void paintComponent(Graphics graphics){Graphics2D g=smooth(graphics);try{g.setColor(CANVAS);g.fillRoundRect(1,3,getWidth()-2,getHeight()-3,10,10);g.setColor(SURFACE);g.fillRoundRect(1,0,getWidth()-3,getHeight()-4,10,10);g.setColor(BORDER);g.drawRoundRect(1,0,getWidth()-3,getHeight()-5,10,10);}finally{g.dispose();}}
         }; panel.setOpaque(false);panel.setBorder(BorderFactory.createEmptyBorder(14,14,17,14));
         JLabel name=new JLabel(title);name.setForeground(MUTED);name.setFont(name.getFont().deriveFont(Font.BOLD,10f));
-        JLabel status=new JLabel(value,new DotIcon(available?SUCCESS:MUTED),SwingConstants.LEADING);status.setFont(status.getFont().deriveFont(Font.BOLD,14f));status.setForeground(available?SUCCESS:MUTED);status.setIconTextGap(7);
+        JLabel status=new JLabel(value,new DotIcon(available),SwingConstants.LEADING);status.setFont(status.getFont().deriveFont(Font.BOLD,14f));status.setForeground(available?SUCCESS:MUTED);status.setIconTextGap(7);
         panel.add(name,BorderLayout.NORTH);panel.add(status,BorderLayout.CENTER);return panel;
     }
-    private record DotIcon(Color color) implements Icon {
+    private record DotIcon(boolean available) implements Icon {
         public int getIconWidth(){return 10;}public int getIconHeight(){return 10;}
-        public void paintIcon(Component c,Graphics graphics,int x,int y){Graphics2D g=smooth(graphics);try{g.setColor(mix(color,SURFACE,.78));g.fillOval(x,y,10,10);g.setColor(color);g.fillOval(x+2,y+2,6,6);}finally{g.dispose();}}
+        public void paintIcon(Component c,Graphics graphics,int x,int y){Graphics2D g=smooth(graphics);try{Color color=available?SUCCESS:MUTED;g.setColor(mix(color,SURFACE,.78));g.fillOval(x,y,10,10);g.setColor(color);g.fillOval(x+2,y+2,6,6);}finally{g.dispose();}}
     }
 
     static void polishTables(Component c) {
@@ -633,7 +665,8 @@ public final class DesktopAppearance {
             b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             b.setRolloverEnabled(true);
         }
-        if(c instanceof JComboBox<?> combo && combo.getBorder() instanceof UIResource) combo.setBorder(BorderFactory.createLineBorder(BORDER));
+        if (c instanceof JComboBox<?> combo && (combo.getBorder() == null || combo.getBorder() instanceof UIResource))
+            combo.setBorder(new javax.swing.plaf.BorderUIResource.LineBorderUIResource(strong));
         if(c instanceof JScrollBar scroll && !(scroll.getUI() instanceof SlimScrollUI)) scroll.setUI(new SlimScrollUI());
         if(c instanceof Container container){
             for(Component child:container.getComponents())polishTables(child);
