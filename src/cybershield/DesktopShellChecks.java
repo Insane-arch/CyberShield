@@ -60,6 +60,11 @@ public final class DesktopShellChecks {
             require(tabs.getSelectedComponent() == selectedAtLaunch && selection.equals(mode.getSelectedItem()),
                     "Theme switch preserves workspace and input state");
             require(selectedAtLaunch.getBackground().equals(DesktopAppearance.CANVAS), "Workspace theme refreshed");
+            var topology = find(tabs.getComponentAt(2), JComboBox.class,
+                    box -> box.getSelectedItem() instanceof CpuWorkload.Topology);
+            var metrics = topology.getFontMetrics(topology.getFont());
+            require(topology.getPreferredSize().width >= metrics.stringWidth(topology.getSelectedItem().toString()) + 34,
+                    "Topology selector has space for arrow and focus ring");
             var section = find(tabs.getComponentAt(3), JPanel.class, panel ->
                     panel.getBorder() instanceof javax.swing.border.CompoundBorder pair
                             && pair.getOutsideBorder() instanceof javax.swing.border.LineBorder);
@@ -86,6 +91,15 @@ public final class DesktopShellChecks {
             require(output.getVisibleRect().height >= 40, "Distributed output readable at " + size + " got " + output.getVisibleRect());
             if (size.width == 950) require(tabs.getBoundsAt(3).width < 80, "Compact navigation at minimum width");
             tabs.setSelectedIndex(0);
+            frame.validate();
+            var grid = find(selectedAtLaunch, JTable.class, candidate -> true);
+            var header = grid.getTableHeader();
+            for (int column = 0; column < grid.getColumnCount(); column++) {
+                var cell = header.getDefaultRenderer().getTableCellRendererComponent(grid,
+                        grid.getColumnName(column), false, false, -1, column);
+                require(cell.getPreferredSize().width <= grid.getColumnModel().getColumn(column).getWidth(),
+                        grid.getColumnName(column) + " heading fits at " + size);
+            }
         }
         frame.setSize(1280, 850);
         frame.validate();

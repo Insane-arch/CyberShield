@@ -321,7 +321,7 @@ public class CyberShieldGUI extends JFrame {
                         "Computer states"));
 
         tableScroll.setMinimumSize(
-                new Dimension(stateWidth + 138, 180));
+                new Dimension(stateWidth + 236, 180));
 
         // Network diagram.
         JScrollPane diagramScroll =
@@ -342,7 +342,7 @@ public class CyberShieldGUI extends JFrame {
                         diagram);
 
         splitPane.setResizeWeight(0.36);
-        splitPane.setDividerLocation(340);
+        splitPane.setDividerLocation(stateWidth + 266);
         splitPane.setContinuousLayout(true);
         splitPane.setDividerSize(7);
 

@@ -95,6 +95,7 @@ public final class DesktopAppearance {
         UIManager.put("ToolTip.background", SURFACE);
         UIManager.put("ToolTip.border", new javax.swing.plaf.BorderUIResource.CompoundBorderUIResource(
                 BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+        UIManager.put("ComboBoxUI", SelectorUI.class.getName());
         UIManager.put("ComboBox.disabledBackground", stripe);
         UIManager.put("ComboBox.selectionBackground", selected);
         UIManager.put("ComboBox.selectionForeground", INK);
@@ -145,6 +146,18 @@ public final class DesktopAppearance {
             UIManager.put(type + ".selectionForeground", INK);
             UIManager.put(type + ".acceleratorForeground", MUTED);
             UIManager.put(type + ".acceleratorSelectionForeground", INK);
+        }
+    }
+
+    public static final class SelectorUI extends javax.swing.plaf.metal.MetalComboBoxUI {
+        public static javax.swing.plaf.ComponentUI createUI(JComponent c) { return new SelectorUI(); }
+
+        @Override public Dimension getMinimumSize(JComponent c) {
+            Dimension size = new Dimension(super.getMinimumSize(c));
+            // Metal leaves no allowance for the focus ring at fractional Windows scales.
+            size.width += c.getFontMetrics(c.getFont()).charWidth('M');
+            size.height = Math.max(size.height, 28);
+            return size;
         }
     }
 
@@ -645,13 +658,45 @@ public final class DesktopAppearance {
         public void paintIcon(Component c,Graphics graphics,int x,int y){Graphics2D g=smooth(graphics);try{Color color=available?SUCCESS:MUTED;g.setColor(mix(color,SURFACE,.78));g.fillOval(x,y,10,10);g.setColor(color);g.fillOval(x+2,y+2,6,6);}finally{g.dispose();}}
     }
 
+    private record ColumnHeading(javax.swing.table.TableCellRenderer delegate)
+            implements javax.swing.table.TableCellRenderer, UIResource {
+        @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                                  boolean focus, int row, int column) {
+            var component = delegate.getTableCellRendererComponent(table, value, selected, focus, row, column);
+            if (component instanceof JLabel label && column >= 0 && column < table.getColumnCount()) {
+                Class<?> type = table.getColumnClass(column);
+                boolean custom = table.getColumnModel().getColumn(column).getCellRenderer() != null;
+                int alignment = custom || type == Boolean.class ? SwingConstants.CENTER
+                        : Number.class.isAssignableFrom(type) ? SwingConstants.RIGHT : SwingConstants.LEFT;
+                label.setHorizontalAlignment(alignment);
+                int available = table.getColumnModel().getColumn(column).getWidth();
+                int text = label.getFontMetrics(label.getFont()).stringWidth(java.util.Objects.toString(label.getText(), ""));
+                if (label.getIcon() != null) text += label.getIcon().getIconWidth() + label.getIconTextGap();
+                int padding = Math.clamp((available - text - 2) / 2, 0, 8);
+                label.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, focus ? PRIMARY : BORDER),
+                        BorderFactory.createEmptyBorder(0, padding, 0, padding)));
+            }
+            return component;
+        }
+    }
+
     static void polishTables(Component c) {
         if(c instanceof JTabbedPane tabs && tabs.getTabPlacement()==JTabbedPane.TOP && !(tabs.getUI() instanceof SectionTabsUI)){tabs.setUI(new SectionTabsUI());tabs.setForeground(INK);}
         if(c instanceof JTable table){
             table.setRowHeight(Math.max(32,table.getRowHeight()));table.setGridColor(BORDER);table.setShowVerticalLines(false);table.setIntercellSpacing(new Dimension(0,1));table.setFillsViewportHeight(true);
             if(table.getDefaultRenderer(Object.class) instanceof UIResource && !(table.getDefaultRenderer(Object.class) instanceof StripeRenderer))table.setDefaultRenderer(Object.class,new StripeRenderer(false));
             if(table.getDefaultRenderer(Number.class) instanceof UIResource && !(table.getDefaultRenderer(Number.class) instanceof StripeRenderer))table.setDefaultRenderer(Number.class,new StripeRenderer(true));
-            if(table.getTableHeader()!=null){table.getTableHeader().setBackground(sidebar);table.getTableHeader().setForeground(INK);table.getTableHeader().setFont(new Font("Segoe UI",Font.BOLD,13));table.getTableHeader().setPreferredSize(new Dimension(table.getTableHeader().getPreferredSize().width,34));}
+            var header = table.getTableHeader();
+            if (header != null) {
+                header.setBackground(sidebar);
+                header.setForeground(INK);
+                header.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                var renderer = header.getDefaultRenderer();
+                if (renderer instanceof UIResource && !(renderer instanceof ColumnHeading))
+                    header.setDefaultRenderer(new ColumnHeading(renderer));
+                header.setPreferredSize(new Dimension(header.getPreferredSize().width, 34));
+            }
         }
         if(c instanceof JButton b && !(b instanceof BasicArrowButton) && b.getText()!=null && !b.getText().isBlank()){
             if(!(b.getUI() instanceof AnimatedButtonUI))b.setUI(new AnimatedButtonUI());
