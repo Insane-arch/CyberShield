@@ -68,6 +68,16 @@ public final class DesktopShellChecks {
         var diagramView = find(tabs.getSelectedComponent(), NetworkDiagramPanel.class, diagram -> true);
         require(diagramView.getWidth() >= 260 && diagramView.getHeight() >= 125,
                 "Topology view fits the minimum window, got " + diagramView.getSize());
+        for (Dimension size : new Dimension[]{frame.getMinimumSize(), new Dimension(1280, 720),
+                new Dimension(1600, 900), new Dimension(1920, 1080)}) {
+            frame.setSize(size);
+            tabs.setSelectedIndex(3);
+            frame.validate();
+            var output = find(tabs.getSelectedComponent(), ExecutionLog.class, log -> true);
+            require(output.getVisibleRect().height >= 40, "Distributed output readable at " + size + " got " + output.getVisibleRect());
+            if (size.width == 950) require(tabs.getBoundsAt(3).width < 80, "Compact navigation at minimum width");
+            tabs.setSelectedIndex(0);
+        }
         frame.setSize(1280, 850);
         frame.validate();
         require(diagramView.getWidth() >= 400 && diagramView.getHeight() >= 250, "Topology view expands on resize");

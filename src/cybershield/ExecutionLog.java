@@ -11,6 +11,7 @@ final class ExecutionLog extends JTextArea {
     ExecutionLog(int rows, int columns) {
         super(rows, columns);
         setEditable(false);
+        setMargin(new java.awt.Insets(8, 10, 8, 10));
         setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
     }
 

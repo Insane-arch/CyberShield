@@ -25,7 +25,7 @@ final class DistributedDashboardPanel extends JPanel {
     private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
     private final DefaultTableModel workerRows = resultModel("Worker endpoint"), mpiRows = resultModel("Rank");
-    private final JTextArea output = new ExecutionLog(12, 65);
+    private final JTextArea output = new ExecutionLog(0, 0);
     private final JCheckBox localWorkers = new JCheckBox("Launch three local loopback workers for this run");
     private final JTextField classes = new JTextField(24), machines = new JTextField(12);
     private final List<JTextField> hosts = new ArrayList<>();
@@ -38,21 +38,27 @@ final class DistributedDashboardPanel extends JPanel {
 
     DistributedDashboardPanel() { this(ignored -> {}); }
     DistributedDashboardPanel(Consumer<HistoryRecord> history) {
-        super(new BorderLayout(10,10)); this.history = history;
+        super(new BorderLayout(8,6)); this.history = history;
         Path project = Path.of(".").toAbsolutePath().normalize();
         try { project = ProjectPaths.discover().getProjectRoot(); } catch (RuntimeException ignored) {}
         root = project;
         setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
 
-        JPanel top = new JPanel(new BorderLayout(0,10));
+        JPanel top = new JPanel(new BorderLayout(0,6));
         JPanel heading = new JPanel(new BorderLayout(8,5));
         JLabel title = new JLabel("Distributed computing"); title.setFont(title.getFont().deriveFont(Font.BOLD,25f));
         JLabel description = new JLabel("TCP workers  /  Local MPI  /  Physical MPI"); description.setForeground(DesktopAppearance.MUTED);
-        JPanel titles = new JPanel(new GridLayout(0,1,0,3)); titles.add(title); titles.add(description);
-        heading.add(titles,BorderLayout.CENTER); JPanel headActions=new JPanel(new FlowLayout(FlowLayout.RIGHT,0,2)); headActions.add(networkSetup); heading.add(headActions,BorderLayout.EAST);
+        JPanel titles = new JPanel(new BorderLayout(0,2)); titles.add(title, BorderLayout.NORTH); titles.add(description, BorderLayout.SOUTH);
+        heading.add(titles,BorderLayout.CENTER); JPanel headActions=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,2)); headActions.add(networkSetup); heading.add(headActions,BorderLayout.EAST);
         top.add(heading,BorderLayout.NORTH);
 
-        JPanel config = new JPanel(); config.setLayout(new BoxLayout(config,BoxLayout.Y_AXIS));
+        JPanel config = new JPanel() {
+            @Override public Dimension getPreferredSize() {
+                // Size the two columns to the viewport, independent of text field contents.
+                return new Dimension(0, super.getPreferredSize().height);
+            }
+        };
+        config.setLayout(new BoxLayout(config,BoxLayout.Y_AXIS));
         JPanel backend = section("COMPILED BACKEND"); backend.setLayout(new BorderLayout(8,5));
         JLabel classLabel = new JLabel("Sultan’s compiled classes"); classLabel.setLabelFor(classes);
         classes.getAccessibleContext().setAccessibleName(classLabel.getText());
@@ -64,6 +70,7 @@ final class DistributedDashboardPanel extends JPanel {
         for (int i=0;i<DistributedConfiguration.WORKER_COUNT;i++) {
             JTextField host = new JTextField("127.0.0.1",10);
             JSpinner port = new JSpinner(new SpinnerNumberModel(5001+i,1,65535,1));
+            port.setEditor(new JSpinner.NumberEditor(port, "0"));
             IntegerInputs.preserveUncommittedText(port); port.setPreferredSize(new Dimension(80,28));
             port.getAccessibleContext().setAccessibleName("Worker "+(i+1)+" port");
             host.getAccessibleContext().setAccessibleName("Worker "+(i+1)+" host");
@@ -87,12 +94,25 @@ final class DistributedDashboardPanel extends JPanel {
         GridBagConstraints h = constraints(0,2); h.gridwidth=2; h.weightx=1; h.fill=GridBagConstraints.HORIZONTAL; mpi.add(hint,h);
         GridBagConstraints filler = constraints(0,3); filler.weighty=1; mpi.add(Box.createVerticalGlue(),filler);
         JPanel sides = new JPanel(new GridLayout(1,2,9,0)); sides.setAlignmentX(Component.LEFT_ALIGNMENT); sides.add(tcp); sides.add(mpi); config.add(sides);
+        networkStatus.setVisible(false);
         networkStatus.setForeground(DesktopAppearance.MUTED); networkStatus.setAlignmentX(Component.LEFT_ALIGNMENT); config.add(Box.createVerticalStrut(5)); config.add(networkStatus);
-        top.add(config,BorderLayout.CENTER);
+        JPanel footer = section("EXECUTION STATUS");
+        JScrollPane configuration = new JScrollPane(config) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size = super.getPreferredSize();
+                int available = DistributedDashboardPanel.this.getHeight()
+                        - heading.getPreferredSize().height - footer.getPreferredSize().height;
+                // Reserve space for the workspace insets, gaps, tabs and two lines of output.
+                size.height = Math.min(size.height, Math.max(115, available - 148));
+                return size;
+            }
+        };
+        configuration.setBorder(BorderFactory.createEmptyBorder());
+        configuration.getVerticalScrollBar().setUnitIncrement(24);
+        top.add(configuration,BorderLayout.CENTER);
         add(top,BorderLayout.NORTH);
 
         for (JTextField host : hosts) host.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        output.setMargin(new Insets(8,8,8,8));
         output.setText("Choose a TCP or MPI run below. Verified tasks appear in the result tabs.");
         output.getAccessibleContext().setAccessibleName("Coordinator output");
         results.addTab("Run output",new JScrollPane(output));
@@ -100,22 +120,24 @@ final class DistributedDashboardPanel extends JPanel {
         results.addTab("MPI results",resultTable(mpiRows,"MPI rank results"));
         results.addTab("Performance",performance);
         configure.addActionListener(event -> {
-            config.setVisible(configure.isSelected());
+            configuration.setVisible(configure.isSelected());
             top.revalidate();
         });
         headActions.add(configure, 0);
 
         add(results, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new GridLayout(2,2,7,6)); actions.add(run); actions.add(runMpi); actions.add(runCluster); actions.add(cancel);
+        JPanel actions = new JPanel(new GridLayout(1,4,7,6)); actions.add(run); actions.add(runMpi); actions.add(runCluster); actions.add(cancel);
         actions.addComponentListener(new java.awt.event.ComponentAdapter(){ @Override public void componentResized(java.awt.event.ComponentEvent e){ GridLayout layout=(GridLayout)actions.getLayout(); int rows=actions.getWidth()>=880?1:2; if(layout.getRows()!=rows){layout.setRows(rows);actions.revalidate();} } });
-        JPanel footer=section("EXECUTION STATUS"); footer.setLayout(new BorderLayout(0,6));
+        footer.setLayout(new BorderLayout(0,6));
         footer.add(actions,BorderLayout.NORTH);
-        JPanel runStatus = new JPanel(new GridLayout(0, 1, 0, 4));
+        JPanel runStatus = new JPanel(new BorderLayout(0, 4));
         runStatus.setOpaque(false);
         executionMode.setForeground(DesktopAppearance.MUTED);
         executionMode.getAccessibleContext().setAccessibleName("Distributed execution mode");
-        runStatus.add(executionMode);
+        executionMode.setVisible(false);
+        timing.setVisible(false);
+        runStatus.add(executionMode, BorderLayout.NORTH);
         status.setFont(status.getFont().deriveFont(Font.BOLD,13f));
         status.getAccessibleContext().setAccessibleName("Distributed execution status"); runStatus.add(status); footer.add(runStatus, BorderLayout.CENTER);
         timing.setForeground(DesktopAppearance.MUTED); timing.setToolTipText("Process time includes launch, verification and communication; it is not compute-only time.");
@@ -134,11 +156,11 @@ final class DistributedDashboardPanel extends JPanel {
         JPanel panel = new JPanel(); panel.setBackground(DesktopAppearance.SURFACE);
         panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(DesktopAppearance.BORDER),
                 BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(BorderFactory.createEmptyBorder(),name),
-                        BorderFactory.createEmptyBorder(5,7,7,7))));
+                        BorderFactory.createEmptyBorder(3,7,5,7))));
         panel.setAlignmentX(Component.LEFT_ALIGNMENT); return panel;
     }
     private static GridBagConstraints constraints(int col,int row) {
-        GridBagConstraints c=new GridBagConstraints(); c.gridx=col;c.gridy=row;c.anchor=GridBagConstraints.LINE_START;c.insets=new Insets(3,3,3,3);return c;
+        GridBagConstraints c=new GridBagConstraints(); c.gridx=col;c.gridy=row;c.anchor=GridBagConstraints.LINE_START;c.insets=new Insets(2,4,2,4);return c;
     }
     private static void field(JPanel parent,JLabel label,Component control,int row,int column,boolean stretch) {
         label.setLabelFor(control); GridBagConstraints c=constraints(column,row);parent.add(label,c);
@@ -162,6 +184,7 @@ final class DistributedDashboardPanel extends JPanel {
         DesktopAppearance.notifyStatus(this, "Network profile updated. Connectivity unverified.", false);
         for(JTextField host:hosts)host.setText(profile.peer());
         localWorkers.setSelected(false);ranks.setValue(2);machines.setText(profile.machines().toString());
+        networkStatus.setVisible(true);
         networkStatus.setText("Local: "+profile.local()+"  |  Peer: "+profile.peer()+"  |  Profile applied; verify connectivity.");
         status.setForeground(DesktopAppearance.MUTED);status.setText("Endpoints updated. Restart workers/daemons if required and run a test.");
     }
@@ -190,6 +213,8 @@ final class DistributedDashboardPanel extends JPanel {
         if (configure.isSelected()) configure.doClick(0);
         boolean managed=localWorkers.isSelected();
         String modeLabel = mpi ? mpj.executionLabel() : managed ? "Managed loopback TCP" : "Configured TCP workers";
+        executionMode.setVisible(true);
+        timing.setVisible(true);
         executionMode.setText(mpi ? modeLabel + " · " + mpj.ranks() + " ranks" : modeLabel);
         executionMode.setToolTipText(mpi
                 ? (cluster ? mpj.machinesFile().toString() : "multicore device")

@@ -434,8 +434,12 @@ public final class DesktopAppearance {
                 g.dispose();
             }
         }
+        private int effectiveWidth() {
+            return tabPane.getWidth() > 0 && tabPane.getWidth() < 1140 ? 49 : sidebarWidth;
+        }
+
         @Override protected int calculateTabWidth(int p, int i, FontMetrics fm) {
-            return sidebarWidth;
+            return effectiveWidth();
         }
         @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return 53; }
 
@@ -463,12 +467,12 @@ public final class DesktopAppearance {
                 g.setColor(DesktopAppearance.selected); g.fillRoundRect(x+16, y+19, 37, 37, 12, 12);
                 drawShield(g, x+25, y+26, 19, INK);
                 g.setFont(new Font("Segoe UI", Font.BOLD, 19)); g.setColor(INK);
-                if (sidebarWidth >= 150) g.drawString("CyberShield", x+62, y+36);
+                if (effectiveWidth() >= 150) g.drawString("CyberShield", x+62, y+36);
                 g.setFont(new Font("Segoe UI", Font.PLAIN, 10)); g.setColor(MUTED);
-                if (sidebarWidth >= 160) g.drawString("Containment simulator", x+63, y+51);
+                if (effectiveWidth() >= 160) g.drawString("Containment simulator", x+63, y+51);
                 g.setColor(BORDER); g.drawLine(x+16, y+72, x+w-16, y+72);
                 g.setFont(new Font("Segoe UI", Font.BOLD, 10)); g.setColor(MUTED);
-                if (sidebarWidth >= 110) g.drawString("WORKSPACES", x+19, y+94);
+                if (effectiveWidth() >= 110) g.drawString("WORKSPACES", x+19, y+94);
                 if (selectedIndex >= 0 && selectedIndex < rects.length) {
                     Rectangle b = rects[selectedIndex];
                     int animated = (int)Math.round(selectedY(b.y));
@@ -478,7 +482,7 @@ public final class DesktopAppearance {
                 super.paintTabArea(g, p, selectedIndex);
                 int footer = tabPane.getHeight()-62;
                 int bottom = rects.length == 0 ? 0 : rects[Math.max(0,tabPane.getTabCount()-1)].y + rects[Math.max(0,tabPane.getTabCount()-1)].height;
-                if (sidebarWidth >= 190 && footer > bottom+18) {
+                if (effectiveWidth() >= 190 && footer > bottom+18) {
                     g.setColor(BORDER); g.drawLine(x+16, footer, x+w-16, footer);
                     g.setFont(new Font("Segoe UI", Font.BOLD, 11)); g.setColor(MUTED);
                     g.drawString("F1  ·  Test guide", x+19, footer+21);
@@ -498,9 +502,9 @@ public final class DesktopAppearance {
             try {
                 Rectangle b = rects[i]; Color color = selected ? INK : MUTED;
                 g.clip(b);
-                int iconX = sidebarWidth < 80 ? b.x + (b.width - 18) / 2 : b.x + 14;
+                int iconX = effectiveWidth() < 80 ? b.x + (b.width - 18) / 2 : b.x + 14;
                 drawNavIcon(g, i, iconX, b.y + (b.height - 18) / 2, color);
-                if (sidebarWidth < 80) return;
+                if (effectiveWidth() < 80) return;
                 g.setFont(font); g.setColor(color);
                 BasicGraphicsUtils.drawStringUnderlineCharAt(g, title, tabPane.getDisplayedMnemonicIndexAt(i),
                         b.x+43, b.y+(b.height-fm.getHeight())/2+fm.getAscent());
