@@ -47,6 +47,7 @@ final class CpuDashboardPanel extends JPanel {
     private final CpuBenchmarkTable timings = new CpuBenchmarkTable("CPU step benchmark timing");
     private final JScrollPane timingView = new JScrollPane(timings);
     private final CpuBenchmarkTable scheduling = new CpuBenchmarkTable("CPU scenario scheduling benchmarks");
+    private final javax.swing.JProgressBar progress = new javax.swing.JProgressBar();
     private final JLabel status = new JLabel("CPU execution workspace");
 
     private Thread worker;
@@ -121,7 +122,12 @@ final class CpuDashboardPanel extends JPanel {
         views.addTab("Step benchmark", timingView);
         views.addTab("Scheduling benchmark", new JScrollPane(scheduling));
         add(views, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        var footer = new JPanel(new BorderLayout(8, 0));
+        footer.add(status, BorderLayout.CENTER);
+        progress.setVisible(false);
+        progress.getAccessibleContext().setAccessibleName("CPU operation in progress");
+        footer.add(progress, BorderLayout.LINE_END);
+        add(footer, BorderLayout.SOUTH);
     }
 
     private static DefaultTableModel readOnly(String[] columns, Class<?>[] types) {
@@ -159,7 +165,8 @@ final class CpuDashboardPanel extends JPanel {
             diagram.showNetwork(network, topologyName);
         }
         historyView.setBorder(BorderFactory.createTitledBorder(result.mode() + " · "
-                + result.compromisedCount() + " of " + result.workload().computers() + " compromised"));
+                + result.compromisedCount() + " of " + result.workload().computers() + " compromised · "
+                + String.format(java.util.Locale.ROOT, "%.3f ms", result.elapsedNanos() / 1_000_000.0)));
         views.setSelectedComponent(historyView);
     }
 
@@ -227,6 +234,8 @@ final class CpuDashboardPanel extends JPanel {
     }
 
     private void setRunning(boolean active) {
+        progress.setIndeterminate(active);
+        progress.setVisible(active);
         run.setEnabled(!active);
         benchmark.setEnabled(!active);
         cancel.setEnabled(active && !stopping && !writing);

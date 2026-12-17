@@ -102,6 +102,7 @@ public final class DesktopAppearanceChecks {
             nextNode.actionPerformed(null);
             require(inspection.getText().contains("Computer 2") && inspection.getText().contains("Healthy"),
                     "Keyboard inspection identifies the copied node state");
+            require(inspection.getText().contains("Neighbors 1, 3"), "Neighbors come from the displayed snapshot");
             network.getComputer(2).compromise();
             require(diagram.getAccessibleContext().getAccessibleDescription().contains("1 compromised"),"Snapshot does not read mutable network");
             diagram.showNetwork(network,"Chain");require(diagram.getAccessibleContext().getAccessibleDescription().contains("2 compromised"),"Updated state reflected");
