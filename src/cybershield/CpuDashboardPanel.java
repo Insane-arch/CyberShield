@@ -221,7 +221,6 @@ final class CpuDashboardPanel extends JPanel {
 
     private void finish(Exception failure, String success) {
         worker = null;
-        writing = false;
         if (stopping || failure instanceof InterruptedException) {
             status.setText("CPU run cancelled.");
         } else if (failure != null) {
@@ -229,7 +228,9 @@ final class CpuDashboardPanel extends JPanel {
             DesktopAppearance.notifyStatus(this, "CPU operation failed. See CPU parallelism.", true);
         } else {
             status.setText(success);
+            if (writing) DesktopAppearance.notifyStatus(this, success, false);
         }
+        writing = false;
         setRunning(false);
     }
 

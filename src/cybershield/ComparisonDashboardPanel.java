@@ -33,7 +33,7 @@ final class ComparisonDashboardPanel extends JPanel {
     private final java.util.List<ComparisonChart> charts = new java.util.ArrayList<>();
     private final ComparisonResultTable results = new ComparisonResultTable(ComparisonTiming.COMPUTE);
     private final ComparisonResultTable processResults = new ComparisonResultTable(ComparisonTiming.PROCESS);
-    private final JTextArea output = new JTextArea(12, 60);
+    private final JTextArea output = new ExecutionLog(12, 60);
     private Thread active;
 
     ComparisonDashboardPanel(DistributedDashboardPanel distributed) {
@@ -61,7 +61,6 @@ final class ComparisonDashboardPanel extends JPanel {
         header.add(new JLabel("TCP endpoints and MPI ranks come from the Distributed tab."), BorderLayout.SOUTH);
         add(header, BorderLayout.NORTH);
 
-        output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Comparison run output");
         views.addTab("CPU and GPU", results);
         views.addTab("Distributed and MPI", processResults);

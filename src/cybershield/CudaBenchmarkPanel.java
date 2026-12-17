@@ -24,7 +24,7 @@ final class CudaBenchmarkPanel extends JPanel {
     private final JSpinner trials = new JSpinner(new SpinnerNumberModel(CudaBenchmarkConfig.DEFAULT_TRIALS,
             1, CudaBenchmarkConfig.MAX_TRIALS, 1));
     private final JButton run = new JButton("Run benchmark");
-    private final JTextArea output = new JTextArea();
+    private final JTextArea output = new ExecutionLog(0, 0);
     private final JTabbedPane views = new JTabbedPane();
     private final CudaTrialPanel trialPanel = new CudaTrialPanel();
     private final CudaSummaryPanel summaryPanel = new CudaSummaryPanel();
@@ -68,7 +68,6 @@ final class CudaBenchmarkPanel extends JPanel {
         controls.add(trials);
         controls.add(run);
         add(controls, BorderLayout.NORTH);
-        output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("CUDA benchmark output");
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Measured trials", trialPanel);

@@ -32,7 +32,7 @@ final class CudaDiagnosticsPanel extends JPanel {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(model);
-    private final JTextArea output = new JTextArea();
+    private final JTextArea output = new ExecutionLog(0, 0);
     private final EnumMap<Check, CudaDiagnosticResult> results = new EnumMap<>(Check.class);
     private final CudaDiagnosticService service;
     private final Consumer<Boolean> busy;
@@ -49,7 +49,6 @@ final class CudaDiagnosticsPanel extends JPanel {
         controls.add(runAll);
         add(controls, BorderLayout.NORTH);
 
-        output.setEditable(false);
         output.getAccessibleContext().setAccessibleName("Diagnostic output");
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);

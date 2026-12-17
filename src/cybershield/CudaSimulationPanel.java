@@ -33,7 +33,7 @@ final class CudaSimulationPanel extends JPanel {
     private final JButton cancel = new JButton("Cancel");
     private final JLabel status = new JLabel("Ready");
     private final JProgressBar progress = new JProgressBar();
-    private final JTextArea output = new JTextArea();
+    private final JTextArea output = new ExecutionLog(0, 0);
     private final CudaExecutionController controller;
 
     private final JTabbedPane views = new JTabbedPane();
@@ -121,7 +121,8 @@ final class CudaSimulationPanel extends JPanel {
         header.add(controls, BorderLayout.NORTH);
         header.add(actions, BorderLayout.CENTER);
         add(header, BorderLayout.NORTH);
-        output.setEditable(false);
+        output.setText("Run CUDA to compare the CPU reference with each GPU scenario.\n"
+                + "Open GPU information to check the device, or Diagnostics to troubleshoot setup.");
         output.getAccessibleContext().setAccessibleName("CUDA process output");
         views.addTab("Run output", new JScrollPane(output));
         views.addTab("Results", results);

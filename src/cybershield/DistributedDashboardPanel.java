@@ -25,7 +25,7 @@ final class DistributedDashboardPanel extends JPanel {
     private final DistributedPerformancePanel performance = new DistributedPerformancePanel();
     private final JTabbedPane results = new JTabbedPane();
     private final DefaultTableModel workerRows = resultModel("Worker endpoint"), mpiRows = resultModel("Rank");
-    private final JTextArea output = new JTextArea(12, 65);
+    private final JTextArea output = new ExecutionLog(12, 65);
     private final JCheckBox localWorkers = new JCheckBox("Launch three local loopback workers for this run");
     private final JTextField classes = new JTextField(24), machines = new JTextField(12);
     private final List<JTextField> hosts = new ArrayList<>();
@@ -92,7 +92,8 @@ final class DistributedDashboardPanel extends JPanel {
         add(top,BorderLayout.NORTH);
 
         for (JTextField host : hosts) host.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        output.setEditable(false); output.setFont(new Font("Consolas",Font.PLAIN,12)); output.setMargin(new Insets(8,8,8,8));
+        output.setMargin(new Insets(8,8,8,8));
+        output.setText("Choose a TCP or MPI run below. Verified tasks appear in the result tabs.");
         output.getAccessibleContext().setAccessibleName("Coordinator output");
         results.addTab("Run output",new JScrollPane(output));
         results.addTab("Worker results",resultTable(workerRows,"Worker results"));

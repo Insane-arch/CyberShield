@@ -84,6 +84,15 @@ public final class DesktopAppearanceChecks {
                         "Secondary text readability");
             }
             DesktopAppearance.install(false);
+            var log = new ExecutionLog(0, 0);
+            log.append("x".repeat(ExecutionLog.LIMIT));
+            log.append("last diagnostic");
+            require(log.getText().endsWith("last diagnostic") && log.getDocument().getLength() <= ExecutionLog.LIMIT,
+                    "Streaming transcript retains the last diagnostic");
+            log.setText("a".repeat(ExecutionLog.LIMIT * 2));
+            require(log.getDocument().getLength() == ExecutionLog.LIMIT, "Large transcript is bounded");
+            log.setText("");
+            require(log.getDocument().getLength() == 0, "New run clears the transcript");
             JTabbedPane tabs=new JTabbedPane();
             String[] names={"Network simulation","CUDA / GPU","CPU parallelism","Distributed","Performance comparison","History and reports"};
             JPanel[] panels=new JPanel[names.length];
