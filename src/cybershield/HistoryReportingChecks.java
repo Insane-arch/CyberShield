@@ -132,6 +132,20 @@ public final class HistoryReportingChecks {
                 table.setRowSelectionInterval(0, 0);
                 panel.display(List.of(simulation, benchmark));
                 require(panel.selected().equals(simulation) && export.isEnabled(), "Reload retains selection by ID");
+                var mode = find(panel, javax.swing.JComboBox.class,
+                        control -> "Execution mode".equals(control.getAccessibleContext().getAccessibleName()));
+                mode.setSelectedItem("Timing");
+                require(table.getRowCount() == 0, "Execution mode filter");
+                clear.doClick(0);
+                var verification = find(panel, javax.swing.JComboBox.class,
+                        control -> "Verification".equals(control.getAccessibleContext().getAccessibleName()));
+                verification.setSelectedItem("Verified");
+                require(table.getRowCount() == 0, "Verification filter");
+                clear.doClick(0);
+                var sample = benchmark.benchmark().rows().getFirst();
+                require(HistoryDetailsPanel.sameSeries(sample, sample), "Matching verified sample");
+                require(!HistoryDetailsPanel.sameSeries(sample, new RecordedBenchmark.Row(sample.mode(), "Process",
+                        "", 1, 200L, 1, null, null, "Verified")), "Separate process timing");
                 search.setText("no match");
                 require(table.getRowCount() == 0 && !export.isEnabled(), "Filtered rows cannot be exported");
                 clear.doClick(0);

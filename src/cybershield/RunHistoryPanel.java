@@ -37,6 +37,10 @@ final class RunHistoryPanel extends JPanel {
     private final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEADING));
     private final JTextField search = new JTextField(24);
     private final JComboBox<String> workspace = new JComboBox<>(new String[]{ALL_WORKSPACES});
+    private final JComboBox<String> mode = new JComboBox<>();
+    private final JComboBox<String> verification = new JComboBox<>();
+    private final JComboBox<String> date = new JComboBox<>();
+    private final JButton preview = new JButton("Preview");
     private List<HistoryRecord> records = List.of();
     private final HistoryTable simulations = new HistoryTable("Simulation history", Set.of(HistoryRecord.Kind.SIMULATION));
     private final HistoryTable benchmarks = new HistoryTable("Benchmark and comparison history",
@@ -62,6 +66,9 @@ final class RunHistoryPanel extends JPanel {
         JButton clearFilters = new JButton("Clear filters");
         clearFilters.addActionListener(event -> {
             workspace.setSelectedItem(ALL_WORKSPACES);
+            mode.setSelectedIndex(0);
+            verification.setSelectedIndex(0);
+            date.setSelectedIndex(0);
             search.setText("");
         });
         filters.add(clearFilters);
@@ -71,7 +78,14 @@ final class RunHistoryPanel extends JPanel {
             @Override public void removeUpdate(DocumentEvent event) { applyFilters(); }
             @Override public void changedUpdate(DocumentEvent event) { applyFilters(); }
         });
-        add(filters, BorderLayout.NORTH);
+        JPanel filterRows = new JPanel(new BorderLayout());
+        filterRows.add(filters, BorderLayout.NORTH);
+        JPanel criteria = new JPanel(new java.awt.GridLayout(1, 3, 8, 0));
+        addFilter(criteria, mode, "Execution mode");
+        addFilter(criteria, verification, "Verification");
+        addFilter(criteria, date, "Local date");
+        filterRows.add(criteria, BorderLayout.SOUTH);
+        add(filterRows, BorderLayout.NORTH);
         workspace.addActionListener(event -> applyFilters());
         views.addTab("Simulations", simulations);
         views.addTab("Benchmarks and comparisons", benchmarks);
@@ -81,6 +95,8 @@ final class RunHistoryPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(reload);
         actions.add(export);
+        actions.add(preview);
+        preview.addActionListener(event -> previewReport());
         actions.add(report);
         JPanel destructive = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         destructive.add(remove);
@@ -102,6 +118,31 @@ final class RunHistoryPanel extends JPanel {
         benchmarks.onSelection(this::updateDetails);
     }
 
+    private void addFilter(JPanel row, JComboBox<String> control, String name) {
+        control.addItem("All · " + name);
+        control.getAccessibleContext().setAccessibleName(name);
+        control.addActionListener(event -> applyFilters());
+        row.add(control);
+    }
+
+    private static void choices(JComboBox<String> control, java.util.stream.Stream<String> values) {
+        var model = new javax.swing.DefaultComboBoxModel<String>();
+        model.addElement(control.getItemAt(0));
+        values.filter(value -> !value.isBlank()).distinct().sorted().forEach(model::addElement);
+        if (model.getIndexOf(control.getSelectedItem()) >= 0) model.setSelectedItem(control.getSelectedItem());
+        control.setModel(model);
+    }
+
+    private static String localDate(HistoryRecord record) {
+        return record.completedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
+    }
+
+    private static java.util.stream.Stream<String> statuses(HistoryRecord record) {
+        return record.simulation() != null
+                ? record.simulation().rows().stream().map(RecordedSimulation.Row::verification)
+                : record.benchmark().rows().stream().map(RecordedBenchmark.Row::verification);
+    }
+
     void display(List<HistoryRecord> records) {
         this.records = List.copyOf(records);
         String selection = (String) workspace.getSelectedItem();
@@ -111,6 +152,9 @@ final class RunHistoryPanel extends JPanel {
         var model = new javax.swing.DefaultComboBoxModel<>(choices.toArray(String[]::new));
         model.setSelectedItem(choices.contains(selection) ? selection : ALL_WORKSPACES);
         workspace.setModel(model);
+        choices(mode, records.stream().map(HistoryRecord::execution));
+        choices(verification, records.stream().flatMap(RunHistoryPanel::statuses));
+        choices(date, records.stream().map(RunHistoryPanel::localDate));
         applyFilters();
     }
 
@@ -119,8 +163,13 @@ final class RunHistoryPanel extends JPanel {
         String query = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
         var matching = records.stream()
                 .filter(record -> ALL_WORKSPACES.equals(choice) || record.workspace().equals(choice))
+                .filter(record -> mode.getSelectedIndex() <= 0 || record.execution().equals(mode.getSelectedItem()))
+                .filter(record -> date.getSelectedIndex() <= 0 || localDate(record).equals(date.getSelectedItem()))
+                .filter(record -> verification.getSelectedIndex() <= 0
+                        || statuses(record).anyMatch(value -> value.equals(verification.getSelectedItem())))
                 .filter(record -> matches(record, query)).toList();
-        boolean filtered = !query.isEmpty() || !ALL_WORKSPACES.equals(choice);
+        boolean filtered = mode.getSelectedIndex() > 0 || date.getSelectedIndex() > 0
+                || verification.getSelectedIndex() > 0 || !query.isEmpty() || !ALL_WORKSPACES.equals(choice);
         simulations.show(matching, filtered);
         benchmarks.show(matching, filtered);
     }
@@ -130,7 +179,7 @@ final class RunHistoryPanel extends JPanel {
     }
 
     private void updateDetails() {
-        details.display(selected());
+        details.display(selected(), records);
         updateActions();
     }
 
@@ -140,6 +189,7 @@ final class RunHistoryPanel extends JPanel {
         remove.setEnabled(hasSelection);
         export.setEnabled(hasSelection);
         report.setEnabled(hasSelection);
+        preview.setEnabled(hasSelection);
     }
 
     void requestReload() {
@@ -170,6 +220,28 @@ final class RunHistoryPanel extends JPanel {
                     status.setToolTipText(failure.getMessage());
                 });
             }
+        });
+    }
+
+    private void previewReport() {
+        var entry = selected();
+        if (entry == null) return;
+        perform("Preparing preview…", () -> {
+            var text = new java.io.StringWriter();
+            boolean summaryOnly = entry.resultRows() > 1000;
+            HistoryReports.plain(text, entry, summaryOnly
+                    ? new HistoryReportOptions(HistoryReportOptions.DEFAULT_TITLE, true, false) : HistoryReportOptions.DEFAULT);
+            if (summaryOnly) text.append("Large run. Save the report to include all result rows.");
+            return text.getBuffer().length() > 32000 ? text.getBuffer().substring(0, 32000)
+                    + "\n… Preview shortened. Save the report for all rows." : text.toString();
+        }, text -> {
+            status.setText("Preview ready");
+            var area = new javax.swing.JTextArea(text, 22, 68);
+            area.setEditable(false);
+            area.setCaretPosition(0);
+            area.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 13));
+            JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Plain text preview",
+                    JOptionPane.PLAIN_MESSAGE);
         });
     }
 
@@ -210,9 +282,11 @@ final class RunHistoryPanel extends JPanel {
                     () -> HistoryExportFile.write(destination, format, replace, content), path -> {
                         status.setText("Saved " + path.getFileName());
                         status.setToolTipText(path.toString());
+                        DesktopAppearance.notifyStatus(this, "Export saved", false);
                     });
         } catch (IOException | IllegalArgumentException failure) {
             status.setText("Check the export settings.");
+            DesktopAppearance.notifyStatus(this, status.getText(), true);
             status.setToolTipText(failure.getMessage());
         }
     }
@@ -247,6 +321,7 @@ final class RunHistoryPanel extends JPanel {
                     status.setText("History operation interrupted.");
                 } catch (ExecutionException failure) {
                     status.setText("History operation failed.");
+                    DesktopAppearance.notifyStatus(RunHistoryPanel.this, status.getText(), true);
                     status.setToolTipText(failure.getCause().getMessage());
                 }
                 updateActions();
