@@ -59,7 +59,7 @@ final class PreferenceBackup {
                 chooser.setSelectedFile(new File("cybershield.properties"));
                 if((backup?chooser.showSaveDialog(frame):chooser.showOpenDialog(frame))!=JFileChooser.APPROVE_OPTION)return;
                 try{
-                    var prefs=Preferences.userNodeForPackage(DesktopPreferences.class);
+                    var prefs=DesktopPreferences.PREFERENCES;
                     var file=chooser.getSelectedFile().toPath();
                     if(backup)save(prefs,file);
                     else{

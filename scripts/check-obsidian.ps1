@@ -12,7 +12,7 @@ try {
     if ($LASTEXITCODE) { throw 'Backend compilation failed' }
     foreach ($test in @('SimulationChecks','CpuSchedulingChecks','CpuExecutionChecks','ComparisonChecks',
             'HistoryReportingChecks','ComparisonIntegrationChecks','LabScenarioChecks','ExecutionAdvisorChecks',
-            'PrintReportChecks','RecoveryChecks')) {
+            'DistributionChecks','PrintReportChecks','RecoveryChecks')) {
         & java.exe '-Djava.awt.headless=true' -cp $classes "cybershield.$test"
         if ($LASTEXITCODE) { throw "$test failed" }
     }

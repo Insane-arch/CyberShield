@@ -29,10 +29,7 @@ final class HistoryStore {
     }
 
     static HistoryStore forUser() {
-        String local = System.getenv("LOCALAPPDATA");
-        Path root = local == null || local.isBlank()
-                ? Path.of(System.getProperty("user.home"), ".cybershield") : Path.of(local, "CyberShield");
-        return new HistoryStore(root.resolve("history"));
+        return new HistoryStore(Distribution.DATA.resolve("history"));
     }
 
     Path directory() {

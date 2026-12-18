@@ -5,6 +5,7 @@ import java.nio.file.Path;
 
 record MpjEnvironment(Path home, Path starter) {
     static MpjEnvironment discover() {
+        if (Distribution.BUNDLED) return at(Distribution.RESOURCES.resolve("mpj").toString());
         String configured = System.getenv("MPJ_HOME");
         if (configured == null || configured.isBlank()) {
             throw new IllegalArgumentException("Set MPJ_HOME to the MPJ Express installation and restart CyberShield.");
@@ -13,6 +14,7 @@ record MpjEnvironment(Path home, Path starter) {
     }
 
     static MpjEnvironment preferred() {
+        if (Distribution.BUNDLED) return discover();
         String override = DesktopPreferences.mpjHome();
         if (!override.isBlank()) {
             try {

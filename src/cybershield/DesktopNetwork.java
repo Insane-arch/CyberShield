@@ -57,7 +57,7 @@ final class DesktopNetwork {
         String selected = local;
         if (addresses().stream().noneMatch(a -> a.ip().equals(selected)))
             throw new IllegalArgumentException("The selected local IP is no longer active. Refresh network setup.");
-        Path directory = root.toAbsolutePath().normalize().resolve("out").resolve("cluster-config");
+        Path directory = (Distribution.BUNDLED ? Distribution.DATA : root).toAbsolutePath().normalize().resolve("out").resolve("cluster-config");
         Files.createDirectories(directory);
         Path file = Files.createTempFile(directory, "machines-", ".txt");
         Files.writeString(file, local + "\n" + peer + "\n", StandardCharsets.US_ASCII);
@@ -132,6 +132,10 @@ final class DesktopNetwork {
     }
 
     static Path preferredBackend(Path root) {
+        if (Distribution.BUNDLED) {
+            Path core = Distribution.RESOURCES.resolve("backend/out");
+            return isBackend(core) ? core : null;
+        }
         Path preferred = DesktopPreferences.backendDirectory();
         return preferred == null ? findBackend(root) : preferred;
     }

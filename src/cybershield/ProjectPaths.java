@@ -32,6 +32,7 @@ public final class ProjectPaths {
      */
     public static ProjectPaths discover() {
 
+        if (Distribution.BUNDLED) return new ProjectPaths(Distribution.RESOURCES);
         if (Boolean.getBoolean("cybershield.packaged")) {
             String configured=DesktopPreferences.project();
             if (!configured.isBlank() && isProjectRoot(Path.of(configured))) return new ProjectPaths(Path.of(configured));
@@ -145,7 +146,7 @@ public final class ProjectPaths {
 
     public Path getOutputDirectory() {
 
-        return projectRoot.resolve("out");
+        return (Distribution.BUNDLED ? Distribution.DATA : projectRoot).resolve("out");
     }
 
     public Path getScriptsDirectory() {
@@ -166,25 +167,25 @@ public final class ProjectPaths {
 
     public Path getCudaContainmentExecutable() {
 
-        return getOutputDirectory()
+        return projectRoot.resolve("out")
                 .resolve("CudaContainment.exe");
     }
 
     public Path getCudaDeviceInfoExecutable() {
 
-        return getOutputDirectory()
+        return projectRoot.resolve("out")
                 .resolve("CudaDeviceInfo.exe");
     }
 
     public Path getCpuReferenceExecutable() {
 
-        return getOutputDirectory()
+        return projectRoot.resolve("out")
                 .resolve("CpuReferenceChecks.exe");
     }
 
     public Path getCudaUtilityChecksExecutable() {
 
-        return getOutputDirectory()
+        return projectRoot.resolve("out")
                 .resolve("CudaUtilsChecks.exe");
     }
 

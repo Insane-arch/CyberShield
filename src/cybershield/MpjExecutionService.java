@@ -26,7 +26,9 @@ final class MpjExecutionService {
             throws IOException, InterruptedException {
 
         var environment = MpjEnvironment.preferred();
-        var processes = new NativeProcessExecutor(java.util.Map.of("MPJ_HOME", environment.home().toString()));
+        var processes = new NativeProcessExecutor(java.util.Map.of("MPJ_HOME", environment.home().toString(),
+                "JAVA_HOME", System.getProperty("java.home"), "PATH", DistributedPrograms.javaExecutable().getParent()
+                        + java.io.File.pathSeparator + System.getenv("PATH")));
         var core = config.classes();
         var mpi = core.resolve("mpi");
 

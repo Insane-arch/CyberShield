@@ -12,7 +12,7 @@ import java.util.prefs.Preferences;
 import javax.swing.JFrame;
 
 final class DesktopPreferences {
-    private static final Preferences PREFERENCES = Preferences.userNodeForPackage(DesktopPreferences.class);
+    static final Preferences PREFERENCES = Distribution.preferences();
 
     private DesktopPreferences() {}
 
