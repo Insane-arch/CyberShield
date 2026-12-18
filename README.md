@@ -21,6 +21,12 @@ Air University, Kharian Campus
 | Muhammad Hamza Naseer | 247121 | CPU parallelism, CUDA, GUI and application integration |
 | Sultan Majeed | 247187 | Distributed TCP, MPI, worker management and distributed reliability |
 
+## Obsidian 3.0 desktop
+
+[Launch and package CyberShield](docs/obsidian-3.md) · [Development tracker](docs/obsidian-roadmap.md) · [Worker handoff](docs/sultan-worker-handoff.md)
+
+Press **Ctrl+K** to search commands, **Ctrl+L** for the scenario laboratory, or **Ctrl+Shift+P** to present the current run.
+
 ## Overview
 
 CyberShield is an educational desktop simulation platform

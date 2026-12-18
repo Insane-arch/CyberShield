@@ -16,3 +16,6 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Resource monitor | Visual capture showed JVM, RAM and GPU telemetry | c8b7ea5 | Device 0 only, 60 samples, unavailable if no NVIDIA utility |
 | HAMZA | Settings and layout recovery | Round trip, invalid input and shell checks passed | 381609c | No interrupted execution is resumed |
 | HAMZA | Replay safeguards | Duplicate node and draft protection regressions passed | 77ed880 | Saved scenario files are separate from batch history |
+| HAMZA | Windows CI | [GitHub run 50215452107](https://github.com/Insane-arch/CyberShield/actions/runs/50215452107) passed compilation, local TCP, Swing checks and app image startup | cd7613f | Native GPU, MPJ and interactive focus checks stay local |
+
+The [release guide](obsidian-3.md) records verification, limitations and the package identity. The final local image and MSI contain application code at 77ed880. Binaries remain outside Git.
