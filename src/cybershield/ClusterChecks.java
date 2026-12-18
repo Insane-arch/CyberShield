@@ -10,9 +10,7 @@ public final class ClusterChecks {
         try(var first=new ServerSocket(0);var second=new ServerSocket(0)){
             task=first.getLocalPort();health=second.getLocalPort();
         }
-        Process worker=new ProcessBuilder(DistributedPrograms.javaExecutable().toString(),"-cp",args[0],
-                "cybershield.WorkerServer","127.0.0.1",""+task,"5000","1",""+health)
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Process worker=CyberShieldWorker.launch(Path.of(args[0]),"127.0.0.1",task,health);
         try{
             for(int i=0;i<50;i++){
                 if(!worker.isAlive())throw new AssertionError("Worker exited");

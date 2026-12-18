@@ -196,10 +196,12 @@ public final class DesktopAppearance {
         var colors = new java.util.IdentityHashMap<Color, Color>();
         for (int index = 0; index < old.length; index++) colors.put(old[index], current[index]);
         refreshWindow(frame, colors);
-        tabs.setUI(new NavigationUI());
-        tabs.setBackground(sidebar);
-        tabs.setForeground(MUTED);
-        ((NavigationUI) tabs.getUI()).setCompact(DesktopPreferences.flag("compact"));
+        if (tabs != null) {
+            tabs.setUI(new NavigationUI());
+            tabs.setBackground(sidebar);
+            tabs.setForeground(MUTED);
+            ((NavigationUI) tabs.getUI()).setCompact(DesktopPreferences.flag("compact"));
+        }
         frame.validate();
         if (focused != null) focused.requestFocusInWindow();
     }
