@@ -13,3 +13,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | SULTAN | Worker UI, ZIP and physical integration | Handoff prepared by HAMZA. Implementation and physical testing pending | 7bd652e | Requires separate development and two hosts |
 | HAMZA | Print reports | Escaping, live laboratory report, PDF signature, legacy reporting and interaction tests passed | 2d7a850 | Requires installed Chrome or Edge for direct PDF |
 | HAMZA | Windows packaging | Clean working directory launcher, shutdown and MSI build passed | e17cafe | Installer not installed. Optional dependencies external |
+| HAMZA | Resource monitor | Visual capture showed JVM, RAM and GPU telemetry | c8b7ea5 | Device 0 only, 60 samples, unavailable if no NVIDIA utility |

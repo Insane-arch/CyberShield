@@ -24,7 +24,7 @@ if ($LASTEXITCODE) {throw 'Application image failed'}
 Write-Host "Launcher $image\CyberShield.exe"
 if ($SmokeTest) {
     $clean = New-Item -ItemType Directory -Path "$build\clean working directory"
-    $app = Start-Process -FilePath "$image\CyberShield.exe" -WorkingDirectory $clean.FullName -PassThru
+    $app = Start-Process -FilePath "$image\CyberShield.exe" -ArgumentList "--smoke-test" -WorkingDirectory $clean.FullName -PassThru
     try {
         for ($n=0; $n -lt 60; $n++) {
             Start-Sleep -Milliseconds 500

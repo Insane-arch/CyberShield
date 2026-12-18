@@ -84,6 +84,16 @@ final class DesktopPreferences {
     }
 
     static void restoreWindow(JFrame frame) {
+        var tabs = (javax.swing.JTabbedPane) frame.getContentPane();
+        int workspace=PREFERENCES.getInt("workspace",0);
+        if(workspace>=0 && workspace<tabs.getTabCount())tabs.setSelectedIndex(workspace);
+        var layout=new java.util.LinkedHashMap<String,javax.swing.JSplitPane>();
+        for(int i:new int[]{0,5}){
+            var panel=(javax.swing.JPanel)tabs.getComponentAt(i);
+            if(panel.getLayout() instanceof java.awt.BorderLayout border
+                    && border.getLayoutComponent(java.awt.BorderLayout.CENTER) instanceof javax.swing.JSplitPane split)
+                layout.put("divider."+i,split);
+        }
         Dimension minimum = frame.getMinimumSize();
         Rectangle saved = new Rectangle(PREFERENCES.getInt("window.x", frame.getX()),
                 PREFERENCES.getInt("window.y", frame.getY()),
@@ -100,7 +110,19 @@ final class DesktopPreferences {
         }
         if (flag("window.maximized")) frame.setExtendedState(Frame.MAXIMIZED_BOTH);
         frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowOpened(WindowEvent event){
+                layout.forEach((key,split)->{
+                    double ratio=PREFERENCES.getDouble(key,-1);
+                    if(ratio>=.15 && ratio<=.85 && split.getWidth()>0)split.setDividerLocation(ratio);
+                });
+            }
             @Override public void windowClosing(WindowEvent event) {
+                PREFERENCES.putInt("workspace",tabs.getSelectedIndex());
+                layout.forEach((key,split)->{
+                    int length=split.getOrientation()==javax.swing.JSplitPane.HORIZONTAL_SPLIT?split.getWidth():split.getHeight();
+                    if(length>0 && split.getDividerSize()>0 && split.isShowing())
+                        PREFERENCES.putDouble(key,split.getDividerLocation()/(double)length);
+                });
                 if (frame.isUndecorated()) return;
                 int state = frame.getExtendedState();
                 putFlag("window.maximized", (state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH);

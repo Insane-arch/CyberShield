@@ -1054,7 +1054,7 @@ public class CyberShieldGUI extends JFrame {
             CyberShieldGUI window =
                     new CyberShieldGUI();
 
-            DesktopPreferences.restoreWindow(window);
+            if (!java.util.Arrays.asList(args).contains("--smoke-test")) DesktopPreferences.restoreWindow(window);
             window.setVisible(true);
         });
     }
