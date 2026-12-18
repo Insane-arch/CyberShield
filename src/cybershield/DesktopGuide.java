@@ -21,6 +21,7 @@ final class DesktopGuide {
             }
         });
         ScenarioLab.install(frame,tools);
+        ResourceMonitor.install(frame,tools);
         tools.add(network); bar.add(tools);
         JMenu help = new JMenu("Help");
         JMenuItem guide = new JMenuItem("Test guide…");
@@ -31,6 +32,7 @@ final class DesktopGuide {
         shortcuts.addActionListener(event -> JOptionPane.showMessageDialog(frame, """
                 F1                    Test guide
                 F11                   Fullscreen / restore (Esc to exit)
+                Ctrl+Shift+M           Resource monitor
                 Ctrl+L                Scenario laboratory
                 Ctrl+K                Search commands
                 Ctrl+Shift+P           Presentation
