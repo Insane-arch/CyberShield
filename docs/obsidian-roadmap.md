@@ -15,3 +15,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Windows packaging | Clean working directory launcher, shutdown and MSI build passed | e17cafe | Installer not installed. Optional dependencies external |
 | HAMZA | Resource monitor | Visual capture showed JVM, RAM and GPU telemetry | c8b7ea5 | Device 0 only, 60 samples, unavailable if no NVIDIA utility |
 | HAMZA | Settings and layout recovery | Round trip, invalid input and shell checks passed | 381609c | No interrupted execution is resumed |
+| HAMZA | Replay safeguards | Duplicate node and draft protection regressions passed | 77ed880 | Saved scenario files are separate from batch history |

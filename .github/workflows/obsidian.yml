@@ -1,0 +1,25 @@
+name: Obsidian desktop
+on:
+  push:
+    branches: [hamza-gui-upgrade]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Compile and check desktop and loopback compatibility
+        shell: powershell
+        run: ./scripts/check-obsidian.ps1
+      - name: Validate local app image
+        shell: powershell
+        run: ./scripts/package-obsidian.ps1 -SmokeTest
