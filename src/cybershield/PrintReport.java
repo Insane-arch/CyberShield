@@ -83,10 +83,24 @@ final class PrintReport {
                 if(!Arrays.equals(in.readNBytes(5),new byte[]{37,80,68,70,45}))throw new IOException("Invalid PDF response.");
             }
             Files.copy(pdf,target,StandardCopyOption.REPLACE_EXISTING);
+        }catch(IOException failed){
+            // Headless browsers can exit successfully without producing a file.
+            Path original=folder.resolve("report.html");
+            if (!Files.isRegularFile(original)) throw failed;
+            try {
+                OfflinePdf.convert(original);
+                Files.copy(original,target,StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException fallback) {
+                fallback.addSuppressed(failed);
+                throw fallback;
+            }
         }catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IOException("Print interrupted.",ex);}
         finally{
             try(var files=Files.walk(folder)){
-                for(var file:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(file);
+                for(var file:files.sorted(Comparator.reverseOrder()).toList()) {
+                    try { Files.deleteIfExists(file); }
+                    catch (IOException busy) { file.toFile().deleteOnExit(); }
+                }
             }
         }
     }
