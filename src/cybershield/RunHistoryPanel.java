@@ -272,7 +272,8 @@ final class RunHistoryPanel extends JPanel {
             }
             HistoryExportFile.Content content = asReport
                     ? format == HistoryExportFile.Format.MARKDOWN ? writer -> HistoryReports.markdown(writer, entry, options.options())
-                            : writer -> HistoryReports.plain(writer, entry, options.options())
+                            : format == HistoryExportFile.Format.TEXT ? writer -> HistoryReports.plain(writer, entry, options.options())
+                            : writer -> PrintReport.history(writer, entry, options.options())
                     : switch (entry.kind()) {
                         case SIMULATION -> writer -> HistoryExports.simulationCsv(writer, entry);
                         case BENCHMARK -> writer -> HistoryExports.benchmarkCsv(writer, entry);

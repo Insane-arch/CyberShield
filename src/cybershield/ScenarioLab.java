@@ -134,6 +134,7 @@ final class ScenarioLab extends JPanel {
             if(replay==null)throw new IllegalArgumentException("Select a result first.");
             change(replay.scenario());canvas.fit();
         });
+        edit(actions,"Report…",this::report);
         button(actions,"Cancel",this::cancel);
         top.add(actions,BorderLayout.EAST);
         add(top,BorderLayout.NORTH);
@@ -204,6 +205,26 @@ final class ScenarioLab extends JPanel {
         var state=replay.frames().get(step);
         canvas.show(replay.scenario(),state);
         counter.setText(step+" / "+slider.getMaximum()+"  ·  "+state.size()+" affected");
+    }
+    private void report(){
+        if(results.isEmpty())throw new IllegalArgumentException("Run a scenario or choose Advise first.");
+        var chooser=new JFileChooser();
+        chooser.setSelectedFile(new java.io.File("experiments.pdf"));
+        chooser.setDialogTitle("Save to a new .pdf or .html file");
+        if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+        var path=chooser.getSelectedFile().toPath();
+        var format=path.toString().toLowerCase(Locale.ROOT).endsWith(".html")?HistoryExportFile.Format.HTML:HistoryExportFile.Format.PDF;
+        var batch=results;
+        message("Preparing report…");
+        new SwingWorker<java.nio.file.Path,Void>(){
+            protected java.nio.file.Path doInBackground()throws Exception{
+                return HistoryExportFile.write(path,format,false,out->PrintReport.laboratory(out,batch));
+            }
+            protected void done(){
+                try{message("Saved "+get());}
+                catch(Exception ex){message("Report failed. Choose a new .pdf or .html filename. "+ex.getMessage());}
+            }
+        }.execute();
     }
     private void file(boolean save){
         var fc=new JFileChooser();

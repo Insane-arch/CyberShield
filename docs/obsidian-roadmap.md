@@ -10,3 +10,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Editor, comparison and replay | UI test passed for undo, redo, batch, application and step selection | 4d04072 | 24 queued scenarios, 40 edits, 128 steps, 128 nodes |
 | HAMZA | Execution advisor | Real comparison and mismatched configuration exclusion passed | 064ea35 | Remote availability is never inferred |
 | HAMZA | Cluster dashboard | Two real health replies and stopped-worker rejection passed on loopback | a7bb380 | Health requires explicitly configured optional listener |
+| SULTAN | Worker UI, ZIP and physical integration | Handoff prepared by HAMZA. Implementation and physical testing pending | 7bd652e | Requires separate development and two hosts |

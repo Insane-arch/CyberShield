@@ -11,7 +11,7 @@ import java.util.Locale;
 
 final class HistoryExportFile {
     enum Format {
-        CSV(".csv"), TEXT(".txt"), MARKDOWN(".md");
+        CSV(".csv"), TEXT(".txt"), MARKDOWN(".md"), HTML(".html"), PDF(".pdf");
 
         final String extension;
 
@@ -37,6 +37,7 @@ final class HistoryExportFile {
             try (var writer = Files.newBufferedWriter(temporary)) {
                 content.write(writer);
             }
+            if (format == Format.PDF) PrintReport.convert(temporary);
             if (replace) {
                 try {
                     Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
