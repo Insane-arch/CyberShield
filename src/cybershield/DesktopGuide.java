@@ -45,7 +45,7 @@ final class DesktopGuide {
         help.add(shortcuts);
         JMenuItem about = new JMenuItem("About CyberShield");
         about.addActionListener(event -> JOptionPane.showMessageDialog(frame,
-                "CyberShield · Network Attack Containment Simulator\n"
+                "CyberShield 3.0 · Network Attack Containment Simulator\n"
                 + "Muhammad Hamza Naseer · 247121\nSultan Majeed · 247187\nJava " + Runtime.version(),
                 "About CyberShield", JOptionPane.PLAIN_MESSAGE));
         help.add(about);

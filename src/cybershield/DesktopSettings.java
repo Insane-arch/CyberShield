@@ -61,10 +61,14 @@ final class DesktopSettings {
         JLabel guidance = new JLabel("Leave blank for automatic discovery. Changes apply on next launch.");
         guidance.setForeground(DesktopAppearance.MUTED);
 
+        JTextField project = new JTextField(DesktopPreferences.project());
+        JButton selectProject = new JButton("Browse");
+        selectProject.addActionListener(e -> browse(project));
         JButton defaults = new JButton("Restore defaults");
         defaults.addActionListener(event -> {
             theme.setSelectedIndex(0);
             mpj.setText("");
+            project.setText("");
             connect.setValue(5000);
             read.setValue(10000);
             motion.setSelected(Boolean.getBoolean("cybershield.reduceMotion"));
@@ -86,6 +90,13 @@ final class DesktopSettings {
         page.add(runtime);
         page.add(new JLabel("Default TCP timeouts on next launch"));
         page.add(timeouts);
+        if (Boolean.getBoolean("cybershield.packaged")) {
+            var cuda = new JPanel(new BorderLayout(6,0));
+            cuda.add(project);
+            cuda.add(selectProject,BorderLayout.EAST);
+            page.add(new JLabel("Optional trusted CyberShield project with CUDA builds (restart required)"));
+            page.add(cuda);
+        }
         page.add(actions);
         page.add(validation);
         DesktopAppearance.polishTables(page);
@@ -97,7 +108,12 @@ final class DesktopSettings {
             try {
                 IntegerInputs.commit(connect, "Connect timeout");
                 IntegerInputs.commit(read, "Read timeout");
+                String path=project.getText().strip();
+                if (Boolean.getBoolean("cybershield.packaged") && !path.isEmpty()
+                        && (!Path.of(path).isAbsolute() || !ProjectPaths.isProjectRoot(Path.of(path))))
+                    throw new IllegalArgumentException("Choose a CyberShield source project or leave blank.");
                 DesktopPreferences.saveExecution(backend.getText(), mpj.getText(), (int) connect.getValue(), (int) read.getValue());
+                DesktopPreferences.project(path);
                 DesktopPreferences.putFlag("dark", theme.getSelectedIndex() == 0);
                 DesktopAppearance.applyTheme(owner, workspaces, theme.getSelectedIndex() == 0);
                 DesktopAppearance.notifyStatus(workspaces, "Settings saved", false);

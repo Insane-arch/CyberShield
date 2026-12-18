@@ -564,7 +564,7 @@ public final class DesktopAppearance {
         }
     }
 
-    private static void drawShield(Graphics2D g, int x, int y, int size, Color color) {
+    static void drawShield(Graphics2D g, int x, int y, int size, Color color) {
         Graphics2D p=(Graphics2D)g.create();
         try {
             p.translate(x,y); p.scale(size/18.0,size/18.0); p.setColor(color);

@@ -32,6 +32,11 @@ public final class ProjectPaths {
      */
     public static ProjectPaths discover() {
 
+        if (Boolean.getBoolean("cybershield.packaged")) {
+            String configured=DesktopPreferences.project();
+            if (!configured.isBlank() && isProjectRoot(Path.of(configured))) return new ProjectPaths(Path.of(configured));
+            return new ProjectPaths(HistoryStore.forUser().directory().getParent());
+        }
         return discover(Path.of("."));
     }
 

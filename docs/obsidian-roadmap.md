@@ -11,3 +11,4 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Execution advisor | Real comparison and mismatched configuration exclusion passed | 064ea35 | Remote availability is never inferred |
 | HAMZA | Cluster dashboard | Two real health replies and stopped-worker rejection passed on loopback | a7bb380 | Health requires explicitly configured optional listener |
 | SULTAN | Worker UI, ZIP and physical integration | Handoff prepared by HAMZA. Implementation and physical testing pending | 7bd652e | Requires separate development and two hosts |
+| HAMZA | Print reports | Escaping, live laboratory report, PDF signature, legacy reporting and interaction tests passed | 2d7a850 | Requires installed Chrome or Edge for direct PDF |

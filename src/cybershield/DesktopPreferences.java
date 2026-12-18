@@ -63,6 +63,14 @@ final class DesktopPreferences {
         return value >= 1 && value <= 3_600_000 ? value : fallback;
     }
 
+    static String project() {
+        String value=PREFERENCES.get("developerProject","");
+        try {return !value.isBlank() && Path.of(value).isAbsolute() ? value : "";}
+        catch (IllegalArgumentException invalid) {return "";}
+    }
+
+    static void project(String value) {PREFERENCES.put("developerProject",value);}
+
     static String mpjHome() {
         return PREFERENCES.get("mpjHome", "");
     }

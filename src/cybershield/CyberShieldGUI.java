@@ -173,6 +173,7 @@ public class CyberShieldGUI extends JFrame {
         setDefaultCloseOperation(
                 JFrame.DO_NOTHING_ON_CLOSE);
 
+        setIconImages(java.util.List.of(DesktopIcon.image(16), DesktopIcon.image(32), DesktopIcon.image(64)));
         setSize(1280, 850);
 
         setMinimumSize(
