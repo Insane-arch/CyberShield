@@ -19,6 +19,16 @@ final class CudaDiagnosticService {
     CudaDiagnosticResult run(Check check) throws InterruptedException {
         long started = System.nanoTime();
         if (check == Check.ENVIRONMENT) {
+            if (Distribution.BUNDLED) {
+                try {
+                    String verified = DependencyDiagnostics.integrity(Distribution.RESOURCES.getParent());
+                    return new CudaDiagnosticResult(check, verified.endsWith(" application files verified") ? Status.PASSED : Status.FAILED,
+                            elapsed(started), verified, "Run GPU information and CPU/GPU simulation to verify the driver.");
+                } catch (Exception e) {
+                    return new CudaDiagnosticResult(check, Status.UNAVAILABLE, elapsed(started),
+                            "Cannot check bundled files. Restore the complete package.", e.toString());
+                }
+            }
             var environment = CudaEnvironmentStatus.detect(paths);
             var status = environment.areAllFeaturePrerequisitesAvailable() ? Status.PASSED : Status.UNAVAILABLE;
             return new CudaDiagnosticResult(check, status, elapsed(started),

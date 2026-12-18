@@ -16,7 +16,7 @@ final class DistributionChecks {
         var manifest = root.resolve("SHA256SUMS.txt");
         Files.writeString(file, "abc");
         Files.writeString(manifest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  " + file.getFileName());
-        if (!DependencyDiagnostics.integrity(root).contains("verified")) throw new AssertionError();
+        if (!DependencyDiagnostics.integrity(root).endsWith(" application files verified")) throw new AssertionError();
         Files.writeString(file, "changed");
         if (!DependencyDiagnostics.integrity(root).contains("changed")) throw new AssertionError();
         Files.delete(file);

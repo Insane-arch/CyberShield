@@ -49,7 +49,7 @@ final class DesktopGuide {
         help.add(shortcuts);
         JMenuItem about = new JMenuItem("About CyberShield");
         about.addActionListener(event -> JOptionPane.showMessageDialog(frame,
-                "CyberShield 3.0 · Network Attack Containment Simulator\n"
+                "CyberShield " + System.getProperty("jpackage.app-version", "3.0") + " · Network Attack Containment Simulator\n"
                 + "Muhammad Hamza Naseer · 247121\nSultan Majeed · 247187\nJava " + Runtime.version(),
                 "About CyberShield", JOptionPane.PLAIN_MESSAGE));
         help.add(about);
@@ -58,6 +58,27 @@ final class DesktopGuide {
 
     static void show(Component owner) {
         JTabbedPane pages = new JTabbedPane();
+        if (Distribution.BUNDLED) {
+            add(pages, "Start here", """
+                    Open Tools → Dependencies for a GPU simulation, bundled file checks and local addresses.
+                    Press Alt+1 through Alt+6 to change workspaces. F11 toggles fullscreen. Ctrl+K opens commands.
+
+                    Run a synthetic scenario and review the results in History. CPU execution works without NVIDIA hardware.
+                    Compare only compatible workloads. Check the verification result before comparing timings.
+
+                    Use the local TCP and multicore MPI options on one computer. For another authorized laptop,
+                    extract the Worker ZIP there. Start the TCP worker on the approved IPv4 adapter and share its
+                    task port with the coordinator. Use the health port for diagnostics only.
+                    """);
+            try {
+                String guide = java.nio.file.Files.readString(Distribution.RESOURCES.resolve("Installation-Guide.md"));
+                add(pages,"Installation and recovery",guide.replaceAll("(?m)^#+ ", ""));
+            } catch (java.io.IOException missing) {
+                add(pages,"Recovery","Restore the installation guide from a verified release archive.");
+            }
+            display(owner,pages);
+            return;
+        }
         add(pages, "Start here", """
                 CYBERSHIELD / TEST GUIDE
 
@@ -162,6 +183,9 @@ final class DesktopGuide {
                 Preview shows plain text. Save report offers Markdown and plain text.
                 Physical and local MPI use different history labels. Failed or cancelled operations must not be presented as successful evidence.
                 """);
+        display(owner,pages);
+    }
+    private static void display(Component owner, JTabbedPane pages) {
         DesktopAppearance.polishTables(pages);
         pages.setPreferredSize(new Dimension(850, 480));
         JOptionPane.showMessageDialog(owner, pages, "CyberShield — operational test guide", JOptionPane.PLAIN_MESSAGE);

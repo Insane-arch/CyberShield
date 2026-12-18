@@ -83,14 +83,18 @@ final class DesktopSettings {
         page.add(themeLabel);
         page.add(theme);
         page.add(motion);
-        page.add(backendLabel);
-        page.add(field);
-        page.add(guidance);
-        page.add(runtimeLabel);
-        page.add(runtime);
+        if (Distribution.BUNDLED) {
+            page.add(new JLabel("Use Tools → Dependencies to check the bundled engines."));
+        } else {
+            page.add(backendLabel);
+            page.add(field);
+            page.add(guidance);
+            page.add(runtimeLabel);
+            page.add(runtime);
+        }
         page.add(new JLabel("Default TCP timeouts on next launch"));
         page.add(timeouts);
-        if (Boolean.getBoolean("cybershield.packaged")) {
+        if (!Distribution.BUNDLED && Boolean.getBoolean("cybershield.packaged")) {
             var cuda = new JPanel(new BorderLayout(6,0));
             cuda.add(project);
             cuda.add(selectProject,BorderLayout.EAST);
@@ -109,11 +113,11 @@ final class DesktopSettings {
                 IntegerInputs.commit(connect, "Connect timeout");
                 IntegerInputs.commit(read, "Read timeout");
                 String path=project.getText().strip();
-                if (Boolean.getBoolean("cybershield.packaged") && !path.isEmpty()
+                if (!Distribution.BUNDLED && Boolean.getBoolean("cybershield.packaged") && !path.isEmpty()
                         && (!Path.of(path).isAbsolute() || !ProjectPaths.isProjectRoot(Path.of(path))))
                     throw new IllegalArgumentException("Choose a CyberShield source project or leave blank.");
                 DesktopPreferences.saveExecution(backend.getText(), mpj.getText(), (int) connect.getValue(), (int) read.getValue());
-                DesktopPreferences.project(path);
+                if (!Distribution.BUNDLED) DesktopPreferences.project(path);
                 DesktopPreferences.putFlag("dark", theme.getSelectedIndex() == 0);
                 DesktopAppearance.applyTheme(owner, workspaces, theme.getSelectedIndex() == 0);
                 DesktopAppearance.notifyStatus(workspaces, "Settings saved", false);

@@ -76,9 +76,11 @@ final class DesktopPreferences {
     }
 
     static void saveExecution(String backend, String mpj, int connect, int read) {
-        if (!mpj.isBlank()) MpjEnvironment.at(mpj);
-        setBackendDirectory(backend);
-        PREFERENCES.put("mpjHome", mpj.strip());
+        if (!Distribution.BUNDLED) {
+            if (!mpj.isBlank()) MpjEnvironment.at(mpj);
+            setBackendDirectory(backend);
+            PREFERENCES.put("mpjHome", mpj.strip());
+        }
         PREFERENCES.putInt("connect", connect);
         PREFERENCES.putInt("read", read);
     }

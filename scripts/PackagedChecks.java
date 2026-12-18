@@ -78,7 +78,7 @@ public final class PackagedChecks {
             if (edt(run::isEnabled)) throw new AssertionError("CUDA enabled");
             CpuSchedulingChecks.main(new String[0]);
         } else {
-            if (!integrity.contains("verified")) throw new AssertionError(integrity);
+            if (!integrity.endsWith(" application files verified")) throw new AssertionError(integrity);
             System.out.println(integrity);
             if (args[0].equals("worker")) worker();
             else System.out.println(DependencyDiagnostics.report());
