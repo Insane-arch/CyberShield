@@ -63,7 +63,7 @@ try {
     Test-Launcher "$worker\CyberShield-Worker.exe"
     Test-Class $worker PackagedChecks worker
     Test-Class $worker ClusterChecks "$worker\app\resources\backend\out"
-    Test-Class $desktop PackagedChecks desktop
+    if ($Gpu) { Test-Class $desktop PackagedChecks gpu } else { Test-Class $desktop PackagedChecks desktop }
     Test-Class $desktop SimulationChecks
     Test-Class $desktop CpuSchedulingChecks
     Test-Class $desktop DistributedIntegrationChecks "$desktop\app\resources\backend\out" --mpi
@@ -78,6 +78,19 @@ try {
         Test-Class $desktop PackagedChecks missing
     } finally {
         Rename-Item -LiteralPath "$desktop\app\resources\out\CudaContainment.disabled" -NewName 'CudaContainment.exe'
+    }
+    $visible = $env:CUDA_VISIBLE_DEVICES
+    try {
+        $env:CUDA_VISIBLE_DEVICES = '-1'
+        Test-Class $desktop PackagedChecks no-gpu
+    } finally { $env:CUDA_VISIBLE_DEVICES = $visible }
+    $mpi = "$desktop\app\resources\mpj\lib\mpiExp.jar"
+    Rename-Item -LiteralPath $mpi -NewName 'mpiExp.disabled'
+    try {
+        Test-Launcher "$desktop\CyberShield.exe"
+        Test-Class $desktop PackagedChecks missing-mpi
+    } finally {
+        Rename-Item -LiteralPath "$desktop\app\resources\mpj\lib\mpiExp.disabled" -NewName 'mpiExp.jar'
     }
     Write-Host 'Standalone checks passed'
 } finally {

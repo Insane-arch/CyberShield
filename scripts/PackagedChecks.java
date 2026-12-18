@@ -70,9 +70,15 @@ public final class PackagedChecks {
     public static void main(String[] args) throws Exception {
         if (!Distribution.PORTABLE) throw new AssertionError("Expected extracted portable package");
         String integrity = DependencyDiagnostics.integrity(Distribution.RESOURCES.getParent());
-        if (args[0].equals("missing")) {
-            if (!integrity.contains("missing") || !DependencyDiagnostics.report().contains("CUDA unavailable"))
-                throw new AssertionError("Damaged GPU detection");
+        if (args[0].equals("missing-mpi")) {
+            if (!integrity.contains("missing") || DependencyDiagnostics.unavailable(ComparisonMode.MPI_RANKS).isBlank()
+                    || !DependencyDiagnostics.unavailable(ComparisonMode.TCP_WORKERS).isBlank())
+                throw new AssertionError("Missing MPJ should disable only MPI");
+            ClusterChecks.main(new String[]{Distribution.RESOURCES.resolve("backend/out").toString()});
+        } else if (args[0].equals("missing") || args[0].equals("no-gpu")) {
+            if (args[0].equals("missing") != integrity.contains("missing")
+                    || !DependencyDiagnostics.report().contains("CUDA unavailable"))
+                throw new AssertionError("Unavailable GPU detection");
             var run = new JButton();
             DependencyDiagnostics.enable(run,true);
             if (edt(run::isEnabled)) throw new AssertionError("CUDA enabled");
@@ -81,7 +87,12 @@ public final class PackagedChecks {
             if (!integrity.endsWith(" application files verified")) throw new AssertionError(integrity);
             System.out.println(integrity);
             if (args[0].equals("worker")) worker();
-            else System.out.println(DependencyDiagnostics.report());
+            else {
+                String report = DependencyDiagnostics.report();
+                if (args[0].equals("gpu") && !report.contains("GPU simulation passed"))
+                    throw new AssertionError(report);
+                System.out.println(report);
+            }
         }
         System.out.println("Package check passed • " + args[0]);
     }
