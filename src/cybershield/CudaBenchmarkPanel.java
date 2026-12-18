@@ -86,11 +86,12 @@ final class CudaBenchmarkPanel extends JPanel {
         footer.add(progressBar, BorderLayout.LINE_END);
         footer.add(status, BorderLayout.CENTER);
         add(footer, BorderLayout.SOUTH);
+        DependencyDiagnostics.enable(run, true);
         run.addActionListener(event -> start());
     }
 
     void setAvailable(boolean available) {
-        run.setEnabled(available);
+        DependencyDiagnostics.enable(run, available);
         warmups.setEnabled(available);
         trials.setEnabled(available);
         blockSweep.setAvailable(available);

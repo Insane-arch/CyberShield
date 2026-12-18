@@ -12,6 +12,7 @@ final class CudaDependencies {
     }
 
     static String problem(CudaExecutableDetector.FileCheck resource, String action) {
+        if (Distribution.BUNDLED) action = "Restore the complete package and restart.";
         return resource.path().getFileName() + " is unavailable. " + action
                 + System.lineSeparator() + resource.path() + System.lineSeparator() + resource.message();
     }

@@ -59,6 +59,7 @@ final class ComparisonDashboardPanel extends JPanel {
         cudaBlock.setSelectedItem(CudaSimulationConfig.DEFAULT_BLOCK_SIZE);
         JPanel header = new JPanel(new BorderLayout(6, 4));
         header.add(workload, BorderLayout.NORTH);
+        DependencyDiagnostics.refreshAfterProbe(this::updateModes);
         header.add(modes, BorderLayout.CENTER);
         header.add(new JLabel("TCP endpoints and MPI ranks come from the Distributed tab."), BorderLayout.SOUTH);
         add(header, BorderLayout.NORTH);

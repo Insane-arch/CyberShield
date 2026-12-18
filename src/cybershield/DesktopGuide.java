@@ -21,6 +21,7 @@ final class DesktopGuide {
             }
         });
         ScenarioLab.install(frame,tools);
+        DependencyDiagnostics.install(frame,tools);
         ResourceMonitor.install(frame,tools);
         PreferenceBackup.install(frame,tools);
         tools.add(network); bar.add(tools);

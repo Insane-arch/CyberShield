@@ -87,6 +87,7 @@ final class CudaBlockSweepPanel extends JPanel {
         export.addActionListener(event -> chooseExport());
         cancel.setEnabled(false);
         cancel.addActionListener(event -> cancel());
+        DependencyDiagnostics.enable(run, true);
         run.addActionListener(event -> start());
         blockControls.add(new JLabel("Threads per block"));
         for (int size : CudaSimulationConfig.SUPPORTED_BLOCK_SIZES) {
@@ -190,7 +191,7 @@ final class CudaBlockSweepPanel extends JPanel {
 
     void setAvailable(boolean available) {
         boolean editable = available && worker == null && fileWorker == null;
-        run.setEnabled(editable);
+        DependencyDiagnostics.enable(run, editable);
         open.setEnabled(editable);
         export.setEnabled(editable && latest != null);
         cancel.setEnabled(worker != null && !cancelRequested);

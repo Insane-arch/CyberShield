@@ -13,7 +13,15 @@ final class DistributionChecks {
             throw new AssertionError("Preference round trip");
         restored.remove("name");
         if (new Distribution.Portable(file).get("name",null) != null) throw new AssertionError();
+        var manifest = root.resolve("SHA256SUMS.txt");
+        Files.writeString(file, "abc");
+        Files.writeString(manifest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  " + file.getFileName());
+        if (!DependencyDiagnostics.integrity(root).contains("verified")) throw new AssertionError();
+        Files.writeString(file, "changed");
+        if (!DependencyDiagnostics.integrity(root).contains("changed")) throw new AssertionError();
         Files.delete(file);
+        if (!DependencyDiagnostics.integrity(root).contains("missing")) throw new AssertionError();
+        Files.delete(manifest);
         Files.delete(root);
         System.out.println("Portable preference checks passed");
     }

@@ -111,6 +111,7 @@ final class CudaSimulationPanel extends JPanel {
         cancel.setMnemonic(KeyEvent.VK_X);
         actions.add(run);
         actions.add(cancel);
+        DependencyDiagnostics.enable(run, true);
         run.addActionListener(event -> runSimulation());
         cancel.addActionListener(event -> cancelSimulation());
         updateControls(true);
@@ -216,7 +217,7 @@ final class CudaSimulationPanel extends JPanel {
         automaticSteps.setEnabled(ready);
         steps.setEnabled(ready && !automaticSteps.isSelected());
         blockSize.setEnabled(ready);
-        run.setEnabled(ready);
+        DependencyDiagnostics.enable(run, ready);
         cancel.setEnabled(controller.state() == CudaExecutionController.State.RUNNING);
         benchmarks.setAvailable(ready);
         diagnostics.setAvailable(ready);

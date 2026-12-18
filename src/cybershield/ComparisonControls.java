@@ -37,6 +37,8 @@ final class ComparisonControls extends JPanel {
                 return;
             }
             var incompatibility = mode.incompatibility(workload);
+            String reason = DependencyDiagnostics.unavailable(mode);
+            if (!reason.isEmpty()) incompatibility = java.util.Optional.of(reason);
             if (incompatibility.isPresent()) {
                 check.setSelected(false);
             }
