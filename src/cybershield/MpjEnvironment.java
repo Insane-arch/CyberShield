@@ -5,7 +5,16 @@ import java.nio.file.Path;
 
 record MpjEnvironment(Path home, Path starter) {
     static MpjEnvironment discover() {
-        if (Distribution.BUNDLED) return at(Distribution.RESOURCES.resolve("mpj").toString());
+        if (Distribution.BUNDLED) {
+            Path home = Distribution.RESOURCES.resolve("mpj");
+            for (String file : java.util.List.of("conf/mpjexpress.conf", "lib/mpiExp.jar", "lib/mpi.jar",
+                    "lib/mpjdev.jar", "lib/log4j-1.2.11.jar", "lib/runtimecommon.jar", "lib/smpdev.jar",
+                    "lib/starter.jar", "lib/mpj.jar", "lib/xdev.jar", "lib/mpjbuf.jar")) {
+                if (!Files.isRegularFile(home.resolve(file)))
+                    throw new IllegalArgumentException("Restore the complete package. Missing " + home.resolve(file));
+            }
+            return at(home.toString());
+        }
         String configured = System.getenv("MPJ_HOME");
         if (configured == null || configured.isBlank()) {
             throw new IllegalArgumentException("Set MPJ_HOME to the MPJ Express installation and restart CyberShield.");

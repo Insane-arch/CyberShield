@@ -152,6 +152,7 @@ final class DistributedDashboardPanel extends JPanel {
         run.setToolTipText("Use configured workers, or launch managed loopback workers when selected.");
         runMpi.setToolTipText("Run MPJ Express locally using the multicore device.");
         runCluster.setToolTipText("Launch the configured MPI cluster with niodev.");
+        restoreActions();
         cancel.setEnabled(false);
         run.addActionListener(e -> start(false,false)); runMpi.addActionListener(e -> start(true,false));
         runCluster.addActionListener(e -> start(true,true)); cancel.addActionListener(e -> cancelRun());
@@ -194,6 +195,18 @@ final class DistributedDashboardPanel extends JPanel {
         networkStatus.setVisible(true);
         networkStatus.setText("Local: "+profile.local()+"  |  Peer: "+profile.peer()+"  |  Profile applied; verify connectivity.");
         status.setForeground(DesktopAppearance.MUTED);status.setText("Endpoints updated. Restart workers/daemons if required and run a test.");
+    }
+    private void restoreActions() {
+        String tcp = DependencyDiagnostics.unavailable(ComparisonMode.TCP_WORKERS);
+        String mpi = DependencyDiagnostics.unavailable(ComparisonMode.MPI_RANKS);
+        run.setEnabled(tcp.isEmpty());
+        runMpi.setEnabled(mpi.isEmpty());
+        runCluster.setEnabled(mpi.isEmpty());
+        if (!tcp.isEmpty()) run.setToolTipText(tcp);
+        if (!mpi.isEmpty()) {
+            runMpi.setToolTipText(mpi);
+            runCluster.setToolTipText(mpi);
+        }
     }
     private void cancelRun(){if(active!=null){cancellationRequested=true;cancel.setEnabled(false);status.setText("Cancelling distributed run…");active.interrupt();}}
     @Override public void removeNotify(){
@@ -265,7 +278,7 @@ final class DistributedDashboardPanel extends JPanel {
                         String speedup=verified.speedup().isPresent()?String.format(Locale.ROOT,"%.3f×",verified.speedup().getAsDouble()):"Unavailable";
                         timing.setText(String.format(Locale.ROOT,"Local computation %.3f ms  |  %s process %.3f ms  |  Speedup incl. launch %s",verified.localCompute().toNanos()/1_000_000.0,mode,verified.result().elapsed().toNanos()/1_000_000.0,speedup));
                     }else{timing.setText("Timing requires a verified run.");if(cancelled && (activeCluster || (!mpi && !managed))) output.append("\nCheck remote processes before retrying.");}
-                }finally{active=null;activeCluster=false;cancellationRequested=false;run.setEnabled(true);runMpi.setEnabled(true);runCluster.setEnabled(true);networkSetup.setEnabled(true);cancel.setEnabled(false);}
+                }finally{active=null;activeCluster=false;cancellationRequested=false;restoreActions();networkSetup.setEnabled(true);cancel.setEnabled(false);}
             });
         });
     }
