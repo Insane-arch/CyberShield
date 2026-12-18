@@ -2,7 +2,7 @@ param(
     [string]$Jdk = $env:JAVA_HOME,
     [string]$Mpj = $env:MPJ_HOME,
     [string]$Wix,
-    [string]$Version = '3.0.1'
+    [string]$Version = '3.0.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -21,11 +21,19 @@ if (!$Jdk) {
     $Jdk = [regex]::Match((Get-Content "$build\settings.txt" -Raw),'java\.home = ([^\r\n]+)').Groups[1].Value.Trim()
 }
 if (!$Wix) { $Wix = Split-Path (Get-Command candle.exe).Source }
+$Jdk = (Resolve-Path -LiteralPath $Jdk).Path
+$Mpj = (Resolve-Path -LiteralPath $Mpj).Path
+$Wix = (Resolve-Path -LiteralPath $Wix).Path
 $env:Path = "$Wix;$Jdk\bin;$env:Path"
 foreach ($file in @("$Jdk\LICENSE","$Jdk\bin\jpackage.exe","$Mpj\LICENSE.txt","$Wix\light.exe","$env:CUDA_PATH\EULA.txt")) {
     if (!(Test-Path -LiteralPath $file)) { throw "Missing release input $file" }
 }
 if (!(Select-String -SimpleMatch 'Oracle No-Fee' "$Jdk\LICENSE")) { throw 'Review the JDK license and update the notice for this toolchain.' }
+if (!(Select-String -SimpleMatch 'JAVA_VERSION="27.0.1.0.3"' "$Jdk\release") -or
+    !(Select-String -SimpleMatch 'mpjexpress.version=0.44' "$Mpj\conf\mpjexpress.conf") -or
+    !(Select-String -SimpleMatch '12.8.' "$env:CUDA_PATH\version.json")) {
+    throw 'Release inputs differ from the reviewed notices. Verify versions and licenses first.'
+}
 function Invoke-JdkTool($tool) {
     & "$Jdk\bin\$tool.exe" @args
     if ($LASTEXITCODE) { throw "$tool exited with $LASTEXITCODE" }
@@ -51,7 +59,7 @@ Copy-Item "$env:CUDA_PATH\LICENSE" "$legal\CUDA-LICENSE.txt"
 Copy-Item "$Wix\LICENSE.TXT" "$legal\WiX.txt"
 Copy-Item "$Jdk\LICENSE" "$legal\Java.txt"
 
-Copy-Item "$root\docs\windows\*.md","$root\docs\windows\Third-Party-Licenses.txt" $release
+Copy-Item "$root\docs\windows\Installation-Guide.md","$root\docs\windows\Release-Notes.md","$root\docs\windows\Third-Party-Licenses.txt" $release
 Copy-Item "$release\Third-Party-Licenses.txt" $legal
 Copy-Item "$release\Installation-Guide.md" $resources
 Get-ChildItem $legal -File | Where-Object Name -ne 'Third-Party-Licenses.txt' | Sort-Object Name | ForEach-Object {
@@ -72,7 +80,11 @@ Write-Manifest $inputDir "$inputDir\SHA256SUMS.txt"
 $worker = "$build\worker.properties"
 @('main-class=cybershield.CyberShieldWorker','win-menu=true','win-shortcut=false') | Set-Content $worker -Encoding ASCII
 $image = "$build\CyberShield"
-Invoke-JdkTool jpackage --type app-image --name CyberShield --app-version $Version --dest $build --input $inputDir --main-jar CyberShield.jar --main-class cybershield.CyberShieldGUI --runtime-image $Jdk --icon "$build\CyberShield.ico" --java-options '-Dcybershield.packaged=true' --java-options '-Dcybershield.standalone=true' --add-launcher "CyberShield-Worker=$worker"
+# Keep MPJ libraries off the desktop application class path.
+New-Item "$build\launcher" -ItemType Directory | Out-Null
+Copy-Item "$inputDir\CyberShield.jar" "$build\launcher"
+Invoke-JdkTool jpackage --type app-image --name CyberShield --vendor CyberShield --app-version $Version --dest $build --input "$build\launcher" --main-jar CyberShield.jar --main-class cybershield.CyberShieldGUI --runtime-image $Jdk --icon "$build\CyberShield.ico" --java-options '-Dcybershield.packaged=true' --java-options '-Dcybershield.standalone=true' --add-launcher "CyberShield-Worker=$worker"
+Copy-Item "$inputDir\resources","$inputDir\SHA256SUMS.txt" "$image\app" -Recurse
 # jpackage can omit development files. Preserve the original Oracle distribution intact.
 Get-ChildItem $Jdk -Recurse -File | ForEach-Object {
     $target = Join-Path "$image\runtime" $_.FullName.Substring($Jdk.Length+1)
@@ -83,7 +95,7 @@ Get-ChildItem $Jdk -Recurse -File | ForEach-Object {
     if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) { throw "Modified Java file $target" }
 }
 Write-Host 'Building installer'
-Invoke-JdkTool jpackage --type exe --app-image $image --dest $build --name CyberShield --app-version $Version --icon "$build\CyberShield.ico" --win-with-ui --win-menu --win-shortcut --win-shortcut-prompt --win-dir-chooser --win-per-user-install --win-upgrade-uuid 7fd9512b-bb50-4b30-9aba-129dd0375f2b
+Invoke-JdkTool jpackage --type exe --app-image $image --dest $build --name CyberShield --vendor CyberShield --app-version $Version --icon "$build\CyberShield.ico" --install-dir "CyberShield Desktop" --win-with-ui --win-menu-group CyberShield --win-menu --win-shortcut --win-shortcut-prompt --win-dir-chooser --win-per-user-install --win-upgrade-uuid 7fd9512b-bb50-4b30-9aba-129dd0375f2b
 Copy-Item "$build\CyberShield-$Version.exe" "$release\CyberShield-Setup.exe"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Set-Content "$image\portable.flag" 'Portable preferences' -Encoding ASCII

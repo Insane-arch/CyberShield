@@ -1,4 +1,4 @@
-CyberShield 3.0.1 | Windows x64 | third-party notices
+CyberShield 3.0.2 | Windows x64 | third-party notices
 
 For no-fee use only. Retain the complete distribution including all legal files.
 The original component licenses govern their respective components. No rights

@@ -6,7 +6,9 @@ These builds are unsigned. Check the source and hash before opening a download.
 
 ## Install or extract
 
-Run CyberShield-Setup.exe as the intended user. Choose a writable folder, select
+Run CyberShield-Setup.exe as the intended user. Prefer the default folder on the
+Windows system drive. Secondary drives can block Installer rollback permissions.
+Choose a writable folder, select
 shortcuts and launch CyberShield from Start. Close both applications before
 upgrading. Keep the same Windows account. Settings are stored in the per-user
 Java preferences and history in %LOCALAPPDATA%\CyberShield. Use Apps in Windows

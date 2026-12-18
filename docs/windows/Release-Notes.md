@@ -1,4 +1,4 @@
-# CyberShield Obsidian 3.0.1 for Windows x64
+# CyberShield Obsidian 3.0.2 for Windows x64
 
 Standalone release candidate with per-user setup, portable desktop and TCP Worker.
 Includes Java, the CPU engines, the desktop CUDA executables, TCP classes and
