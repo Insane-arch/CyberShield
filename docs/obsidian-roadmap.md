@@ -18,4 +18,19 @@ Work is on `hamza-gui-upgrade`. Baseline `ccb2ecf` was clean and matched origin 
 | HAMZA | Replay safeguards | Duplicate node and draft protection regressions passed | 77ed880 | Saved scenario files are separate from batch history |
 | HAMZA | Windows CI | [GitHub run 50215452107](https://github.com/Insane-arch/CyberShield/actions/runs/50215452107) passed compilation, local TCP, Swing checks and app image startup | cd7613f | Native GPU, MPJ and interactive focus checks stay local |
 
-The [release guide](obsidian-3.md) records verification, limitations and the package identity. The final local image and MSI contain application code at 77ed880. Binaries remain outside Git.
+The [release guide](obsidian-3.md) records verification, limitations and the package identity. The earlier local image and MSI contain application code at 77ed880. Binaries remain outside Git.
+
+## HAMZA · Mandatory Windows distribution
+
+The 3.0.2 release candidate supersedes the earlier developer-oriented image. The [Windows build guide](windows/Build-and-Verification.md) covers reproducible packaging and the [verification report](windows/Verification-Report.md) records the tested scope. Generated binaries stay outside Git.
+
+| Owner | Milestone | Evidence | Commits |
+|---|---|---|---|
+| HAMZA | Resolve installed resources and movable configuration | Portable preference round trip and user-data separation | c43529f |
+| HAMZA | Standalone Worker | Adapter selection, dedicated health port, theme persistence and loopback shutdown | d72220b |
+| HAMZA | Engine detection and recovery | Background CUDA trial, MPJ preflight, package hashes and F1 guidance | c5bef06, 02981bf, 46157ba |
+| HAMZA | Complete installer and portable archives | Local Setup, shortcuts, installed launch and removal passed | 131f845, 3dfeb23 |
+| HAMZA | Browser-independent reporting | Five-page offline PDF opened with Windows PDF API and direct export passed | dd1bbad, 6f0cf91 |
+| HAMZA | Extracted package verification | Isolated PATH, CPU, native GPU, loopback TCP, local MPI, F11, themes, missing engines and masked GPU | 1b706b2, 5767446 |
+
+Release gates still open include clean Windows 10 and 11 machines, physical non-NVIDIA and USB testing, physical multi-machine execution, a warning-free secondary-drive upgrade, distribution rights review, code signing and explicit publication approval. The tested upgrade preserved configuration but Windows Installer reported rollback-file permission warnings on D:. No system permissions were changed.
