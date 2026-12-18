@@ -26,8 +26,8 @@ CUDA requires compatible NVIDIA hardware and driver. To diagnose missing files,
 check the reported paths and hashes. Close the app, extract a verified copy into
 a fresh folder and copy only your data folder. Restart after fixing a driver.
 For a missing runtime or launcher use the same recovery steps. Do not fetch
-individual DLLs. HTML and CSV export work offline. Direct PDF conversion uses
-local Microsoft Edge or Chrome. Print HTML with Windows Print to PDF if needed.
+individual DLLs. HTML and CSV export work offline. PDF export uses local Edge or Chrome when available. Without a browser the
+bundled renderer produces image-based PDF pages. Use HTML for selectable text.
 Memory comparison uses Windows PowerShell.
 
 ## Distributed runs

@@ -71,7 +71,7 @@ final class PrintReport {
                 if(Files.isRegularFile(exe))browser=exe;
             }
         }
-        if(browser==null)throw new IOException("PDF needs local Edge or Chrome. Save HTML and print instead.");
+        if(browser==null || Boolean.getBoolean("cybershield.offlinePdf")) { OfflinePdf.convert(target); return; }
         Path folder=Files.createTempDirectory("cybershield-print-");
         try{
             Path page=folder.resolve("report.html"),pdf=folder.resolve("report.pdf");
