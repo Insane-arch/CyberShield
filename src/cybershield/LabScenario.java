@@ -27,7 +27,7 @@ record LabScenario(String name, List<Node> nodes, Set<Edge> links, int source, i
         links = Collections.unmodifiableSet(new TreeSet<>(links));
         int n = nodes.size();
         if (n<3 || n>LIMIT) throw new IllegalArgumentException("Use 3 to " + LIMIT + " computers.");
-        if (name.isBlank() || name.length()>80 || name.chars().anyMatch(Character::isISOControl))
+        if (name.isBlank() || name.toLowerCase(Locale.ROOT).startsWith("<html>") || name.length()>80 || name.chars().anyMatch(Character::isISOControl))
             throw new IllegalArgumentException("Enter a scenario name of 1 to 80 characters.");
         if (source<1 || source>n || isolate<0 || isolate>n || protect<0 || protect>n || protect==source
                 || (protect>0 && protect==isolate))
@@ -82,7 +82,12 @@ record LabScenario(String name, List<Node> nodes, Set<Edge> links, int source, i
         try(var out=Files.newOutputStream(file,StandardOpenOption.CREATE_NEW)){props.store(out,"CyberShield laboratory");}
     }
     static LabScenario load(Path file) throws IOException {
-        var props=new Properties();
+        var props=new Properties(){
+            @Override public synchronized Object put(Object key,Object value){
+                if(containsKey(key))throw new IllegalArgumentException("Duplicate scenario field: "+key);
+                return super.put(key,value);
+            }
+        };
         try(var in=Files.newInputStream(file)) {
             byte[] data=in.readNBytes(131073);
             if(data.length>131072) throw new IOException("Scenario exceeds 128 KiB.");

@@ -44,6 +44,9 @@ public final class LabInteractionChecks {
             LabScenarioChecks.check(edt(canvas::count)==8);
             click(panel,"Redo");LabScenarioChecks.check(edt(canvas::count)==9);
             click(panel,"− Node");click(panel,"Duplicate");click(panel,"Advise");await(panel,4);
+            int nodes=edt(canvas::count);
+            click(panel,"+ Node");
+            LabScenarioChecks.check(edt(canvas::count)==nodes);
             click(panel,"Restart");click(panel,"›");
             LabScenarioChecks.check(edt(()->find(panel,JSlider.class,null).getValue())==1);
             click(panel,"Apply selected");click(panel,"Duplicate");click(panel,"Batch");await(panel,2);

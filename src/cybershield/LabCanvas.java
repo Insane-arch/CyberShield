@@ -23,6 +23,7 @@ final class LabCanvas extends JPanel {
         setToolTipText("Drag nodes to move them. Drag the canvas to pan. Use the wheel to zoom.");
         var mouse=new MouseAdapter(){
             public void mousePressed(MouseEvent e){
+                if(!isEnabled())return;
                 down=drag=e.getPoint();
                 moving=hit(down);
                 if(moving>0) selected=moving;

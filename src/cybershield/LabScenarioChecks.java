@@ -19,6 +19,9 @@ public final class LabScenarioChecks {
             var ranking=graph.advise();
             check(ranking.size()==4 && ranking.getFirst().compromised()==1 && ranking.getFirst().cost()==1);
             check(graph.remove(3).nodes().size()==8);
+            Files.writeString(file,"\nnode.1=1 1\n",StandardOpenOption.APPEND);
+            try{LabScenario.load(file);throw new AssertionError("Duplicate ID");}
+            catch(IllegalArgumentException expected){}
             Files.delete(file);
         }
         Files.delete(dir);

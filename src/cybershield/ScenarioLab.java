@@ -56,6 +56,7 @@ final class ScenarioLab extends JPanel {
     ScenarioLab(){
         super(new BorderLayout(10,8));
         setBorder(BorderFactory.createEmptyBorder(12,14,12,14));
+        status.putClientProperty("html.disable",true);
         var form=new JPanel(new GridLayout(0,2,6,6));
         var template=new JComboBox<>(new String[]{"Ring","Chain","Star"});
         size.setValue(8);
@@ -85,9 +86,9 @@ final class ScenarioLab extends JPanel {
         left.add(batch,BorderLayout.SOUTH);
         add(left,BorderLayout.WEST);
         var controls=new JPanel(new FlowLayout(FlowLayout.LEADING,4,0));
-        edit(controls,"+ Node",()->{graph=read();canvas.addNode();});
-        edit(controls,"− Node",()->{graph=read();canvas.removeNode();});
-        edit(controls,"Toggle link",()->{graph=read();canvas.link();});
+        edit(controls,"+ Node",()->{prepareEdit();canvas.addNode();});
+        edit(controls,"− Node",()->{prepareEdit();canvas.removeNode();});
+        edit(controls,"Toggle link",()->{prepareEdit();canvas.link();});
         edit(controls,"Undo",()->history(undo,redo));
         edit(controls,"Redo",()->history(redo,undo));
         button(controls,"−",()->canvas.scale(.8));button(controls,"+",()->canvas.scale(1.25));button(controls,"Fit",canvas::fit);
@@ -107,6 +108,7 @@ final class ScenarioLab extends JPanel {
         speed.addActionListener(e->{int ms=1000>>speed.getSelectedIndex();timer.setDelay(ms);timer.setInitialDelay(ms);});
         buttons.add(speed);
         playback.add(buttons,BorderLayout.WEST);playback.add(slider);playback.add(counter,BorderLayout.EAST);
+        slider.getAccessibleContext().setAccessibleName("Recorded simulation step");
         slider.addChangeListener(e->display());
         center.add(playback,BorderLayout.SOUTH);
         var split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,center,new JScrollPane(table));
@@ -119,6 +121,7 @@ final class ScenarioLab extends JPanel {
             if(e.getValueIsAdjusting()||table.getSelectedRow()<0)return;
             timer.stop();
             replay=results.get(table.getSelectedRow());
+            message("Replay   /   "+replay.scenario().name()+"   /   "+replay.scenario().strategy()+"   /   Source "+replay.scenario().source()+"   /   The form retains your draft.");
             slider.setMaximum(replay.frames().size()-1);
             slider.setValue(slider.getMaximum());display();canvas.fit();
         });
@@ -172,6 +175,11 @@ final class ScenarioLab extends JPanel {
         source.setValue(next.source());isolate.setValue(next.isolate());protect.setValue(next.protect());steps.setValue(next.steps());
         size.setValue(next.nodes().size());
         editGraph();
+    }
+    private void prepareEdit(){
+        if(replay!=null)throw new IllegalArgumentException("Choose Edit graph to return to the draft, or Apply selected to edit this result.");
+        graph=read();
+        canvas.show(graph,null);
     }
     private void editNodes(LabScenario next){
         if(next.nodes().size()==graph.nodes().size()){
@@ -240,7 +248,7 @@ final class ScenarioLab extends JPanel {
     private void run(List<LabScenario> jobs,boolean advisor){
         if(jobs.isEmpty())throw new IllegalArgumentException("Use Duplicate to queue scenarios first.");
         if(worker!=null)return;
-        timer.stop();edits.forEach(b->b.setEnabled(false));
+        timer.stop();canvas.setEnabled(false);edits.forEach(b->b.setEnabled(false));
         message("Evaluating "+(advisor?"defences…":jobs.size()+" scenarios…"));
         worker=new SwingWorker<>(){
             protected List<LabScenario.Result> doInBackground() throws InterruptedException{
@@ -262,7 +270,7 @@ final class ScenarioLab extends JPanel {
                             "Recorded "+results.size()+" runs. Select a row to replay. Compare different initial conditions descriptively only.");
                 }catch(java.util.concurrent.CancellationException ex){message("Cancelled. Prior results retained.");}
                 catch(Exception ex){message("Simulation failed: "+ex.getMessage());}
-                finally{worker=null;edits.forEach(b->b.setEnabled(true));}
+                finally{worker=null;canvas.setEnabled(true);edits.forEach(b->b.setEnabled(true));}
             }
         };
         worker.execute();
